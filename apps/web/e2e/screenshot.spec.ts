@@ -4,7 +4,7 @@ import { test } from '@playwright/test';
 test('capture docs screenshot', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto('/');
-  await page.getByLabel('Name or sentence').fill('Ram Chandra Samal');
+  // Showcase the default sentence (chosen by scripts/pick-melody.mjs).
   // Play briefly so the circuit shows a live (glowing) node, then capture the hero.
   await page.getByRole('button', { name: 'Play' }).click();
   await page.waitForTimeout(500);

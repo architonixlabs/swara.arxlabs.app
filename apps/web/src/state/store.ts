@@ -89,7 +89,8 @@ function pick<T>(arr: readonly T[]): T {
 }
 
 export const useStore = create<SwaraState>((set) => ({
-  text: 'Ram Chandra Samal',
+  // Default chosen by scripts/pick-melody.mjs — resolves to the tonic with a singable arc.
+  text: 'Moonlight spills across the quiet sea',
   scale: DEFAULT_SCALE,
   key: DEFAULT_KEY,
   instrument: DEFAULT_INSTRUMENT,
