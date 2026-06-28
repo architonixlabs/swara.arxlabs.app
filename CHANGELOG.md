@@ -5,6 +5,14 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 8 — Windows (Tauri 2)
+
+- Scaffolded `native/tauri`: `tauri.conf.json` (frontendDist → apps/web/dist, withGlobalTauri,
+  MSI/NSIS bundle), `Cargo.toml`/`build.rs`/`main.rs` with the `swara_save_audio` native
+  save-dialog command, capabilities, and seeded brand icons.
+- The platform layer's Tauri branch already invokes `swara_save_audio`; the desktop save path is
+  code-complete. `tauri build` blocked on this host (no Rust — BLOCKERS #2); JS gate unchanged.
+
 ### LOOP 7 — iOS (Capacitor)
 
 - Added the accessible, platform-aware **RingtoneGuide** modal (iOS = GarageBand flow; Apple

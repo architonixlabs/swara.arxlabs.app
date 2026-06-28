@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Swara",
+  "version": "0.0.0",
+  "identifier": "com.architonixlabs.swara",
+  "build": {
+    "frontendDist": "../../../apps/web/dist",
+    "beforeBuildCommand": "pnpm --dir ../../../ --filter @swara/web build",
+    "beforeDevCommand": "pnpm --dir ../../../ --filter @swara/web dev",
+    "devUrl": "http://localhost:5173"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Swara — Architonix Labs",
+        "width": 1024,
+        "height": 720,
+        "minWidth": 360,
+        "minHeight": 560,
+        "backgroundColor": "#0A0A0A"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "nsis"],
+    "publisher": "Architonix Labs",
+    "category": "Music",
+    "shortDescription": "Turn a name or sentence into music and ringtones.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  },
+  "plugins": {}
+}
