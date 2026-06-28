@@ -4,7 +4,7 @@
 
 ## Locate
 
-**Goal.** Make it instantly clear *what Swara does*, and finalize a distinctive, fun, interactive
+**Goal.** Make it instantly clear _what Swara does_, and finalize a distinctive, fun, interactive
 look & feel — without breaking the algorithm, a11y, or tests.
 
 **Acceptance.** A first-time visitor understands the product in one glance; the UI is on-brand and
