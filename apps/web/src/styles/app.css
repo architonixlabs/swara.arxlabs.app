@@ -320,6 +320,45 @@
   padding: 0.2rem 0.5rem;
 }
 
+/* ---------- Vibe presets ---------- */
+.presets {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.presets-label {
+  color: var(--accent);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.chips {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.chip {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-bright);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  background: #16202e;
+}
+
 /* ---------- Controls ---------- */
 .controls {
   display: grid;

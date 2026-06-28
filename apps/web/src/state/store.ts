@@ -4,6 +4,7 @@
  */
 
 import { create } from 'zustand';
+import { CURATED, findPreset } from './presets.js';
 import {
   buildSequence,
   buildArrangement,
@@ -68,16 +69,10 @@ export interface SwaraState {
   showToast: (msg: string | null) => void;
   surprise: () => void;
   randomName: () => void;
+  /** Apply a curated "vibe" preset (sets the sound; keeps your text). */
+  applyPreset: (name: string) => void;
   hydrate: (partial: Partial<SwaraState>) => void;
 }
-
-const SURPRISES: ReadonlyArray<{ text: string; scale: ScaleName; key: KeyName }> = [
-  { text: 'Architecting intelligent systems', scale: 'lydian', key: 'D' },
-  { text: 'Moonlight over still water', scale: 'hirajoshi', key: 'A' },
-  { text: 'Dawn breaks across the city', scale: 'major', key: 'C' },
-  { text: 'A quiet rain on warm stone', scale: 'dorian', key: 'E' },
-  { text: 'Stars fold into the deep', scale: 'pentatonic-minor', key: 'G' },
-];
 
 const NAMES: readonly string[] = [
   'Ram Chandra Samal',
@@ -136,10 +131,41 @@ export const useStore = create<SwaraState>((set) => ({
   setCurrentStep: (currentStep) => set({ currentStep }),
   showToast: (toast) => set({ toast }),
   surprise: () => {
-    const s = pick(SURPRISES);
-    set({ text: s.text, scale: s.scale, key: s.key });
+    const c = pick(CURATED);
+    const p = findPreset(c.preset);
+    set({
+      text: c.text,
+      ...(p
+        ? {
+            scale: p.scale,
+            key: p.key,
+            instrument: p.instrument,
+            tempo: p.tempo,
+            swingPercent: p.swingPercent,
+            chords: p.chords,
+            drums: p.drums,
+            harmony: p.harmony,
+            structure: p.structure,
+          }
+        : {}),
+    });
   },
   randomName: () => set({ text: pick(NAMES) }),
+  applyPreset: (name) => {
+    const p = findPreset(name);
+    if (!p) return;
+    set({
+      scale: p.scale,
+      key: p.key,
+      instrument: p.instrument,
+      tempo: p.tempo,
+      swingPercent: p.swingPercent,
+      chords: p.chords,
+      drums: p.drums,
+      harmony: p.harmony,
+      structure: p.structure,
+    });
+  },
   hydrate: (partial) => set(partial),
 }));
 
