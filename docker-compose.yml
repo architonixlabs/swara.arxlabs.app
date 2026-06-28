@@ -1,7 +1,6 @@
-# Swara — base (dev) stack. One static nginx service.
+# Swara — base (dev) stack: static nginx (web) + the OG card service (og, internal-only).
 # Deploy:  docker --context avalokh-ubuntu compose -p swara-dev up -d --build
-# (use deploy.ps1 / deploy.sh, which wrap this with the right context + project name).
-# No container_name: so dev and prod stacks can coexist on one host.
+# (use deploy.ps1 / deploy.sh). No container_name: so dev and prod coexist on one host.
 services:
   web:
     build:
@@ -10,4 +9,15 @@ services:
     image: swara-web
     ports:
       - '8050:80' # dev — block 5 (see deploy-to-ubuntu port registry)
+    depends_on:
+      - og
+    restart: unless-stopped
+
+  # Dynamic Open Graph card + per-tune crawler meta. No host port — nginx proxies to it
+  # internally (social scrapers + /og). 8051 is reserved in the registry for it if ever exposed.
+  og:
+    build:
+      context: .
+      dockerfile: deploy/og.Dockerfile
+    image: swara-og
     restart: unless-stopped
