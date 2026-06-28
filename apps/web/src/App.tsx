@@ -160,6 +160,9 @@ export function App(): React.JSX.Element {
         </div>
 
         <Ribbon sequence={sequence} currentStep={state.currentStep} />
+        {partnerSeq && (
+          <Ribbon sequence={partnerSeq} currentStep={state.currentPartnerStep} variant="duet" />
+        )}
         <PianoRoll
           sequence={sequence}
           currentStep={state.currentStep}

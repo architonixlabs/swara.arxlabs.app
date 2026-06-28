@@ -18,6 +18,8 @@ delivery. Each sealed LOOP adds an entry.
 - **Duet highlights in sync:** the partner voice now lights up its own node while playing (its own
   `onPartnerStep` channel on the same audio clock + `currentPartnerStep`), so both voices glow
   together. New e2e asserts the partner highlight fires (15 e2e total).
+- **Duet text is now visible:** the partner name shows as its own violet "🎤" ribbon below the lead
+  text, with its glyphs highlighting in sync (coral lead + violet duet).
 - **Clean share URLs:** the deep-link moved from `#s=…` to **`?s=…`** (no `#`); legacy `#s=` links
   still decode. A celebratory **confetti burst** pops from the Play button on start (reduced-motion
   aware).

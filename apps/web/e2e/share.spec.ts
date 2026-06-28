@@ -58,6 +58,8 @@ test.describe('share + PWA', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByLabel('Duet partner').fill('Grace');
     await expect(page.getByRole('img', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
+    // The partner text also appears as its own (duet) ribbon.
+    await expect(page.locator('.ribbon.duet')).toContainText('Grace');
   });
 
   test('duet: the partner voice highlights in sync while playing', async ({ page }) => {
