@@ -5,6 +5,7 @@ import { selectScore, useStore, type RingtoneLength } from '../state/store.js';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
 import { getPlatform, saveAudio, canSetRingtone, setAsRingtone } from '../platform/index.js';
+import { RingtoneGuide } from './RingtoneGuide.js';
 
 const RINGTONE_LENGTHS: readonly RingtoneLength[] = [15, 25, 30];
 
@@ -125,7 +126,7 @@ export function ExportPanel(): React.JSX.Element {
         </div>
       </div>
       <p className="export-hint" data-testid="ringtone-hint">
-        {PLATFORM_HINT[platform] ?? PLATFORM_HINT.web}
+        {PLATFORM_HINT[platform] ?? PLATFORM_HINT.web} <RingtoneGuide />
       </p>
     </section>
   );

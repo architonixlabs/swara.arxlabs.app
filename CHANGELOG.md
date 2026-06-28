@@ -5,6 +5,13 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 7 — iOS (Capacitor)
+
+- Added the accessible, platform-aware **RingtoneGuide** modal (iOS = GarageBand flow; Apple
+  forbids programmatic ringtones). Wired into the Export panel; new Playwright guide test (5 e2e).
+- Documented the iOS `AVAudioSession` config and the macOS/Xcode build + signing steps
+  (`native/capacitor/ios-notes.md`). Device build blocked on this Windows host (BLOCKERS #4).
+
 ### LOOP 6 — Android (Capacitor)
 
 - Added `apps/web/src/platform/index.ts`: one save/share/ringtone surface that feature-detects the
