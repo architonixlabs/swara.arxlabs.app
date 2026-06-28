@@ -36,7 +36,7 @@ export function App(): React.JSX.Element {
     }
     const score = selectScore(useStore.getState());
     if (score.events.length === 0) {
-      state.showToast('Type a name or sentence first.');
+      state.showToast('Give me a name to play first! 🎤');
       return;
     }
     state.setPlaying(true);
@@ -94,11 +94,11 @@ export function App(): React.JSX.Element {
               </span>
             ))}
           </h1>
-          <p className="tagline">Architonix Labs LLP — Architecting Intelligent Systems</p>
+          <p className="tagline">a little music toy by Architonix Labs LLP</p>
         </div>
         <p className="thesis">
-          Type a name or a sentence and <em>hear it become music</em>. Each letter turns into a note
-          — your words, played as a melody you can keep.
+          Type your name and <em>hear it turn into music</em> 🎶 Every letter becomes a note, so
+          your words play back as <span className="pop">a melody that's totally yours</span>.
         </p>
       </header>
 
@@ -113,7 +113,7 @@ export function App(): React.JSX.Element {
             id="text"
             type="text"
             className="text-input"
-            placeholder="Type a name or a sentence…"
+            placeholder="Type your name… or anything! ✍️"
             value={state.text}
             maxLength={120}
             autoComplete="off"
@@ -140,7 +140,7 @@ export function App(): React.JSX.Element {
             id="partner"
             type="text"
             className="text-input duet-input"
-            placeholder="🎵 Add a second name for a duet… (optional)"
+            placeholder="🎤 Add a friend's name for a duet… (optional)"
             value={state.partnerText}
             maxLength={120}
             autoComplete="off"
@@ -154,7 +154,7 @@ export function App(): React.JSX.Element {
 
         <div className="actions">
           <button type="button" className="btn ghost" onClick={() => state.surprise()}>
-            ✨ Surprise
+            ✨ Surprise me
           </button>
           <button type="button" className="btn ghost" onClick={() => state.randomName()}>
             🎲 Random name
@@ -173,7 +173,7 @@ export function App(): React.JSX.Element {
       <Toast />
 
       <footer className="foot">
-        <span className="mono">local-first · offline · no telemetry</span>
+        <span className="mono">made to be played with · offline · no tracking, ever 💚</span>
       </footer>
     </main>
   );

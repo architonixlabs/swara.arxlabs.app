@@ -31,10 +31,10 @@ const C = {
   trace: '#1abc9c',
   trace2: '#6c5ce7',
   node: '#2bd4b4',
-  nodeDim: '#157f6b',
+  nodeDim: '#1a8f78',
   duet: '#9d8cff',
-  active: '#8b78ff',
-  text: '#6b7a8d',
+  active: '#ff7a9c',
+  text: '#7589a3',
 };
 
 function prefersReducedMotion(): boolean {
@@ -127,7 +127,7 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
         ctx.fillStyle = C.text;
         ctx.font = '14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Type a name to see it become a melody…', w / 2, h / 2);
+        ctx.fillText('Type a name up top to watch your melody appear ✨', w / 2, h / 2);
         ctx.textAlign = 'left';
         return;
       }

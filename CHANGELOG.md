@@ -5,6 +5,15 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 16 — Playful redesign (claymorphism)
+
+- Reskinned Swara as a fun music **toy**: **Fredoka + Nunito** fonts, chunky rounded "clay" panels,
+  pill buttons with squishy spring press, a bouncy wordmark, a **coral** delight accent, and warm
+  first-person copy throughout. Keeps the signature dark board + teal/violet melodic circuit (the
+  active note is now coral). See ADR-0004 (supersedes the §6 premium brand).
+- WCAG 2.1 AA preserved (fixed one `--fg-dim` contrast regression; axe stays 0 serious/critical),
+  `prefers-reduced-motion` respected. UI-only — `core` + 72 golden/audio tests untouched; 14 e2e green.
+
 ### Branding — production domain & org
 
 - Production web home is now **swara.arxlabs.app** (Architonix Labs LLP). Updated the Pages

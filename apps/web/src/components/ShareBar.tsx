@@ -43,7 +43,7 @@ export function ShareBar(): React.JSX.Element {
     const state = useStore.getState();
     const lead = selectSequence(state);
     if (lead.steps.every((s) => s.kind !== 'note')) {
-      showToast('Type a name or sentence first.');
+      showToast('Type a name first, then grab your card! 🎤');
       return;
     }
     setBusy(true);

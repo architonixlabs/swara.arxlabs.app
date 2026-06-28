@@ -12,9 +12,9 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.2.8",
+    "@fontsource/fredoka": "^5.2.10",
     "@fontsource/jetbrains-mono": "^5.2.8",
-    "@fontsource/montserrat": "^5.2.8",
+    "@fontsource/nunito": "^5.2.7",
     "@swara/core": "workspace:*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

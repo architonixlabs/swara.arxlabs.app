@@ -27,7 +27,7 @@ export function ExportPanel(): React.JSX.Element {
   const guard = (): ReturnType<typeof selectScore> | null => {
     const score = selectScore(useStore.getState());
     if (score.events.length === 0) {
-      showToast('Type a name or sentence first.');
+      showToast('Type a name first, then I can make this! 🎤');
       return null;
     }
     return score;
