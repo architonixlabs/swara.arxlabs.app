@@ -110,6 +110,14 @@ export function Controls(): React.JSX.Element {
           />
           Harmony
         </label>
+        <label title="Intro, build and a resolving ending">
+          <input
+            type="checkbox"
+            checked={s.structure}
+            onChange={(e) => s.setStructure(e.target.checked)}
+          />
+          Structure
+        </label>
         <label>
           <input type="checkbox" checked={s.loop} onChange={(e) => s.setLoop(e.target.checked)} />
           Loop

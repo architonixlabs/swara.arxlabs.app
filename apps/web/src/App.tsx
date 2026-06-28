@@ -48,7 +48,7 @@ export function App(): React.JSX.Element {
   };
 
   // Restart cleanly if a setting changes mid-play.
-  const settingsKey = `${state.text}|${state.scale}|${state.key}|${state.instrument}|${state.tempo}|${state.swingPercent}|${state.chords}|${state.drums}|${state.harmony}|${state.loop}`;
+  const settingsKey = `${state.text}|${state.scale}|${state.key}|${state.instrument}|${state.tempo}|${state.swingPercent}|${state.chords}|${state.drums}|${state.harmony}|${state.structure}|${state.loop}`;
   useEffect(() => {
     if (!state.playing) return;
     let cancelled = false;

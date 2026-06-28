@@ -5,6 +5,15 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 12 — Song structure (musical depth)
+
+- `buildArrangement` now shapes a song when `structure` is on (default): an intro→build→resolve
+  **dynamic arc** (gain envelope), **lighter intro/outro drums** (intro drops the snare, outro
+  thins to one kick + soft hats), and a **cadence to the tonic** appended as a half-measure ending.
+  Deterministic and gated — `structure: false` reproduces the original flat arrangement + goldens.
+- Threaded through the store (a "Structure" toggle, on by default) and the share hash (optional key
+  `x`; links predating it default structure on). 6 new tests (69 total); 9 e2e green.
+
 ### LOOP 11 — Design pass (look & feel)
 
 - Reframed the home view so it explains itself: a plain-language hero **thesis** ("hear it become

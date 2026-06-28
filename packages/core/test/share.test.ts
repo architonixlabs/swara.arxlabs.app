@@ -12,6 +12,7 @@ const sample: ShareState = {
   harmony: false,
   loop: false,
   swingPercent: 0,
+  structure: true,
 };
 
 describe('share hash (§4)', () => {
@@ -37,8 +38,27 @@ describe('share hash (§4)', () => {
       harmony: true,
       loop: true,
       swingPercent: 36,
+      structure: false,
     };
     expect(decodeShareHash(encodeShareHash(s))).toEqual(s);
+  });
+
+  it('back-compat: a link without the structure key defaults structure on', () => {
+    const legacy = {
+      t: 'x',
+      m: 'major',
+      k: 60,
+      b: 96,
+      i: 'pluck',
+      c: true,
+      d: true,
+      h: false,
+      l: false,
+      s: 0,
+    };
+    const b64 = Buffer.from(JSON.stringify(legacy)).toString('base64url');
+    const decoded = decodeShareHash(`#s=${b64}`);
+    expect(decoded?.structure).toBe(true);
   });
 
   it('decodes from a full URL containing the fragment', () => {
