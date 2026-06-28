@@ -17,6 +17,7 @@ test.describe('share + PWA', () => {
         harmony: true,
         loop: true,
         swingPercent: 24,
+        structure: true,
       });
     });
 

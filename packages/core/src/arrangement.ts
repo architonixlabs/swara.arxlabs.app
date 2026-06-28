@@ -54,6 +54,12 @@ export interface ArrangementSettings {
   readonly chords: boolean;
   readonly drums: boolean;
   readonly harmony: boolean;
+  /**
+   * Song structure: an intro→build→resolve dynamic arc, lighter intro/outro drums, and a
+   * cadence to the tonic at the end. Deterministic; off reproduces the flat single-pass
+   * arrangement (keeps the original golden contracts).
+   */
+  readonly structure: boolean;
 }
 
 export const DEFAULT_SETTINGS: ArrangementSettings = {
@@ -63,7 +69,13 @@ export const DEFAULT_SETTINGS: ArrangementSettings = {
   chords: true,
   drums: true,
   harmony: false,
+  structure: true,
 };
+
+/** Structure shaping constants. */
+export const INTRO_INTENSITY = 0.6; // quieter opening
+export const RESOLVE_INTENSITY = 0.75; // gentle wind-down on the final measure
+export const RESOLVE_UNITS = 4; // length of the appended cadence (half a measure)
 
 interface BaseEvent {
   /** Absolute start time in seconds from the pass start. */
@@ -116,8 +128,23 @@ export function swingOffset(unitIndex: number, unit: number, swing: number): num
  */
 export function buildArrangement(seq: Sequence, settings: ArrangementSettings): Score {
   const unit = unitDuration(settings.tempo);
-  const { swing } = settings;
+  const { swing, structure } = settings;
   const events: ScoreEvent[] = [];
+
+  const measures = seq.totalUnits === 0 ? 0 : Math.ceil(seq.totalUnits / MEASURE_UNITS);
+  const lastM = measures - 1;
+  const minorish = SCALES[seq.scale].minor;
+  const chordSet = minorish ? MINOR_CHORDS : MAJOR_CHORDS;
+  const padRoot = seq.root - 12;
+
+  // Dynamic arc: quieter intro that builds to full, easing back on the final measure.
+  // Returns 1 when structure is off or there's only one measure — the flat single-pass mix.
+  const measureIntensity = (m: number): number => {
+    if (!structure || measures <= 1) return 1;
+    if (m >= lastM) return RESOLVE_INTENSITY;
+    const t = lastM <= 1 ? 1 : m / (lastM - 1);
+    return INTRO_INTENSITY + (1 - INTRO_INTENSITY) * Math.min(1, t);
+  };
 
   // --- Melody + harmony ---
   seq.steps.forEach((step, stepIndex) => {
@@ -125,6 +152,7 @@ export function buildArrangement(seq: Sequence, settings: ArrangementSettings): 
     const note = step as NoteStep;
     const time = note.startUnit * unit + swingOffset(note.startUnit, unit, swing);
     const duration = note.units * unit;
+    const dyn = measureIntensity(Math.floor(note.startUnit / MEASURE_UNITS));
 
     events.push({
       type: 'melody',
@@ -132,7 +160,7 @@ export function buildArrangement(seq: Sequence, settings: ArrangementSettings): 
       duration,
       midi: note.midi,
       freq: midiToFreq(note.midi),
-      gain: MELODY_GAIN,
+      gain: MELODY_GAIN * dyn,
       instrument: settings.instrument,
       stepIndex,
     });
@@ -144,23 +172,20 @@ export function buildArrangement(seq: Sequence, settings: ArrangementSettings): 
         duration,
         midi: note.harmonyMidi,
         freq: midiToFreq(note.harmonyMidi),
-        gain: HARMONY_GAIN,
+        gain: HARMONY_GAIN * dyn,
         instrument: settings.instrument,
         stepIndex,
       });
     }
   });
 
-  const measures = seq.totalUnits === 0 ? 0 : Math.ceil(seq.totalUnits / MEASURE_UNITS);
-
   // --- Chords (per measure; pad voiced at root-12 + offset; not swung) ---
   if (settings.chords && measures > 0) {
-    const chordSet = SCALES[seq.scale].minor ? MINOR_CHORDS : MAJOR_CHORDS;
-    const padRoot = seq.root - 12;
     for (let m = 0; m < measures; m++) {
       const chord = chordSet[m % chordSet.length]!;
       const time = m * MEASURE_UNITS * unit;
       const duration = MEASURE_UNITS * unit;
+      const dyn = measureIntensity(m);
       for (const offset of chord) {
         const midi = padRoot + offset;
         events.push({
@@ -169,28 +194,71 @@ export function buildArrangement(seq: Sequence, settings: ArrangementSettings): 
           duration,
           midi,
           freq: midiToFreq(midi),
-          gain: CHORD_GAIN,
+          gain: CHORD_GAIN * dyn,
           instrument: 'pad',
         });
       }
     }
   }
 
-  // --- Drums (per measure, swung): kick 0&4, snare 2&6, hat every idx (accent on even) ---
+  // --- Drums (per measure, swung): kick 0&4, snare 2&6, hat every idx (accent on even).
+  // With structure: the intro drops the snare and the outro thins to a single kick + soft hats. ---
   if (settings.drums && measures > 0) {
     for (let m = 0; m < measures; m++) {
+      const intro = structure && m === 0 && measures > 1;
+      const outro = structure && m === lastM && measures > 1;
       const base = m * MEASURE_UNITS;
       for (let idx = 0; idx < MEASURE_UNITS; idx++) {
         const ui = base + idx;
         const time = ui * unit + swingOffset(ui, unit, swing);
-        if (idx === 0 || idx === 4) {
+        if (idx === 0 || (idx === 4 && !outro)) {
           events.push({ type: 'drum', drum: 'kick', accent: true, time });
         }
-        if (idx === 2 || idx === 6) {
+        if ((idx === 2 || idx === 6) && !intro && !outro) {
           events.push({ type: 'drum', drum: 'snare', accent: true, time });
         }
-        events.push({ type: 'drum', drum: 'hat', accent: idx % 2 === 0, time });
+        events.push({ type: 'drum', drum: 'hat', accent: idx % 2 === 0 && !outro, time });
       }
+    }
+  }
+
+  let durationSec = measures * MEASURE_UNITS * unit;
+
+  // --- Real ending: a resolving tonic note (+ tonic chord) in an appended half-measure. ---
+  if (structure && measures > 0) {
+    const notes = seq.steps.filter((s): s is NoteStep => s.kind === 'note');
+    if (notes.length > 0) {
+      const lastMidi = notes[notes.length - 1]!.midi;
+      let tonic = seq.root;
+      while (tonic < lastMidi - 6) tonic += 12;
+      while (tonic > lastMidi + 6) tonic -= 12;
+      const time = measures * MEASURE_UNITS * unit;
+      const duration = RESOLVE_UNITS * unit;
+      events.push({
+        type: 'melody',
+        time,
+        duration,
+        midi: tonic,
+        freq: midiToFreq(tonic),
+        gain: MELODY_GAIN,
+        instrument: settings.instrument,
+      });
+      if (settings.chords) {
+        const tonicChord = minorish ? MINOR_CHORDS[0]! : MAJOR_CHORDS[0]!;
+        for (const offset of tonicChord) {
+          const midi = padRoot + offset;
+          events.push({
+            type: 'chord',
+            time,
+            duration,
+            midi,
+            freq: midiToFreq(midi),
+            gain: CHORD_GAIN,
+            instrument: 'pad',
+          });
+        }
+      }
+      durationSec += RESOLVE_UNITS * unit;
     }
   }
 
@@ -202,7 +270,7 @@ export function buildArrangement(seq: Sequence, settings: ArrangementSettings): 
 
   return {
     events: ordered,
-    durationSec: measures * MEASURE_UNITS * unit,
+    durationSec,
     unit,
     measures,
     settings,

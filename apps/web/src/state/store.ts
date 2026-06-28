@@ -35,6 +35,7 @@ export interface SwaraState {
   chords: boolean;
   drums: boolean;
   harmony: boolean;
+  structure: boolean;
   loop: boolean;
   ringtoneLength: RingtoneLength;
 
@@ -53,6 +54,7 @@ export interface SwaraState {
   setChords: (on: boolean) => void;
   setDrums: (on: boolean) => void;
   setHarmony: (on: boolean) => void;
+  setStructure: (on: boolean) => void;
   setLoop: (on: boolean) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
@@ -99,6 +101,7 @@ export const useStore = create<SwaraState>((set) => ({
   chords: true,
   drums: true,
   harmony: false,
+  structure: true,
   loop: false,
   ringtoneLength: 25,
 
@@ -116,6 +119,7 @@ export const useStore = create<SwaraState>((set) => ({
   setChords: (chords) => set({ chords }),
   setDrums: (drums) => set({ drums }),
   setHarmony: (harmony) => set({ harmony }),
+  setStructure: (structure) => set({ structure }),
   setLoop: (loop) => set({ loop }),
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
@@ -152,6 +156,7 @@ export function selectShareState(state: SwaraState): ShareState {
     harmony: state.harmony,
     loop: state.loop,
     swingPercent: state.swingPercent,
+    structure: state.structure,
   };
 }
 
@@ -168,6 +173,7 @@ export function applyShareState(s: ShareState): void {
     harmony: s.harmony,
     loop: s.loop,
     swingPercent: s.swingPercent,
+    structure: s.structure,
   });
 }
 
@@ -180,5 +186,6 @@ export function selectScore(state: SwaraState): Score {
     chords: state.chords,
     drums: state.drums,
     harmony: state.harmony,
+    structure: state.structure,
   });
 }

@@ -22,9 +22,11 @@ export interface ShareState {
   loop: boolean;
   /** Swing as the 0–36 percent UI value. */
   swingPercent: number;
+  /** Song structure (intro→build→resolve). */
+  structure: boolean;
 }
 
-/** Wire shape, per §4: short keys to keep links compact. */
+/** Wire shape, per §4: short keys to keep links compact. `x` is optional for back-compat. */
 interface Wire {
   t: string;
   m: string;
@@ -36,6 +38,7 @@ interface Wire {
   h: boolean;
   l: boolean;
   s: number;
+  x?: boolean;
 }
 
 // Manual UTF-8 ↔ bytes so `core` stays lib-free (no `dom`/`node` types for TextEncoder).
@@ -122,6 +125,7 @@ export function encodeShareHash(state: ShareState): string {
     h: state.harmony,
     l: state.loop,
     s: state.swingPercent,
+    x: state.structure,
   };
   const json = JSON.stringify(wire);
   return `#s=${bytesToBase64Url(utf8Encode(json))}`;
@@ -154,7 +158,8 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       typeof wire.d !== 'boolean' ||
       typeof wire.h !== 'boolean' ||
       typeof wire.l !== 'boolean' ||
-      typeof wire.s !== 'number'
+      typeof wire.s !== 'number' ||
+      (wire.x !== undefined && typeof wire.x !== 'boolean')
     ) {
       return null;
     }
@@ -169,6 +174,8 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       harmony: wire.h,
       loop: wire.l,
       swingPercent: wire.s,
+      // Back-compat: links predating song structure default it on.
+      structure: wire.x ?? true,
     };
   } catch {
     return null;

@@ -20,6 +20,7 @@ const settings = (over: Partial<ArrangementSettings> = {}): ArrangementSettings 
   chords: false,
   drums: false,
   harmony: false,
+  structure: false, // legacy/flat by default; structure tests opt in
   ...over,
 });
 
@@ -142,5 +143,52 @@ describe('score shape & determinism', () => {
     expect(score.events).toEqual([]);
     expect(score.measures).toBe(0);
     expect(score.durationSec).toBe(0);
+  });
+});
+
+describe('song structure (intro → build → resolve)', () => {
+  // 40 'a' → 80 units → 10 measures: enough room for the dynamic arc.
+  const seq = buildSequence('a'.repeat(40), 'major', 60);
+
+  it('appends a resolving tonic note (no step) + extends durationSec', () => {
+    const score = buildArrangement(seq, settings({ structure: true }));
+    const mel = score.events.filter((e): e is ToneEvent => e.type === 'melody');
+    const resolve = mel.filter((e) => e.stepIndex === undefined);
+    expect(resolve).toHaveLength(1);
+    expect((resolve[0]!.midi - 60) % 12).toBe(0); // a tonic
+    expect(score.durationSec).toBeGreaterThan(score.measures * 8 * score.unit);
+  });
+
+  it('flat (structure off) has no resolve note and covers whole measures exactly', () => {
+    const score = buildArrangement(seq, settings({ structure: false }));
+    const mel = score.events.filter((e): e is ToneEvent => e.type === 'melody');
+    expect(mel.every((e) => e.stepIndex !== undefined)).toBe(true);
+    expect(score.durationSec).toBeCloseTo(score.measures * 8 * score.unit, 12);
+  });
+
+  it('dynamic arc: real notes are quieter in the intro than later', () => {
+    const score = buildArrangement(seq, settings({ structure: true }));
+    const real = score.events
+      .filter((e): e is ToneEvent => e.type === 'melody' && e.stepIndex !== undefined)
+      .map((e) => e.gain);
+    expect(Math.min(...real)).toBeCloseTo(0.6, 5); // INTRO_INTENSITY
+    expect(Math.max(...real)).toBeGreaterThan(Math.min(...real));
+  });
+
+  it('intro drops the snare; outro thins to a single kick', () => {
+    const score = buildArrangement(seq, settings({ structure: true, drums: true }));
+    const d = drums(score);
+    // 10 measures: intro+outro have no snare → 8 measures × 2 = 16; outro drops kick4 → 19 kicks.
+    expect(d.filter((e) => e.drum === 'snare')).toHaveLength(16);
+    expect(d.filter((e) => e.drum === 'kick')).toHaveLength(19);
+    // Measure 0 (intro) has no snare.
+    const m0 = d.filter((e) => e.time < 8 * score.unit && e.drum === 'snare');
+    expect(m0).toHaveLength(0);
+  });
+
+  it('is deterministic with structure on', () => {
+    const a = buildArrangement(seq, settings({ structure: true, chords: true, drums: true }));
+    const b = buildArrangement(seq, settings({ structure: true, chords: true, drums: true }));
+    expect(a.events).toEqual(b.events);
   });
 });
