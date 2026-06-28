@@ -6,17 +6,37 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   plugins: [
     react(),
-    // Minimal PWA wiring for LOOP 0; full offline strategy + assets land in LOOP 5.
+    // Installable, offline-first PWA. The engine + vendored lamejs are part of the JS bundle,
+    // so precaching the build assets caches them too (works fully offline).
     VitePWA({
       registerType: 'autoUpdate',
+      includeAssets: ['favicon-32.png', 'apple-touch-icon.png', 'og.png'],
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        navigateFallback: '/index.html',
+        cleanupOutdatedCaches: true,
+      },
       manifest: {
-        name: 'Swara',
+        name: 'Swara — Architonix Labs',
         short_name: 'Swara',
-        description: 'Turn a name or sentence into melodious music and ringtones.',
+        description: 'Turn a name or sentence into melodious music and exportable ringtones.',
         theme_color: '#0D3A66',
         background_color: '#0A0A0A',
         display: 'standalone',
-        icons: [],
+        orientation: 'portrait',
+        start_url: '/',
+        scope: '/',
+        categories: ['music', 'entertainment', 'utilities'],
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
       },
     }),
   ],

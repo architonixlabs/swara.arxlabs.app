@@ -8,6 +8,7 @@ import {
   buildSequence,
   buildArrangement,
   KEY_ROOTS,
+  KEY_NAMES,
   DEFAULT_KEY,
   DEFAULT_SCALE,
   DEFAULT_INSTRUMENT,
@@ -17,6 +18,7 @@ import {
   type Instrument,
   type Score,
   type Sequence,
+  type ShareState,
 } from '@swara/core';
 
 export type RingtoneLength = 15 | 25 | 30;
@@ -129,6 +131,43 @@ export const useStore = create<SwaraState>((set) => ({
 /** Derive the current sequence from the input + key/scale. */
 export function selectSequence(state: SwaraState): Sequence {
   return buildSequence(state.text, state.scale, KEY_ROOTS[state.key]);
+}
+
+/** Map a root MIDI note back to its key name (falls back to the default key). */
+function keyForRoot(root: number): KeyName {
+  return KEY_NAMES.find((k) => KEY_ROOTS[k] === root) ?? DEFAULT_KEY;
+}
+
+/** The current shareable tune state (root MIDI + swing percent). */
+export function selectShareState(state: SwaraState): ShareState {
+  return {
+    text: state.text,
+    scale: state.scale,
+    root: KEY_ROOTS[state.key],
+    tempo: state.tempo,
+    instrument: state.instrument,
+    chords: state.chords,
+    drums: state.drums,
+    harmony: state.harmony,
+    loop: state.loop,
+    swingPercent: state.swingPercent,
+  };
+}
+
+/** Apply a decoded ShareState into the store (used when hydrating from a deep link). */
+export function applyShareState(s: ShareState): void {
+  useStore.getState().hydrate({
+    text: s.text,
+    scale: s.scale,
+    key: keyForRoot(s.root),
+    tempo: s.tempo,
+    instrument: s.instrument,
+    chords: s.chords,
+    drums: s.drums,
+    harmony: s.harmony,
+    loop: s.loop,
+    swingPercent: s.swingPercent,
+  });
 }
 
 /** Derive the deterministic Score from the full state. */

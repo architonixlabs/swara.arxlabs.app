@@ -50,9 +50,15 @@ export default tseslint.config(
     },
   },
 
-  // Config + tooling files run in Node.
+  // Config + tooling + scripts run in Node.
   {
-    files: ['**/*.config.{js,ts}', '**/vitest.config.ts', '**/playwright.config.ts'],
+    files: [
+      '**/*.config.{js,ts}',
+      '**/vitest.config.ts',
+      '**/playwright.config.ts',
+      '**/scripts/**/*.{js,mjs,ts}',
+      '**/*.mjs',
+    ],
     languageOptions: {
       globals: { ...globals.node },
     },

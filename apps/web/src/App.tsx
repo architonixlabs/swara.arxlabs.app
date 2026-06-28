@@ -4,13 +4,16 @@ import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
 import { ExportPanel } from './components/ExportPanel.js';
+import { ShareBar } from './components/ShareBar.js';
 import { Ribbon } from './components/Ribbon.js';
 import { Toast } from './components/Toast.js';
+import { useShareSync } from './hooks/useShareSync.js';
 import './styles/app.css';
 
 export function App(): React.JSX.Element {
   const state = useStore();
   const [engine] = useState(() => new LiveEngine());
+  useShareSync();
 
   const sequence = useMemo(() => selectSequence(state), [state]);
 
@@ -97,6 +100,7 @@ export function App(): React.JSX.Element {
           <button type="button" className="btn" onClick={() => state.randomName()}>
             Random name
           </button>
+          <ShareBar />
         </div>
       </section>
 

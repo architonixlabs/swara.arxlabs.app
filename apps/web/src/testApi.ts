@@ -5,6 +5,7 @@
  */
 
 import type { Score } from '@swara/core';
+import { encodeShareHash, decodeShareHash } from '@swara/core';
 import { selectScore, useStore } from './state/store.js';
 import { exportWav, exportMp3, exportRingtone, singlePassDuration } from './audio/offlineRender.js';
 
@@ -14,6 +15,8 @@ export const __swara = {
   exportMp3,
   exportRingtone,
   singlePassDuration,
+  encodeShareHash,
+  decodeShareHash,
 };
 
 declare global {
