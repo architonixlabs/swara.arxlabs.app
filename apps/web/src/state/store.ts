@@ -39,6 +39,8 @@ export interface SwaraState {
   harmony: boolean;
   structure: boolean;
   loop: boolean;
+  /** Device-local: pulse a light haptic on each note (not part of the shared tune). */
+  haptics: boolean;
   ringtoneLength: RingtoneLength;
 
   // Transient UI
@@ -59,6 +61,7 @@ export interface SwaraState {
   setHarmony: (on: boolean) => void;
   setStructure: (on: boolean) => void;
   setLoop: (on: boolean) => void;
+  setHaptics: (on: boolean) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
@@ -107,6 +110,7 @@ export const useStore = create<SwaraState>((set) => ({
   harmony: false,
   structure: true,
   loop: false,
+  haptics: true,
   ringtoneLength: 25,
 
   playing: false,
@@ -126,6 +130,7 @@ export const useStore = create<SwaraState>((set) => ({
   setHarmony: (harmony) => set({ harmony }),
   setStructure: (structure) => set({ structure }),
   setLoop: (loop) => set({ loop }),
+  setHaptics: (haptics) => set({ haptics }),
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),

@@ -5,6 +5,15 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 14 — Phase 2: the native moment (haptics)
+
+- **Haptics:** `haptic()` pulses a light tick on every note while playing — prefers the Capacitor
+  Haptics plugin (native iOS/Android), falls back to the Web Vibration API (Android web; no-op on
+  desktop/iOS Safari). Device-local "Haptics" toggle. On a phone, your name plays into your hand.
+- Documented the iOS home-screen widget (WidgetKit + App Group + `swara://` deep-link) and the
+  Android quick-tile (`native/capacitor/widget-notes.md`) — gated on the native toolchains.
+- New `native.spec` e2e (12 total) verifying haptics fires per note.
+
 ### LOOP 13 — Duet + Share card (Phase 1 finish)
 
 - **Duet:** a second name interweaves as a counter-melody — `buildArrangement(seq, settings,

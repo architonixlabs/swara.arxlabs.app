@@ -122,6 +122,14 @@ export function Controls(): React.JSX.Element {
           <input type="checkbox" checked={s.loop} onChange={(e) => s.setLoop(e.target.checked)} />
           Loop
         </label>
+        <label title="Pulse a light vibration on each note (supported devices)">
+          <input
+            type="checkbox"
+            checked={s.haptics}
+            onChange={(e) => s.setHaptics(e.target.checked)}
+          />
+          Haptics
+        </label>
       </fieldset>
     </section>
   );
