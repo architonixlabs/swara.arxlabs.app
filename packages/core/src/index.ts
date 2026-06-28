@@ -11,6 +11,8 @@
 export * from './theory.js';
 export * from './sequence.js';
 export * from './arrangement.js';
+export * from './encode-wav.js';
+export * from './encode-mp3.js';
 
 /** Package identity, used by smoke tests and diagnostics. */
 export const CORE_NAME = '@swara/core' as const;

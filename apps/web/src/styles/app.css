@@ -158,6 +158,50 @@
   accent-color: var(--accent);
 }
 
+.export {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.export h2 {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin: 0 0 var(--space-2);
+  color: var(--fg-muted);
+}
+.export-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.ringtone-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.ringtone-group label {
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+.ringtone-group select {
+  padding: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.export-hint {
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  margin: var(--space-2) 0 0;
+  line-height: 1.5;
+}
+
 .foot {
   color: var(--fg-muted);
   font-size: 0.78rem;

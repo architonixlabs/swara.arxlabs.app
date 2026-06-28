@@ -15,6 +15,25 @@ const MASTER_GAIN = 0.82;
 /** Generated impulse-response length in seconds, per §4 (~1.8). */
 const IMPULSE_SECONDS = 1.8;
 
+/**
+ * Seeded PRNG (mulberry32). Determinism is sacred (§0): identical input + settings must produce
+ * identical audio bytes, so the reverb impulse and drum noise use fixed seeds rather than
+ * `Math.random()`. The result is a stable, byte-reproducible offline render.
+ */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const IMPULSE_SEED = 0x53574152; // "SWAR"
+const NOISE_SEED = 0x4e4f4953; // "NOIS"
+
 export interface MasterChain {
   /** Mix bus — voices connect here (dry). */
   readonly bus: GainNode;
@@ -24,15 +43,35 @@ export interface MasterChain {
   readonly output: GainNode;
 }
 
+/**
+ * Soft-limiter curve for a deterministic, memoryless compressor substitute.
+ *
+ * §4 specifies a DynamicsCompressorNode, but Chrome's compressor is NOT bit-reproducible across
+ * offline renders (it is a known audio-fingerprinting source). §0 makes determinism *sacred* and
+ * overrides §4, so we use a tanh soft-limiter: same gentle peak control, byte-identical output,
+ * and identical for live and offline (per ADR-0002 / ADR-0003).
+ */
+function makeSoftLimitCurve(amount = 1.8): Float32Array<ArrayBuffer> {
+  const n = 2048;
+  const curve = new Float32Array(new ArrayBuffer(n * 4));
+  const k = Math.tanh(amount);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    curve[i] = Math.tanh(amount * x) / k;
+  }
+  return curve;
+}
+
 function makeImpulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   const rate = ctx.sampleRate;
   const length = Math.max(1, Math.floor(seconds * rate));
   const impulse = ctx.createBuffer(2, length, rate);
   for (let ch = 0; ch < 2; ch++) {
+    const rng = mulberry32(IMPULSE_SEED + ch);
     const data = impulse.getChannelData(ch);
     for (let i = 0; i < length; i++) {
-      // White noise with exponential decay → a simple, deterministic-enough reverb tail.
-      data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2.2;
+      // Seeded white noise with exponential decay → a stable, reproducible reverb tail.
+      data[i] = (rng() * 2 - 1) * (1 - i / length) ** 2.2;
     }
   }
   return impulse;
@@ -43,7 +82,8 @@ function makeNoiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   const length = Math.max(1, Math.floor(seconds * rate));
   const buf = ctx.createBuffer(1, length, rate);
   const data = buf.getChannelData(0);
-  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const rng = mulberry32(NOISE_SEED);
+  for (let i = 0; i < length; i++) data[i] = rng() * 2 - 1;
   return buf;
 }
 
@@ -52,12 +92,10 @@ export function buildMasterChain(ctx: BaseAudioContext, destination: AudioNode):
   const output = ctx.createGain();
   output.gain.value = 1; // final output gain (ringtone fade target)
 
-  const compressor = ctx.createDynamicsCompressor();
-  compressor.threshold.value = -15;
-  compressor.ratio.value = 3;
-  compressor.attack.value = 0.003;
-  compressor.release.value = 0.25;
-  compressor.knee.value = 6;
+  // Deterministic soft-limiter in place of DynamicsCompressorNode (see makeSoftLimitCurve).
+  const limiter = ctx.createWaveShaper();
+  limiter.curve = makeSoftLimitCurve();
+  limiter.oversample = 'none'; // memoryless → byte-deterministic offline render
 
   const bus = ctx.createGain();
   bus.gain.value = MASTER_GAIN;
@@ -67,8 +105,8 @@ export function buildMasterChain(ctx: BaseAudioContext, destination: AudioNode):
   const reverbReturn = ctx.createGain();
   reverbReturn.gain.value = 1;
 
-  bus.connect(compressor);
-  compressor.connect(output);
+  bus.connect(limiter);
+  limiter.connect(output);
   output.connect(destination);
   reverbInput.connect(reverbReturn);
   reverbReturn.connect(bus);
