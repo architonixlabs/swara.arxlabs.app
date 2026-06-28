@@ -5,6 +5,14 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### Deploy — self-hosted Docker (Ubuntu host)
+
+- Added a Docker deploy for the static PWA: multi-stage `deploy/Dockerfile` (pnpm build → nginx),
+  `deploy/nginx.conf` (SPA fallback, immutable hashed assets, no-cache entry/SW), base + prod
+  compose, and `deploy.ps1`/`deploy.sh` (SSH Docker context, `dev`/`prod`, auto-creates the
+  context; prod is confirm-gated). Reserved port-registry **block 5**: dev `8050` / prod `9050`.
+  Dev is live at `http://192.168.1.8:8050`. See `deploy/REMOTE-UBUNTU.md`.
+
 ### LOOP 16 — Playful redesign (claymorphism)
 
 - Reskinned Swara as a fun music **toy**: **Fredoka + Nunito** fonts, chunky rounded "clay" panels,

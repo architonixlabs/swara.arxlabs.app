@@ -1,0 +1,5 @@
+# Copy this to deploy/remote.conf (git-ignored) and adjust if needed.
+# The SSH Docker context is created automatically on first deploy.
+CONTEXT=avalokh-ubuntu
+SSH_HOST=ram@192.168.1.8
+SLUG=swara

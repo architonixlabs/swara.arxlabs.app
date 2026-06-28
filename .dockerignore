@@ -1,0 +1,26 @@
+# Keep the build context small (it is streamed to the remote Docker host over SSH).
+# Source, configs and manifests are kept; everything below is rebuilt or unneeded.
+**/node_modules
+**/dist
+**/dev-dist
+**/*.tsbuildinfo
+.git
+.github
+.husky
+.remember
+.vscode
+.idea
+loops
+docs
+reference
+native
+test-results
+**/test-results
+playwright-report
+**/playwright-report
+coverage
+**/coverage
+*.log
+deploy/remote.conf
+.env
+.env.*
