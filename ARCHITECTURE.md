@@ -55,4 +55,45 @@ and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`
 - **E2E** (Playwright): web load → type → play → settings-change smoke (from LOOP 3).
 - **CI** runs typecheck + lint + test + web build on every push.
 
-_This document grows one section per LOOP as subsystems land._
+## Subsystems (as built)
+
+**`packages/core` (pure, Node-tested):**
+
+- `theory.ts` — scales, key roots, `midiToFreq`, note labelling.
+- `sequence.ts` — `buildSequence(text, scale, root)`: text → note/rest model (smoothing, clamp,
+  diatonic-third harmony, vowel/consonant/rest rhythm units). Tempo-free; golden-tested.
+- `arrangement.ts` — `buildArrangement(sequence, settings)` → `Score`: time-ordered melody /
+  harmony / chord / drum events (8-unit measures, swing, mood-driven chord set).
+- `encode-wav.ts` / `encode-mp3.ts` — pure 16-bit WAV and 128 kbps MP3 (vendored
+  `@breezystack/lamejs`, ADR-0003).
+- `share.ts` — portable `#s=…` deep-link codec (hand-rolled UTF-8 + base64url).
+
+**`apps/web` (Web-Audio + React):**
+
+- `audio/synth.ts` — `scheduleScore` against any `BaseAudioContext` (five instruments + reverb +
+  WaveShaper soft-limiter master chain; **seeded** noise for determinism). Shared by live + offline.
+- `audio/LiveEngine.ts` — `AudioContext` ownership, unlock-on-gesture, play/stop/loop, ribbon
+  highlight. `audio/offlineRender.ts` — `OfflineAudioContext` WAV/MP3 + ringtone loop & fade.
+- `state/store.ts` (Zustand) derives the `Score`; `viz/PianoRoll.tsx` canvas; `components/*`;
+  `hooks/useShareSync.ts`; `platform/index.ts` (web/Android/iOS/Tauri save dispatch); `io/download.ts`.
+
+**`native/*`:** Capacitor (Android + iOS, custom Ringtone plugin) and Tauri 2 (Windows desktop,
+`swara_save_audio`) — each wraps `apps/web/dist`. See `docs/adr/` for boundary decisions
+(ADR-0002 pure-core/web-synthesis, ADR-0003 MP3 encoder).
+
+## Testing (as built)
+
+- **Unit** (Vitest): theory + pure helpers, all of `core` logic (63 tests).
+- **Golden** (Vitest): fixed input/settings → exact MIDI/duration arrays; byte-exact encoders.
+- **E2E** (Playwright): smoke, export (≤1-LSB render determinism, WAV duration, MP3 sync,
+  ringtone length), share deep-link, ringtone guide, and an axe a11y + perf scan.
+- **CI** runs typecheck + lint + test + web build + e2e on every push; tags cut all artifacts.
+
+## Performance budgets (LOOP 10)
+
+| Budget                                                      | Target   | Result                                                                                |
+| ----------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
+| First interaction (mid-range mobile)                        | < 2.5 s  | ✅ `domInteractive` + FCP asserted < 2.5 s in e2e; web bundle ≈ 208 KB (≈ 66 KB gzip) |
+| No audio glitching at 120-char input + drums/harmony/chords | hold     | ✅ events pre-scheduled on the audio clock (no per-frame work)                        |
+| Piano-roll                                                  | 60 fps   | ✅ canvas redraws only on state change; DPR-aware, no layout thrash                   |
+| Offline / no telemetry                                      | required | ✅ PWA precache; no network at runtime; no analytics                                  |
