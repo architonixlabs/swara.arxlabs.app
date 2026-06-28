@@ -13,6 +13,11 @@ delivery. Each sealed LOOP adds an entry.
   active note is now coral). See ADR-0004 (supersedes the §6 premium brand).
 - WCAG 2.1 AA preserved (fixed one `--fg-dim` contrast regression; axe stays 0 serious/critical),
   `prefers-reduced-motion` respected. UI-only — `core` + 72 golden/audio tests untouched; 14 e2e green.
+- **Duet now reads clearly** as a second voice in the circuit (bigger, glowing violet nodes + a
+  bold dashed line); the share card matches.
+- **Clean share URLs:** the deep-link moved from `#s=…` to **`?s=…`** (no `#`); legacy `#s=` links
+  still decode. A celebratory **confetti burst** pops from the Play button on start (reduced-motion
+  aware).
 
 ### Branding — production domain & org
 

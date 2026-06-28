@@ -66,7 +66,7 @@ and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`
   harmony / chord / drum events (8-unit measures, swing, mood-driven chord set).
 - `encode-wav.ts` / `encode-mp3.ts` — pure 16-bit WAV and 128 kbps MP3 (vendored
   `@breezystack/lamejs`, ADR-0003).
-- `share.ts` — portable `#s=…` deep-link codec (hand-rolled UTF-8 + base64url).
+- `share.ts` — portable `?s=…` deep-link codec (clean query, no `#`; hand-rolled UTF-8 + base64url; also decodes legacy `#s=` links).
 
 **`apps/web` (Web-Audio + React):**
 

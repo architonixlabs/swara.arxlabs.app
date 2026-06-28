@@ -35,9 +35,10 @@ test.describe('share + PWA', () => {
     await expect(page.getByRole('checkbox', { name: 'Loop' })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'Chords' })).not.toBeChecked();
 
-    // Changing a setting updates the URL hash (replaceState).
+    // Changing a setting updates the URL query (replaceState) — clean, no '#'.
     await page.getByLabel('Key').selectOption('C');
-    await expect.poll(() => page.url()).toContain('#s=');
+    await expect.poll(() => page.url()).toContain('?s=');
+    expect(page.url()).not.toContain('#');
   });
 
   test('renders a share card as a valid PNG', async ({ page }) => {

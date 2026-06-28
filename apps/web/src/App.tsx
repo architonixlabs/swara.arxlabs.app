@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
+import { burst } from './viz/burst.js';
 import { Controls } from './components/Controls.js';
 import { ExportPanel } from './components/ExportPanel.js';
 import { HowItWorks } from './components/HowItWorks.js';
@@ -27,7 +28,7 @@ export function App(): React.JSX.Element {
     };
   }, [engine]);
 
-  const onPlay = async (): Promise<void> => {
+  const onPlay = async (btn?: HTMLButtonElement): Promise<void> => {
     if (state.playing) {
       engine.stop();
       state.setPlaying(false);
@@ -38,6 +39,10 @@ export function App(): React.JSX.Element {
     if (score.events.length === 0) {
       state.showToast('Give me a name to play first! 🎤');
       return;
+    }
+    if (btn) {
+      const r = btn.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2);
     }
     state.setPlaying(true);
     await engine.play(score, {
@@ -123,7 +128,7 @@ export function App(): React.JSX.Element {
           <button
             type="button"
             className={`btn play${state.playing ? ' is-playing' : ''}`}
-            onClick={() => void onPlay()}
+            onClick={(e) => void onPlay(e.currentTarget)}
           >
             <span className="play-icon" aria-hidden="true">
               {state.playing ? '■' : '▶'}

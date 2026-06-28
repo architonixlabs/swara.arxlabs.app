@@ -1,7 +1,7 @@
 /**
- * Deep-link share hash — pure, portable encode/decode of the full tune state into
- * `#s=<base64url(JSON)>`, per CLAUDE.md §4. No DOM; works identically in Node and the browser
- * (uses `TextEncoder`/`TextDecoder`, available in both). A decoded link reproduces the exact tune.
+ * Deep-link share param — pure, portable encode/decode of the full tune state into
+ * `?s=<base64url(JSON)>` (a clean query string, no `#`). Decode also accepts legacy `#s=`/`&s=`
+ * links. No DOM; works identically in Node and the browser. A decoded link reproduces the tune.
  */
 
 import type { ScaleName, Instrument } from './index.js';
@@ -115,7 +115,7 @@ function base64UrlToBytes(str: string): Uint8Array {
   return Uint8Array.from(out);
 }
 
-/** Encode tune state into the `#s=…` hash fragment (including the leading `#`). */
+/** Encode tune state into the `?s=…` query string (including the leading `?`, no `#`). */
 export function encodeShareHash(state: ShareState): string {
   const wire: Wire = {
     t: state.text,
@@ -132,7 +132,7 @@ export function encodeShareHash(state: ShareState): string {
     t2: state.partnerText || undefined,
   };
   const json = JSON.stringify(wire);
-  return `#s=${bytesToBase64Url(utf8Encode(json))}`;
+  return `?s=${bytesToBase64Url(utf8Encode(json))}`;
 }
 
 function isScaleName(v: unknown): v is ScaleName {
@@ -143,11 +143,11 @@ function isInstrument(v: unknown): v is Instrument {
 }
 
 /**
- * Decode a `#s=…` hash (or a full URL containing one) back into a partial ShareState.
+ * Decode a `?s=…` query (or a full URL, or a legacy `#s=` link) back into a ShareState.
  * Returns `null` if absent or malformed. Validates enums and clamps nothing (caller clamps).
  */
 export function decodeShareHash(hashOrUrl: string): ShareState | null {
-  const match = /[#&]s=([A-Za-z0-9\-_]+)/.exec(hashOrUrl);
+  const match = /[?#&]s=([A-Za-z0-9\-_]+)/.exec(hashOrUrl);
   if (!match) return null;
   try {
     const bytes = base64UrlToBytes(match[1]!);

@@ -110,7 +110,7 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
       sequence.steps.forEach((s, i) => {
         if (s.kind === 'note') v1.push(place(s, 7, 5.5, i));
       });
-      const v2: Node[] = duet.map((n) => place(n, 5, 4));
+      const v2: Node[] = duet.map((n) => place(n, 6.5, 5));
       return { v1, v2, w, h, lo, hi };
     };
 
@@ -151,14 +151,17 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
         ctx.fillText(noteLabel(m), 4, y - 3);
       }
 
-      // Duet voice: faint violet trace + nodes underneath the lead.
+      // Duet voice: a clearly-visible violet line + glowing nodes (the partner melody).
       if (v2.length > 0) {
         ctx.strokeStyle = C.duet;
-        ctx.globalAlpha = 0.3;
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([3, 4]);
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 5]);
         ctx.beginPath();
-        v2.forEach((n, i) => (i === 0 ? ctx.moveTo(n.x, n.y) : ctx.lineTo(n.x, n.y)));
+        v2.forEach((n, i) => {
+          if (i === 0) ctx.moveTo(n.x, n.y);
+          else ctx.lineTo(n.x, n.y);
+        });
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
@@ -166,9 +169,13 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
           ctx.beginPath();
           ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
           ctx.fillStyle = C.duet;
-          ctx.globalAlpha = 0.85;
+          ctx.shadowColor = C.duet;
+          ctx.shadowBlur = 10;
           ctx.fill();
-          ctx.globalAlpha = 1;
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+          ctx.stroke();
         }
       }
 
