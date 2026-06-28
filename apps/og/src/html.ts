@@ -1,12 +1,13 @@
 /**
  * Per-tune HTML for link crawlers (Facebook/WhatsApp/Twitter/etc.): SEO meta + Open Graph +
  * Twitter card + JSON-LD, all derived from the decoded tune. Points og:image at the dynamic
- * `/og?s=…` endpoint so previews show the actual melody. Humans get the SPA (nginx routes only
+ * `/og?s=...` endpoint so previews show the actual melody. Humans get the SPA (nginx routes only
  * non-JS social scrapers here); this page still links to the app and sets a canonical.
  */
 
 import type { ShareState } from '@swara/core';
 
+/** Escape for an HTML attribute / text context. */
 function esc(s: string): string {
   return s.replace(
     /[&<>"']/g,
@@ -14,9 +15,27 @@ function esc(s: string): string {
   );
 }
 
+// Characters that could break out of a <script> block: < > & and the JS line separators
+// U+2028/U+2029. Built from char codes so the source stays free of literal separators and
+// fragile escape sequences.
+const BACKSLASH = String.fromCharCode(92);
+const SCRIPT_UNSAFE = new RegExp('[' + String.fromCharCode(60, 62, 38, 8232, 8233) + ']', 'g');
+
+/**
+ * Escape a JSON string for safe embedding in a `<script>` element. `display` is
+ * attacker-controllable (via ?s=), so this neutralises `</script>` and U+2028/U+2029 while
+ * keeping the JSON valid (each replaced char becomes a unicode escape).
+ */
+function escScriptJson(json: string): string {
+  return json.replace(
+    SCRIPT_UNSAFE,
+    (c) => BACKSLASH + 'u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
+  );
+}
+
 export interface MetaInput {
   state: ShareState | null;
-  /** Raw base64url value from `?s=…` (URL-safe; reused verbatim in the image URL). */
+  /** Raw base64url value from `?s=...` (URL-safe; reused verbatim in the image URL). */
   sParam: string | null;
   /** Absolute site origin, e.g. https://swara.arxlabs.app */
   baseUrl: string;
@@ -37,15 +56,17 @@ export function metaHtml({ state, sParam, baseUrl }: MetaInput): string {
   const I = esc(imgUrl);
   const N = esc(display || 'Swara');
 
-  const jsonld = JSON.stringify({
-    '@context': 'https://schema.org',
-    '@type': 'MusicComposition',
-    name: display || 'Swara',
-    url: appUrl,
-    image: imgUrl,
-    creator: { '@type': 'Organization', name: 'Architonix Labs LLP', url: baseUrl },
-    isAccessibleForFree: true,
-  });
+  const jsonld = escScriptJson(
+    JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'MusicComposition',
+      name: display || 'Swara',
+      url: appUrl,
+      image: imgUrl,
+      creator: { '@type': 'Organization', name: 'Architonix Labs LLP', url: baseUrl },
+      isAccessibleForFree: true,
+    }),
+  );
 
   return `<!doctype html>
 <html lang="en">
