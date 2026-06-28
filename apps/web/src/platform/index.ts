@@ -1,0 +1,124 @@
+/**
+ * Platform abstraction — one save/share/ringtone surface for every shell.
+ *
+ * The web build stays dependency-free: native capabilities are reached through the **runtime
+ * global bridges** that Capacitor (`window.Capacitor`) and Tauri (`window.__TAURI__`,
+ * `withGlobalTauri`) inject, rather than compile-time imports of native-only packages. So the
+ * same `apps/web/dist` runs as a PWA, an Android/iOS app, and a Windows desktop app unchanged.
+ */
+
+import { shareOrDownload, type ExportFormat } from '../io/download.js';
+
+export type Platform = 'web' | 'android' | 'ios' | 'tauri';
+
+interface CapacitorBridge {
+  getPlatform: () => string;
+  Plugins?: Record<string, unknown>;
+}
+interface TauriBridge {
+  core?: { invoke: (cmd: string, args?: unknown) => Promise<unknown> };
+  [k: string]: unknown;
+}
+
+function cap(): CapacitorBridge | undefined {
+  return (globalThis as { Capacitor?: CapacitorBridge }).Capacitor;
+}
+function tauri(): TauriBridge | undefined {
+  return (globalThis as { __TAURI__?: TauriBridge }).__TAURI__;
+}
+
+export function getPlatform(): Platform {
+  if (tauri()) return 'tauri';
+  const c = cap();
+  if (c?.getPlatform) {
+    const p = c.getPlatform();
+    if (p === 'android') return 'android';
+    if (p === 'ios') return 'ios';
+  }
+  return 'web';
+}
+
+export interface SaveResult {
+  where: 'shared' | 'downloaded' | 'saved';
+  path?: string;
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  return btoa(bin);
+}
+
+/**
+ * Save (and where possible share) the exported audio, dispatching on the active platform.
+ * - **web:** Blob download / Web Share.
+ * - **android/ios:** Capacitor Filesystem write → Share sheet (so iOS/Android get the native sheet).
+ * - **tauri:** native save dialog → write to the chosen path.
+ */
+export async function saveAudio(
+  bytes: Uint8Array,
+  filename: string,
+  format: ExportFormat,
+): Promise<SaveResult> {
+  const platform = getPlatform();
+
+  if (platform === 'android' || platform === 'ios') {
+    const plugins = cap()?.Plugins as
+      | {
+          Filesystem?: {
+            writeFile: (o: {
+              path: string;
+              data: string;
+              directory: string;
+            }) => Promise<{ uri: string }>;
+          };
+          Share?: { share: (o: { url: string; title?: string }) => Promise<unknown> };
+        }
+      | undefined;
+    const fs = plugins?.Filesystem;
+    const share = plugins?.Share;
+    if (fs) {
+      const { uri } = await fs.writeFile({
+        path: filename,
+        data: toBase64(bytes),
+        directory: 'CACHE',
+      });
+      if (share) await share.share({ url: uri, title: 'Swara' });
+      return { where: share ? 'shared' : 'saved', path: uri };
+    }
+  }
+
+  if (platform === 'tauri') {
+    const t = tauri();
+    const invoke = t?.core?.invoke;
+    if (invoke) {
+      const path = (await invoke('swara_save_audio', {
+        filename,
+        bytes: Array.from(bytes),
+      })) as string | null;
+      if (path) return { where: 'saved', path };
+      return { where: 'downloaded' }; // user cancelled the dialog
+    }
+  }
+
+  // Web (and any shell whose bridge wasn't ready): Blob download / Web Share.
+  const where = await shareOrDownload(bytes, filename, format);
+  return { where };
+}
+
+/** True only on Android, where a "Set as ringtone" intent is available via the plugin. */
+export function canSetRingtone(): boolean {
+  return getPlatform() === 'android' && !!(cap()?.Plugins as { Ringtone?: unknown })?.Ringtone;
+}
+
+/** Android only: hand the saved MP3 to the system ringtone picker (requires user opt-in). */
+export async function setAsRingtone(bytes: Uint8Array, filename: string): Promise<boolean> {
+  const ringtone = (
+    cap()?.Plugins as {
+      Ringtone?: { setRingtone: (o: { path: string; data: string }) => Promise<{ ok: boolean }> };
+    }
+  )?.Ringtone;
+  if (!ringtone) return false;
+  const res = await ringtone.setRingtone({ path: filename, data: toBase64(bytes) });
+  return res.ok;
+}

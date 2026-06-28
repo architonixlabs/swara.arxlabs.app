@@ -1,11 +1,19 @@
-/** Export panel — WAV / MP3 / ringtone download (and native share where available). */
+/** Export panel — WAV / MP3 / ringtone, saved via the active platform (web/Android/iOS/Tauri). */
 
 import { useState } from 'react';
 import { selectScore, useStore, type RingtoneLength } from '../state/store.js';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
-import { shareOrDownload, fileStem } from '../io/download.js';
+import { fileStem } from '../io/download.js';
+import { getPlatform, saveAudio, canSetRingtone, setAsRingtone } from '../platform/index.js';
 
 const RINGTONE_LENGTHS: readonly RingtoneLength[] = [15, 25, 30];
+
+const PLATFORM_HINT: Record<string, string> = {
+  web: 'Save the file, then set it as a ringtone in your OS settings.',
+  tauri: 'Choose where to save, then set it as a ringtone in Windows settings.',
+  android: 'Save, then tap “Set as ringtone”. We request WRITE_SETTINGS only when you opt in.',
+  ios: 'Apple blocks programmatic ringtones. Save the MP3, import it into GarageBand, then Share → Ringtone.',
+};
 
 export function ExportPanel(): React.JSX.Element {
   const text = useStore((s) => s.text);
@@ -13,28 +21,48 @@ export function ExportPanel(): React.JSX.Element {
   const setRingtoneLength = useStore((s) => s.setRingtoneLength);
   const showToast = useStore((s) => s.showToast);
   const [busy, setBusy] = useState<string | null>(null);
+  const platform = getPlatform();
 
-  const run = async (kind: 'wav' | 'mp3' | 'ringtone'): Promise<void> => {
+  const guard = (): ReturnType<typeof selectScore> | null => {
     const score = selectScore(useStore.getState());
     if (score.events.length === 0) {
       showToast('Type a name or sentence first.');
-      return;
+      return null;
     }
+    return score;
+  };
+
+  const run = async (kind: 'wav' | 'mp3'): Promise<void> => {
+    const score = guard();
+    if (!score) return;
     setBusy(kind);
     try {
       const stem = fileStem(text);
-      if (kind === 'wav') {
-        const bytes = await exportWav(score);
-        const where = await shareOrDownload(bytes, `${stem}.wav`, 'wav');
-        showToast(where === 'shared' ? 'Shared WAV' : 'Saved WAV');
-      } else if (kind === 'mp3') {
-        const bytes = await exportMp3(score);
-        const where = await shareOrDownload(bytes, `${stem}.mp3`, 'mp3');
-        showToast(where === 'shared' ? 'Shared MP3' : 'Saved MP3');
+      const bytes = kind === 'wav' ? await exportWav(score) : await exportMp3(score);
+      const { where } = await saveAudio(bytes, `${stem}.${kind}`, kind);
+      showToast(`${where === 'shared' ? 'Shared' : 'Saved'} ${kind.toUpperCase()}`);
+    } catch (err) {
+      showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const makeRingtone = async (asRingtone: boolean): Promise<void> => {
+    const score = guard();
+    if (!score) return;
+    setBusy('ringtone');
+    try {
+      const stem = fileStem(text);
+      const bytes = await exportRingtone(score, ringtoneLength);
+      const filename = `${stem}-ringtone.mp3`;
+      if (asRingtone && canSetRingtone()) {
+        const ok = await setAsRingtone(bytes, filename);
+        showToast(ok ? 'Opening ringtone picker…' : 'Could not set ringtone — saved instead');
+        if (!ok) await saveAudio(bytes, filename, 'mp3');
       } else {
-        const bytes = await exportRingtone(score, ringtoneLength);
-        const where = await shareOrDownload(bytes, `${stem}-ringtone.mp3`, 'mp3');
-        showToast(where === 'shared' ? 'Shared ringtone' : 'Saved ringtone');
+        const { where } = await saveAudio(bytes, filename, 'mp3');
+        showToast(`${where === 'shared' ? 'Shared' : 'Saved'} ringtone`);
       }
     } catch (err) {
       showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -80,15 +108,24 @@ export function ExportPanel(): React.JSX.Element {
             type="button"
             className="btn primary"
             disabled={busy !== null}
-            onClick={() => void run('ringtone')}
+            onClick={() => void makeRingtone(false)}
           >
             {busy === 'ringtone' ? 'Rendering…' : 'Make ringtone'}
           </button>
+          {canSetRingtone() && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy !== null}
+              onClick={() => void makeRingtone(true)}
+            >
+              Set as ringtone
+            </button>
+          )}
         </div>
       </div>
       <p className="export-hint" data-testid="ringtone-hint">
-        Ringtone setting is OS-gated. iOS: save the MP3, import into GarageBand, then Share →
-        Ringtone. Android: save, then “Set as ringtone”. Web/Windows: save the file.
+        {PLATFORM_HINT[platform] ?? PLATFORM_HINT.web}
       </p>
     </section>
   );
