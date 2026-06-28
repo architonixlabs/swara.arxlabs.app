@@ -7,8 +7,6 @@
 **/test-results/**
 pnpm-lock.yaml
 reference/**
-native/**/android/**
-native/**/ios/**
-native/**/src-tauri/target/**
+native/**
 CHANGELOG.md
 .github/instructions/**

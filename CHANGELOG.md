@@ -5,6 +5,16 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 6 — Android (Capacitor)
+
+- Added `apps/web/src/platform/index.ts`: one save/share/ringtone surface that feature-detects the
+  Capacitor/Tauri runtime via global bridges (no native packages imported by the web build).
+- ExportPanel now saves via the platform layer with platform-specific guidance and an Android-only
+  "Set as ringtone" button.
+- Scaffolded `native/capacitor` (Capacitor 8 config + deps) and a custom **Ringtone** plugin (TS +
+  Android Kotlin via MediaStore/RingtoneManager) + manifest additions + build README.
+- APK build itself is blocked on this host (no Android SDK — BLOCKERS #3); JS gate + 4 e2e green.
+
 ### LOOP 5 — Share + PWA
 
 - Added `core/share.ts`: pure, portable `#s=…` deep-link encode/decode (hand-rolled UTF-8 +
