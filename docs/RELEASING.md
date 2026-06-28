@@ -28,6 +28,28 @@ git push origin main --tags
 The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) — typecheck · lint · test · web
 build · e2e — must already be green; release builds assume a green `main`.
 
+## Changing the web domain (avoid subdomain takeover)
+
+The Pages custom domain lives in `apps/web/public/CNAME`. **Whenever you change it, clean up the
+old name's DNS in the same step** — a dangling `CNAME`/`ALIAS` pointing at GitHub Pages (or any
+tenant-claimable host: S3, Netlify, Heroku, Vercel…) that this repo no longer claims can be
+**taken over** by anyone, who then serves content under your old, trusted name.
+
+Checklist for a domain move (old `OLD.example` → new `NEW.example`):
+
+1. **Before/at the same time as merging the new `CNAME`:** in the **OLD** zone, delete the
+   `swara` record — or repoint it to a non-claimable destination (e.g. your own redirect host).
+2. In GitHub repo **Settings → Pages**, replace the old custom domain with the new one and
+   **re-verify** the domain (Settings → Pages → "Verified domains").
+3. Add the new record in the **NEW** zone: `swara` → `<org>.github.io` (CNAME), then enable
+   **Enforce HTTPS**.
+4. _(Optional, to keep old share links alive):_ keep `OLD.example` claimed by a host you control
+   that **301-redirects** to the new domain — never leave it pointing at an unclaimed Pages site.
+
+Current domain: **swara.arxlabs.app**. Prior placeholder `swara.architonixlabs.com` was never
+deployed; if a `swara` record exists in the architonixlabs.com zone, remove or repoint it per
+step 1.
+
 ## Signing & secrets
 
 Set these as GitHub **Actions secrets**; without them the native jobs build unsigned/draft.
