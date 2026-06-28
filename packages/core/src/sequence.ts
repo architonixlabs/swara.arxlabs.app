@@ -1,0 +1,124 @@
+/**
+ * Text → note model — Swara's core mapping, exactly per CLAUDE.md §4.
+ *
+ * Pure and deterministic: identical (text, scale, root) always yields the identical step
+ * sequence. Tempo and swing are deliberately NOT applied here — they are timing concerns owned
+ * by the arrangement layer (LOOP 3) — so the sequence stays tempo-free and golden-stable.
+ */
+
+import { SCALES, type ScaleName } from './theory.js';
+
+/** Letters treated as vowels for rhythm (note: `y` is a vowel here), per §4. */
+export const VOWELS: ReadonlySet<string> = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
+
+/** Punctuation that produces a 2-unit rest, per §4. */
+export const LONG_REST_PUNCTUATION: ReadonlySet<string> = new Set(['.', ',', '!', '?', ';', ':']);
+
+/** Range clamp around the root, per §4: `[root - 2, root + 19]`. */
+export const RANGE_LOW_OFFSET = -2;
+export const RANGE_HIGH_OFFSET = 19;
+
+/** Max smoothing interval before octave-folding toward the previous note, per §4. */
+export const SMOOTHING_INTERVAL = 7;
+
+export interface NoteStep {
+  readonly kind: 'note';
+  /** The source character (original case preserved for display). */
+  readonly char: string;
+  /** Melody MIDI note after smoothing + range clamp. */
+  readonly midi: number;
+  /** Harmony MIDI note (diatonic third above); play at 0.5 gain when harmony is enabled. */
+  readonly harmonyMidi: number;
+  /** Duration in eighth-note units: 2 for a vowel, 1 for a consonant. */
+  readonly units: number;
+  /** Cumulative unit index at which this step starts. */
+  readonly startUnit: number;
+}
+
+export interface RestStep {
+  readonly kind: 'rest';
+  readonly char: string;
+  /** Duration in units: 1 for space/other, 2 for sentence punctuation. */
+  readonly units: number;
+  readonly startUnit: number;
+}
+
+export type Step = NoteStep | RestStep;
+
+export interface Sequence {
+  readonly text: string;
+  readonly scale: ScaleName;
+  readonly root: number;
+  readonly steps: readonly Step[];
+  /** Total length in units (sum of every step's units). */
+  readonly totalUnits: number;
+}
+
+function isAsciiLetterCode(code: number): boolean {
+  return code >= 97 && code <= 122; // 'a'..'z' (already lower-cased)
+}
+
+function restUnits(lowerChar: string): number {
+  if (lowerChar === ' ') return 1;
+  if (LONG_REST_PUNCTUATION.has(lowerChar)) return 2;
+  return 1;
+}
+
+/**
+ * Build the deterministic note/rest model for `text` on `scale` rooted at MIDI `root`.
+ *
+ * Only `a–z` (case-insensitive) produce notes; every other character is a rest. Each note is
+ * folded toward the previous note (smoothing) then clamped to `[root-2, root+19]`.
+ */
+export function buildSequence(text: string, scale: ScaleName, root: number): Sequence {
+  const semis = SCALES[scale].semitones;
+  const len = semis.length;
+  const lo = root + RANGE_LOW_OFFSET;
+  const hi = root + RANGE_HIGH_OFFSET;
+
+  let prev = root;
+  let startUnit = 0;
+  const steps: Step[] = [];
+
+  for (const rawChar of text) {
+    const c = rawChar.toLowerCase();
+    const code = c.charCodeAt(0);
+
+    if (isAsciiLetterCode(code)) {
+      const i = code - 97; // 0..25
+      const deg = i % len;
+      const oct = Math.floor(i / len);
+      let midi = root + semis[deg]! + 12 * oct;
+
+      // Smooth toward the previous note.
+      while (midi - prev > SMOOTHING_INTERVAL) midi -= 12;
+      while (prev - midi > SMOOTHING_INTERVAL) midi += 12;
+
+      // Clamp into the playable range.
+      while (midi < lo) midi += 12;
+      while (midi > hi) midi -= 12;
+
+      prev = midi;
+
+      // Diatonic third above for the harmony voice.
+      const hdeg = deg + 2;
+      const hsemi = semis[hdeg % len]! + 12 * Math.floor(hdeg / len) - semis[deg]!;
+      const harmonyMidi = midi + hsemi;
+
+      const units = VOWELS.has(c) ? 2 : 1;
+      steps.push({ kind: 'note', char: rawChar, midi, harmonyMidi, units, startUnit });
+      startUnit += units;
+    } else {
+      const units = restUnits(c);
+      steps.push({ kind: 'rest', char: rawChar, units, startUnit });
+      startUnit += units;
+    }
+  }
+
+  return { text, scale, root, steps, totalUnits: startUnit };
+}
+
+/** Convenience: the melody MIDI notes only, in order (rests dropped). */
+export function melodyNotes(seq: Sequence): number[] {
+  return seq.steps.filter((s): s is NoteStep => s.kind === 'note').map((s) => s.midi);
+}

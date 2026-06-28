@@ -5,6 +5,14 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 2 — core/sequence (the mapping)
+
+- Added `packages/core/src/sequence.ts`: `buildSequence(text, scale, root)` — the deterministic
+  text→note model (letter→note with smoothing + range clamp, diatonic-third harmony, vowel/
+  consonant/rest rhythm units), exactly per §4. Tempo-free; re-exported from `@swara/core`.
+- 15 new tests (39 total) including the golden `"Ram Chandra Samal" @ D / pentatonic-major`
+  fixture asserting exact MIDI/harmony/units arrays, plus determinism and boundary coverage.
+
 ### LOOP 1 — core/theory
 
 - Added `packages/core/src/theory.ts`: the eight scales (exact §4 semitone tables + minor-ish
