@@ -5,6 +5,16 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 4 — Export: WAV + MP3 + ringtone
+
+- Added pure encoders to core: `encode-wav.ts` (16-bit PCM WAV) and `encode-mp3.ts` (128 kbps via
+  the vendored `@breezystack/lamejs`, ADR-0003) + frame-sync/duration helpers.
+- Added `web/audio/offlineRender.ts` (OfflineAudioContext WAV/MP3 + ringtone loop & fade) sharing
+  the live synthesis, `web/io/download.ts` (download + Web Share), and the Export UI panel.
+- Determinism (§0): seeded mulberry32 reverb/drum noise + WaveShaper soft-limiter so renders are
+  reproducible. 6 new unit tests (57 total) + a Playwright export suite (WAV duration, MP3 sync,
+  ≤1-LSB render determinism, 15 s ringtone).
+
 ### LOOP 3 — arrangement + live web engine + piano-roll UI
 
 - Added `core/arrangement.ts`: pure `buildArrangement(sequence, settings)` → deterministic

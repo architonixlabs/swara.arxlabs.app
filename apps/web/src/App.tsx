@@ -3,6 +3,7 @@ import { useStore, selectSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
+import { ExportPanel } from './components/ExportPanel.js';
 import { Ribbon } from './components/Ribbon.js';
 import { Toast } from './components/Toast.js';
 import './styles/app.css';
@@ -102,6 +103,7 @@ export function App(): React.JSX.Element {
       <Ribbon sequence={sequence} currentStep={state.currentStep} />
       <PianoRoll sequence={sequence} currentStep={state.currentStep} />
       <Controls />
+      <ExportPanel />
       <Toast />
 
       <footer className="foot">
