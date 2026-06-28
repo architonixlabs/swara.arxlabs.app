@@ -5,6 +5,16 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 13 — Duet + Share card (Phase 1 finish)
+
+- **Duet:** a second name interweaves as a counter-melody — `buildArrangement(seq, settings,
+  partner?)` emits a voice-2 melody (deterministic; the song spans the longer voice); the circuit
+  overlays the partner in violet. New "Duet partner" input; share links carry it (wire key `t2`).
+- **Share card:** `renderShareCard` draws an OG-sized branded PNG (wordmark + name(s) + the melodic
+  circuit) entirely client-side; a "Share card" button shares/downloads it. Every share is now a
+  remixable visual artifact (no backend).
+- 3 new unit tests (72 total) + 2 e2e (share-card PNG validity, duet label). `docs/share-card.png`.
+
 ### LOOP 12 — Song structure (musical depth)
 
 - `buildArrangement` now shapes a song when `structure` is on (default): an intro→build→resolve

@@ -11,6 +11,8 @@ import { INSTRUMENTS } from './arrangement.js';
 /** The shareable tune state (UI-facing values: root MIDI + swing percent). */
 export interface ShareState {
   text: string;
+  /** Optional duet partner name ('' = none). */
+  partnerText: string;
   scale: ScaleName;
   /** Root MIDI note (key). */
   root: number;
@@ -38,7 +40,8 @@ interface Wire {
   h: boolean;
   l: boolean;
   s: number;
-  x?: boolean;
+  x?: boolean | undefined;
+  t2?: string | undefined;
 }
 
 // Manual UTF-8 ↔ bytes so `core` stays lib-free (no `dom`/`node` types for TextEncoder).
@@ -126,6 +129,7 @@ export function encodeShareHash(state: ShareState): string {
     l: state.loop,
     s: state.swingPercent,
     x: state.structure,
+    t2: state.partnerText || undefined,
   };
   const json = JSON.stringify(wire);
   return `#s=${bytesToBase64Url(utf8Encode(json))}`;
@@ -159,12 +163,14 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       typeof wire.h !== 'boolean' ||
       typeof wire.l !== 'boolean' ||
       typeof wire.s !== 'number' ||
-      (wire.x !== undefined && typeof wire.x !== 'boolean')
+      (wire.x !== undefined && typeof wire.x !== 'boolean') ||
+      (wire.t2 !== undefined && typeof wire.t2 !== 'string')
     ) {
       return null;
     }
     return {
       text: wire.t,
+      partnerText: wire.t2 ?? '',
       scale: wire.m,
       root: wire.k,
       tempo: wire.b,

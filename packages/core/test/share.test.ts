@@ -3,6 +3,7 @@ import { encodeShareHash, decodeShareHash, type ShareState } from '../src/share.
 
 const sample: ShareState = {
   text: 'Ram Chandra Samal',
+  partnerText: '',
   scale: 'pentatonic-major',
   root: 62,
   tempo: 96,
@@ -29,6 +30,7 @@ describe('share hash (§4)', () => {
   it('reproduces the exact tune for a varied state (unicode + all flags)', () => {
     const s: ShareState = {
       text: 'Café déjà — 日本語!',
+      partnerText: 'Solène',
       scale: 'hirajoshi',
       root: 69,
       tempo: 140,
