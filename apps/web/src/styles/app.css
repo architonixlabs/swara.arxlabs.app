@@ -1,0 +1,190 @@
+/* Swara app layout — built on the brand tokens in tokens.css. */
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.brand h1 {
+  font-family: var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+.brand .tagline {
+  color: var(--accent);
+  margin: var(--space-1) 0 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+.input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.text-input {
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  color: var(--fg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  cursor: pointer;
+  transition:
+    transform 0.08s ease,
+    background 0.15s ease;
+}
+.btn:hover {
+  background: #161b22;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--color-soft-white);
+}
+.btn.primary:hover {
+  background: #114a82;
+}
+
+.ribbon {
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  letter-spacing: 0.06em;
+  margin: 0;
+  min-height: 1.6em;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.glyph {
+  color: var(--fg-muted);
+  transition:
+    color 0.1s ease,
+    text-shadow 0.1s ease;
+}
+.glyph.rest {
+  opacity: 0.45;
+}
+.glyph.active {
+  color: var(--accent-2);
+  text-shadow: 0 0 12px rgba(108, 92, 231, 0.7);
+}
+
+.piano-roll {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.control label {
+  font-size: 0.8rem;
+  color: var(--fg-muted);
+}
+.control select,
+.control input[type='range'] {
+  width: 100%;
+}
+.control select {
+  padding: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.control input[type='range'] {
+  accent-color: var(--accent);
+}
+
+.toggles {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0;
+}
+.toggles legend {
+  color: var(--fg-muted);
+  font-size: 0.8rem;
+  padding: 0 var(--space-1);
+}
+.toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+.toggles input {
+  accent-color: var(--accent);
+}
+
+.foot {
+  color: var(--fg-muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--brand);
+  color: var(--color-soft-white);
+  padding: 0.7rem 1.2rem;
+  border-radius: var(--radius);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  z-index: 50;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

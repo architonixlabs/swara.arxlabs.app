@@ -1,0 +1,210 @@
+/**
+ * Engine-agnostic arrangement — turns a {@link Sequence} into a deterministic {@link Score}:
+ * a flat list of timed events (melody, harmony, chords, drums) with absolute times in seconds.
+ *
+ * Pure: no Web Audio, no DOM. The live engine (apps/web) and the offline renderer (LOOP 4) both
+ * consume the same `Score`, so exported audio always matches what you hear (per ADR-0002).
+ * Constants and rules are exactly per CLAUDE.md §4.
+ */
+
+import { SCALES } from './theory.js';
+import { midiToFreq } from './theory.js';
+import type { Sequence, NoteStep } from './sequence.js';
+
+export type Instrument = 'musicbox' | 'pluck' | 'marimba' | 'bells' | 'pad';
+
+export const INSTRUMENTS: readonly Instrument[] = ['musicbox', 'pluck', 'marimba', 'bells', 'pad'];
+export const DEFAULT_INSTRUMENT: Instrument = 'pluck';
+
+/** Units in one measure (an eighth-note grid), per §4. */
+export const MEASURE_UNITS = 8;
+
+/** Swing UI maps 0–36% → fraction 0–0.36. */
+export const MAX_SWING = 0.36;
+
+/** Major-ish chord set (I V vi IV), semitone offsets, per §4. */
+export const MAJOR_CHORDS: readonly (readonly number[])[] = [
+  [0, 4, 7],
+  [7, 11, 14],
+  [9, 12, 16],
+  [5, 9, 12],
+];
+
+/** Minor-ish chord set (i VI III VII), per §4. */
+export const MINOR_CHORDS: readonly (readonly number[])[] = [
+  [0, 3, 7],
+  [8, 12, 15],
+  [3, 7, 10],
+  [10, 14, 17],
+];
+
+/** Per-voice gains (melody = 1; harmony = 0.5 per §4; pad kept low to sit under the melody). */
+export const MELODY_GAIN = 1;
+export const HARMONY_GAIN = 0.5;
+export const CHORD_GAIN = 0.18;
+
+export type DrumKind = 'kick' | 'snare' | 'hat';
+
+export interface ArrangementSettings {
+  /** Beats per minute. */
+  readonly tempo: number;
+  /** Swing fraction 0..0.36 (NOT the 0–36 percent UI value). */
+  readonly swing: number;
+  readonly instrument: Instrument;
+  readonly chords: boolean;
+  readonly drums: boolean;
+  readonly harmony: boolean;
+}
+
+export const DEFAULT_SETTINGS: ArrangementSettings = {
+  tempo: 96,
+  swing: 0,
+  instrument: DEFAULT_INSTRUMENT,
+  chords: true,
+  drums: true,
+  harmony: false,
+};
+
+interface BaseEvent {
+  /** Absolute start time in seconds from the pass start. */
+  readonly time: number;
+  /** Index of the originating step (for ribbon highlighting), when applicable. */
+  readonly stepIndex?: number;
+}
+
+export interface ToneEvent extends BaseEvent {
+  readonly type: 'melody' | 'harmony' | 'chord';
+  readonly midi: number;
+  readonly freq: number;
+  readonly duration: number;
+  readonly gain: number;
+  readonly instrument: Instrument;
+}
+
+export interface DrumEvent extends BaseEvent {
+  readonly type: 'drum';
+  readonly drum: DrumKind;
+  readonly accent: boolean;
+}
+
+export type ScoreEvent = ToneEvent | DrumEvent;
+
+export interface Score {
+  readonly events: readonly ScoreEvent[];
+  /** Length of one pass in seconds (whole measures). */
+  readonly durationSec: number;
+  /** Seconds per eighth-note unit (`60 / tempo / 2`). */
+  readonly unit: number;
+  /** Number of whole 8-unit measures in the pass. */
+  readonly measures: number;
+  readonly settings: ArrangementSettings;
+}
+
+/** Seconds per eighth-note unit, per §4. */
+export function unitDuration(tempo: number): number {
+  return 60 / tempo / 2;
+}
+
+/** Swing offset for a unit index: odd indices start late by `swing * unit`, per §4. */
+export function swingOffset(unitIndex: number, unit: number, swing: number): number {
+  return unitIndex % 2 === 1 ? swing * unit : 0;
+}
+
+/**
+ * Build the deterministic {@link Score} for a sequence under the given settings.
+ * Chords and drums span whole measures covering the melody; drums are swung, chords are not.
+ */
+export function buildArrangement(seq: Sequence, settings: ArrangementSettings): Score {
+  const unit = unitDuration(settings.tempo);
+  const { swing } = settings;
+  const events: ScoreEvent[] = [];
+
+  // --- Melody + harmony ---
+  seq.steps.forEach((step, stepIndex) => {
+    if (step.kind !== 'note') return;
+    const note = step as NoteStep;
+    const time = note.startUnit * unit + swingOffset(note.startUnit, unit, swing);
+    const duration = note.units * unit;
+
+    events.push({
+      type: 'melody',
+      time,
+      duration,
+      midi: note.midi,
+      freq: midiToFreq(note.midi),
+      gain: MELODY_GAIN,
+      instrument: settings.instrument,
+      stepIndex,
+    });
+
+    if (settings.harmony) {
+      events.push({
+        type: 'harmony',
+        time,
+        duration,
+        midi: note.harmonyMidi,
+        freq: midiToFreq(note.harmonyMidi),
+        gain: HARMONY_GAIN,
+        instrument: settings.instrument,
+        stepIndex,
+      });
+    }
+  });
+
+  const measures = seq.totalUnits === 0 ? 0 : Math.ceil(seq.totalUnits / MEASURE_UNITS);
+
+  // --- Chords (per measure; pad voiced at root-12 + offset; not swung) ---
+  if (settings.chords && measures > 0) {
+    const chordSet = SCALES[seq.scale].minor ? MINOR_CHORDS : MAJOR_CHORDS;
+    const padRoot = seq.root - 12;
+    for (let m = 0; m < measures; m++) {
+      const chord = chordSet[m % chordSet.length]!;
+      const time = m * MEASURE_UNITS * unit;
+      const duration = MEASURE_UNITS * unit;
+      for (const offset of chord) {
+        const midi = padRoot + offset;
+        events.push({
+          type: 'chord',
+          time,
+          duration,
+          midi,
+          freq: midiToFreq(midi),
+          gain: CHORD_GAIN,
+          instrument: 'pad',
+        });
+      }
+    }
+  }
+
+  // --- Drums (per measure, swung): kick 0&4, snare 2&6, hat every idx (accent on even) ---
+  if (settings.drums && measures > 0) {
+    for (let m = 0; m < measures; m++) {
+      const base = m * MEASURE_UNITS;
+      for (let idx = 0; idx < MEASURE_UNITS; idx++) {
+        const ui = base + idx;
+        const time = ui * unit + swingOffset(ui, unit, swing);
+        if (idx === 0 || idx === 4) {
+          events.push({ type: 'drum', drum: 'kick', accent: true, time });
+        }
+        if (idx === 2 || idx === 6) {
+          events.push({ type: 'drum', drum: 'snare', accent: true, time });
+        }
+        events.push({ type: 'drum', drum: 'hat', accent: idx % 2 === 0, time });
+      }
+    }
+  }
+
+  // Stable sort by time so consumers can schedule in order.
+  const ordered = events
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => a.e.time - b.e.time || a.i - b.i)
+    .map(({ e }) => e);
+
+  return {
+    events: ordered,
+    durationSec: measures * MEASURE_UNITS * unit,
+    unit,
+    measures,
+    settings,
+  };
+}

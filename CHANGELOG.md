@@ -5,6 +5,16 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 3 — arrangement + live web engine + piano-roll UI
+
+- Added `core/arrangement.ts`: pure `buildArrangement(sequence, settings)` → deterministic
+  `Score` of timed melody/harmony/chord/drum events (§4 measures, swing, mood chord sets).
+- Added the web app: shared Web-Audio `synth.ts` (five §4 instruments + reverb/compressor master
+  chain), `LiveEngine` (unlock/play/stop/loop + ribbon highlight), Zustand store, canvas
+  `PianoRoll`, `Controls`/`Ribbon`/`Toast`, and the full `App` on brand tokens.
+- 12 new arrangement tests (51 total) + a Playwright smoke (load → type → play → settings change)
+  and a CI e2e job. See ADR-0002 for the pure-core / web-synthesis audio boundary.
+
 ### LOOP 2 — core/sequence (the mapping)
 
 - Added `packages/core/src/sequence.ts`: `buildSequence(text, scale, root)` — the deterministic
