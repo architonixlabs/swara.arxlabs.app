@@ -1,0 +1,146 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildArrangement,
+  unitDuration,
+  swingOffset,
+  MAJOR_CHORDS,
+  MINOR_CHORDS,
+  HARMONY_GAIN,
+  type ArrangementSettings,
+  type ToneEvent,
+  type DrumEvent,
+} from '../src/arrangement.js';
+import { buildSequence } from '../src/sequence.js';
+import { midiToFreq } from '../src/theory.js';
+
+const settings = (over: Partial<ArrangementSettings> = {}): ArrangementSettings => ({
+  tempo: 120,
+  swing: 0,
+  instrument: 'pluck',
+  chords: false,
+  drums: false,
+  harmony: false,
+  ...over,
+});
+
+const drums = (s: ReturnType<typeof buildArrangement>) =>
+  s.events.filter((e): e is DrumEvent => e.type === 'drum');
+
+describe('timing helpers (§4)', () => {
+  it('unit = 60 / tempo / 2', () => {
+    expect(unitDuration(120)).toBeCloseTo(0.25, 12);
+    expect(unitDuration(96)).toBeCloseTo(0.3125, 12);
+  });
+
+  it('swing delays odd unit indices only', () => {
+    expect(swingOffset(0, 0.25, 0.36)).toBe(0);
+    expect(swingOffset(2, 0.25, 0.36)).toBe(0);
+    expect(swingOffset(1, 0.25, 0.36)).toBeCloseTo(0.09, 12);
+    expect(swingOffset(3, 0.25, 0.36)).toBeCloseTo(0.09, 12);
+  });
+});
+
+describe('melody events', () => {
+  const seq = buildSequence('ab', 'major', 60); // a->60 (2u), b->62 (1u)
+  const score = buildArrangement(seq, settings());
+
+  it('one melody event per note, at unit-grid times', () => {
+    const melody = score.events.filter((e) => e.type === 'melody') as ToneEvent[];
+    expect(melody.map((e) => e.midi)).toEqual([60, 62]);
+    expect(melody.map((e) => e.time)).toEqual([0, 0.5]);
+    expect(melody.map((e) => e.duration)).toEqual([0.5, 0.25]);
+    expect(melody[0]!.freq).toBeCloseTo(midiToFreq(60), 9);
+    expect(melody[0]!.stepIndex).toBe(0);
+  });
+
+  it('harmony adds a 0.5-gain voice per note when enabled', () => {
+    const withHarmony = buildArrangement(seq, settings({ harmony: true }));
+    const harm = withHarmony.events.filter((e) => e.type === 'harmony') as ToneEvent[];
+    expect(harm).toHaveLength(2);
+    expect(harm.every((e) => e.gain === HARMONY_GAIN)).toBe(true);
+  });
+
+  it('swing offsets the note at the odd unit index', () => {
+    const swung = buildArrangement(seq, settings({ swing: 0.36 }));
+    const melody = swung.events.filter((e) => e.type === 'melody') as ToneEvent[];
+    // 'a' at unit 0 (even) → no offset; 'b' at unit 2 (even) → no offset either.
+    expect(melody.map((e) => e.time)).toEqual([0, 0.5]);
+    // A note starting on an odd unit IS delayed:
+    const odd = buildArrangement(buildSequence('xa', 'major', 60), settings({ swing: 0.36 }));
+    // 'x'(1u) then 'a' starts at unit 1 (odd) → delayed by 0.36*0.25 = 0.09
+    const m = odd.events.filter((e) => e.type === 'melody') as ToneEvent[];
+    expect(m[1]!.time).toBeCloseTo(1 * 0.25 + 0.09, 12);
+  });
+});
+
+describe('chords (§4)', () => {
+  it('major-ish mood uses the I V vi IV set, voiced at root-12', () => {
+    const seq = buildSequence('a', 'major', 60); // 1 unit → 1 measure
+    const score = buildArrangement(seq, settings({ chords: true }));
+    const chords = score.events.filter((e) => e.type === 'chord') as ToneEvent[];
+    const padRoot = 60 - 12;
+    expect(chords.map((e) => e.midi)).toEqual(MAJOR_CHORDS[0]!.map((o) => padRoot + o));
+    expect(chords.every((e) => e.instrument === 'pad')).toBe(true);
+  });
+
+  it('minor-ish mood uses the i VI III VII set', () => {
+    const seq = buildSequence('a', 'minor', 60);
+    const score = buildArrangement(seq, settings({ chords: true }));
+    const chords = score.events.filter((e) => e.type === 'chord') as ToneEvent[];
+    expect(chords.map((e) => e.midi)).toEqual(MINOR_CHORDS[0]!.map((o) => 48 + o));
+  });
+
+  it('loops the 4-chord set across measures', () => {
+    // 40 units → 5 measures → chord indices 0,1,2,3,0
+    const longText = 'a'.repeat(40); // each 'a' = 2 units → 80 units → 10 measures
+    const seq = buildSequence(longText, 'major', 60);
+    const score = buildArrangement(seq, settings({ chords: true }));
+    expect(score.measures).toBe(10);
+    const firstOfEachMeasure = (score.events.filter((e) => e.type === 'chord') as ToneEvent[])
+      .filter((e, i, arr) => arr.findIndex((x) => x.time === e.time) === i)
+      .map((e) => e.midi - 48);
+    expect(firstOfEachMeasure[0]).toBe(MAJOR_CHORDS[0]![0]);
+    expect(firstOfEachMeasure[4]).toBe(MAJOR_CHORDS[0]![0]); // wraps after 4
+  });
+});
+
+describe('drums (§4)', () => {
+  it('per measure: kick 0&4, snare 2&6, hat every idx (accent on even)', () => {
+    const seq = buildSequence('a', 'major', 60); // 1 measure
+    const score = buildArrangement(seq, settings({ drums: true }));
+    const d = drums(score);
+    expect(d.filter((e) => e.drum === 'kick')).toHaveLength(2);
+    expect(d.filter((e) => e.drum === 'snare')).toHaveLength(2);
+    expect(d.filter((e) => e.drum === 'hat')).toHaveLength(8);
+    const accents = d.filter((e) => e.drum === 'hat').map((e) => e.accent);
+    expect(accents).toEqual([true, false, true, false, true, false, true, false]);
+  });
+});
+
+describe('score shape & determinism', () => {
+  it('events are time-ordered and durationSec covers whole measures', () => {
+    const seq = buildSequence('Ram Chandra Samal', 'pentatonic-major', 62);
+    const score = buildArrangement(seq, settings({ chords: true, drums: true, harmony: true }));
+    for (let i = 1; i < score.events.length; i++) {
+      expect(score.events[i]!.time).toBeGreaterThanOrEqual(score.events[i - 1]!.time);
+    }
+    expect(score.durationSec).toBeCloseTo(score.measures * 8 * score.unit, 12);
+  });
+
+  it('same inputs → identical scores', () => {
+    const seq = buildSequence('hello world', 'dorian', 62);
+    const a = buildArrangement(seq, settings({ chords: true, drums: true }));
+    const b = buildArrangement(seq, settings({ chords: true, drums: true }));
+    expect(a.events).toEqual(b.events);
+  });
+
+  it('empty sequence → no events, zero duration', () => {
+    const score = buildArrangement(
+      buildSequence('', 'major', 60),
+      settings({ chords: true, drums: true }),
+    );
+    expect(score.events).toEqual([]);
+    expect(score.measures).toBe(0);
+    expect(score.durationSec).toBe(0);
+  });
+});

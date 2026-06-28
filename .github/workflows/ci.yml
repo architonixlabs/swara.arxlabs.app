@@ -48,3 +48,26 @@ jobs:
 
       - name: Build web
         run: pnpm --filter @swara/web build
+
+  e2e:
+    name: web e2e (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.20.0
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build core
+        run: pnpm build:core
+      - name: Install Playwright browsers
+        run: pnpm --filter @swara/web exec playwright install --with-deps chromium
+      - name: E2E smoke
+        run: pnpm --filter @swara/web test:e2e
