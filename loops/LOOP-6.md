@@ -41,13 +41,13 @@ JS gate stays green without the SDK.
 
 ## Seal — acceptance status
 
-| Criterion | Status |
-|-----------|--------|
-| APK runs on device/emulator | ⛔ BLOCKED — no Android SDK on build host (BLOCKERS #3) |
-| Plays audio (unlock on first tap) | ✅ shared web engine unlocks on gesture |
-| Saves + shares an MP3 | ✅ platform layer → Filesystem + Share (code complete) |
-| "Set as ringtone" intent | ✅ Ringtone plugin (Kotlin) + UI; verify on SDK host |
-| Icons / splash | ✅ brand icons reused; `cap` asset gen at build |
+| Criterion                         | Status                                                  |
+| --------------------------------- | ------------------------------------------------------- |
+| APK runs on device/emulator       | ⛔ BLOCKED — no Android SDK on build host (BLOCKERS #3) |
+| Plays audio (unlock on first tap) | ✅ shared web engine unlocks on gesture                 |
+| Saves + shares an MP3             | ✅ platform layer → Filesystem + Share (code complete)  |
+| "Set as ringtone" intent          | ✅ Ringtone plugin (Kotlin) + UI; verify on SDK host    |
+| Icons / splash                    | ✅ brand icons reused; `cap` asset gen at build         |
 
 Tagged `loop-6-done` (scaffold + platform layer sealed; APK build tracked as BLOCKERS #3).
 **Inherited by LOOP 7:** the Capacitor project + platform layer also serve iOS; LOOP 7 adds the
