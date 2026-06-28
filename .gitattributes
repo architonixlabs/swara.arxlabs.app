@@ -1,0 +1,17 @@
+# Normalise line endings: store LF in the repo on every platform.
+* text=auto eol=lf
+
+# Binary assets — never normalise.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.mp3 binary
+*.wav binary
+
+# Generated; collapse in diffs.
+pnpm-lock.yaml -diff linguist-generated

@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+dev-dist/
+*.tsbuildinfo
+
+# Test / coverage
+coverage/
+playwright-report/
+test-results/
+.vitest/
+
+# Native build artifacts
+native/**/android/app/build/
+native/**/android/.gradle/
+native/**/ios/App/Pods/
+native/**/ios/App/build/
+native/**/src-tauri/target/
+
+# Env / local
+.env
+.env.*
+!.env.example
+*.local
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Ignore vscode AI rules
+.github/instructions/codacy.instructions.md

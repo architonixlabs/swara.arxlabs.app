@@ -1,0 +1,71 @@
+/*
+ * Architonix Labs brand tokens — single source of truth for Swara's look.
+ * Palette ratio target ≈ 70% blue+black / 20% white / 10% accents.
+ * Avoid red/yellow/orange, heavy gradients. Apply via var(--…) everywhere.
+ */
+:root {
+  /* Core palette */
+  --color-tech-blue: #0d3a66;
+  --color-midnight: #0a0a0a;
+  --color-soft-white: #f5f7fa;
+  --color-slate: #2f3e46;
+  --color-accent-teal: #1abc9c;
+  --color-accent-violet: #6c5ce7;
+  --color-steel: #b8c4d0;
+
+  /* Semantic */
+  --bg: var(--color-midnight);
+  --bg-elevated: #11151a;
+  --fg: var(--color-soft-white);
+  --fg-muted: var(--color-steel);
+  --brand: var(--color-tech-blue);
+  --accent: var(--color-accent-teal);
+  --accent-2: var(--color-accent-violet);
+  --border: #1f2933;
+
+  /* Typography */
+  --font-heading: 'Montserrat', system-ui, sans-serif;
+  --font-body: 'Inter', 'Open Sans', system-ui, sans-serif;
+
+  /* Spacing / rhythm */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --radius: 10px;
+  --focus-ring: 2px solid var(--color-accent-teal);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

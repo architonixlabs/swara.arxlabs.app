@@ -1,0 +1,37 @@
+{
+  "name": "swara",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Turn a name or sentence into melodious music and exportable ringtones. Web · Android · iOS · Windows.",
+  "author": "Architonix Labs",
+  "type": "module",
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=24",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @swara/web dev",
+    "build": "pnpm --filter @swara/core build && pnpm --filter @swara/web build",
+    "build:core": "pnpm --filter @swara/core build",
+    "test": "pnpm --filter \"./packages/*\" test",
+    "test:e2e": "pnpm --filter @swara/web test:e2e",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.6.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.3",
+    "globals": "^17.7.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.9.1",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.62.0"
+  }
+}
