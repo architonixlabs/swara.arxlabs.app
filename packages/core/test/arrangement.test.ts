@@ -197,13 +197,14 @@ describe('duet (second interweaving voice)', () => {
   const tones = (s: ReturnType<typeof buildArrangement>) =>
     s.events.filter((e): e is ToneEvent => e.type !== 'drum');
 
-  it('adds voice-2 melody events from the partner, with no ribbon step', () => {
+  it('adds voice-2 melody events from the partner, carrying their own step index', () => {
     const lead = buildSequence('ab', 'major', 60); // a,b
     const partner = buildSequence('cd', 'major', 60); // c,d
     const score = buildArrangement(lead, settings(), partner);
     const v2 = tones(score).filter((e) => e.voice === 2);
     expect(v2).toHaveLength(2);
-    expect(v2.every((e) => e.stepIndex === undefined)).toBe(true);
+    // Each partner note carries a stepIndex (into the partner sequence) for in-sync highlighting.
+    expect(v2.map((e) => e.stepIndex)).toEqual([0, 1]);
     expect(v2.every((e) => e.gain <= 0.72 + 1e-9)).toBe(true);
     // The lead voice is untouched (no voice tag).
     expect(tones(score).filter((e) => e.type === 'melody' && e.voice === undefined)).toHaveLength(

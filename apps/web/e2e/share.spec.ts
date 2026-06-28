@@ -60,6 +60,17 @@ test.describe('share + PWA', () => {
     await expect(page.getByRole('img', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
   });
 
+  test('duet: the partner voice highlights in sync while playing', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Romeo and Juliet');
+    await page.getByLabel('Duet partner').fill('Juliet and Romeo');
+    await page.getByRole('button', { name: 'Play' }).click();
+    // The partner highlight (currentPartnerStep) must become a real step while playing.
+    await expect
+      .poll(() => page.evaluate(() => window.__swara.partnerStep()), { timeout: 4000 })
+      .not.toBeNull();
+  });
+
   test('duet: adding a partner mid-play keeps playing and joins the duet', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada');

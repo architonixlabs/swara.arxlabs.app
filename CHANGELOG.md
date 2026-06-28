@@ -15,6 +15,9 @@ delivery. Each sealed LOOP adds an entry.
   `prefers-reduced-motion` respected. UI-only — `core` + 72 golden/audio tests untouched; 14 e2e green.
 - **Duet now reads clearly** as a second voice in the circuit (bigger, glowing violet nodes + a
   bold dashed line); the share card matches.
+- **Duet highlights in sync:** the partner voice now lights up its own node while playing (its own
+  `onPartnerStep` channel on the same audio clock + `currentPartnerStep`), so both voices glow
+  together. New e2e asserts the partner highlight fires (15 e2e total).
 - **Clean share URLs:** the deep-link moved from `#s=…` to **`?s=…`** (no `#`); legacy `#s=` links
   still decode. A celebratory **confetti burst** pops from the Play button on start (reduced-motion
   aware).

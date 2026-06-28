@@ -47,6 +47,8 @@ export interface SwaraState {
   // Transient UI
   playing: boolean;
   currentStep: number | null;
+  /** Active step of the duet partner voice (for in-sync highlighting). */
+  currentPartnerStep: number | null;
   toast: string | null;
 
   // Actions
@@ -66,6 +68,7 @@ export interface SwaraState {
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
+  setCurrentPartnerStep: (step: number | null) => void;
   showToast: (msg: string | null) => void;
   surprise: () => void;
   randomName: () => void;
@@ -110,6 +113,7 @@ export const useStore = create<SwaraState>((set) => ({
 
   playing: false,
   currentStep: null,
+  currentPartnerStep: null,
   toast: null,
 
   setText: (text) => set({ text }),
@@ -129,6 +133,7 @@ export const useStore = create<SwaraState>((set) => ({
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),
+  setCurrentPartnerStep: (currentPartnerStep) => set({ currentPartnerStep }),
   showToast: (toast) => set({ toast }),
   surprise: () => {
     const c = pick(CURATED);

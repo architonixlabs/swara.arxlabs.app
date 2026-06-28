@@ -12,6 +12,7 @@ import { renderShareCard } from './viz/shareCard.js';
 
 export const __swara = {
   currentScore: (): Score => selectScore(useStore.getState()),
+  partnerStep: (): number | null => useStore.getState().currentPartnerStep,
   exportWav,
   exportMp3,
   exportRingtone,
