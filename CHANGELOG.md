@@ -5,6 +5,14 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 15 — Phase 3: Curation (vibes)
+
+- Added six hand-tuned **"vibe" presets** (Moonlit, Sunrise, Lo-fi night, Music box, Cinematic,
+  Festival) — one tap applies a complete, pleasing sound to your own text. Chip row above the
+  controls; `applyPreset` in the store (typed against the core enums).
+- **Surprise** is now genuinely curated: a beautiful phrase paired with the vibe that suits it
+  (replaces the ad-hoc list). 1 new e2e (13 total). Completes the roadmap's Phase 3.
+
 ### LOOP 14 — Phase 2: the native moment (haptics)
 
 - **Haptics:** `haptic()` pulses a light tick on every note while playing — prefers the Capacitor
