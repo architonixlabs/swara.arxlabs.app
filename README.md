@@ -29,6 +29,9 @@ cut a release.
 The web app (PWA) is fully built, tested, and runnable today. The audio algorithm is locked by
 golden tests; accessibility is audited (see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)).
 
+**Contributing (human or AI):** read [project-context.md](project-context.md) first — the critical
+implementation rules and gotchas. AI agents also auto-load it via [CLAUDE.md](CLAUDE.md).
+
 ## Architecture (short)
 
 - [`packages/core`](packages/core) — pure, framework-free, DOM-free TypeScript: music theory,
