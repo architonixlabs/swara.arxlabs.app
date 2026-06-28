@@ -51,7 +51,7 @@ Branch `loop/1-theory`.
 
 Gate green, 2026-06-28:
 
-| Step      | Result                                                            |
+| Step      | Result                                                           |
 | --------- | ---------------------------------------------------------------- |
 | Test      | ✓ **24 passed** (2 files) — scales, keys, defaults, freq, labels |
 | Build     | ✓ core emit + web build                                          |
