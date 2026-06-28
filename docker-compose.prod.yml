@@ -1,0 +1,8 @@
+# Swara — prod overlay. Shifts the host port to the reserved 9xxx mirror (dev + 1000).
+# `!override` fully REPLACES the base ports list (compose otherwise APPENDS, which would
+# bind both 8050 and 9050). Generic YAML linters flag !override — `docker compose` accepts it.
+# Deploy:  docker --context avalokh-ubuntu compose -p swara-prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  web:
+    ports: !override
+      - '9050:80' # prod — block 5 mirror

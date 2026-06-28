@@ -1,0 +1,13 @@
+# Swara — base (dev) stack. One static nginx service.
+# Deploy:  docker --context avalokh-ubuntu compose -p swara-dev up -d --build
+# (use deploy.ps1 / deploy.sh, which wrap this with the right context + project name).
+# No container_name: so dev and prod stacks can coexist on one host.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    image: swara-web
+    ports:
+      - '8050:80' # dev — block 5 (see deploy-to-ubuntu port registry)
+    restart: unless-stopped
