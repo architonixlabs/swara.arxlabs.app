@@ -4,9 +4,11 @@
  * Pure TypeScript: no DOM, no React, no Web-Audio nodes. The live web engine and the offline
  * renderers both consume this module, so the audio algorithm has exactly one home.
  *
- * LOOP 0 ships only this placeholder surface to prove the build + test wiring is green.
- * Real exports (theory, sequence, arrangement, render, encode-*, share) land from LOOP 1.
+ * LOOP 0 shipped the placeholder surface; LOOP 1 adds the music-theory primitives.
+ * Remaining exports (sequence, arrangement, render, encode-*, share) land from LOOP 2.
  */
+
+export * from './theory.js';
 
 /** Package identity, used by smoke tests and diagnostics. */
 export const CORE_NAME = '@swara/core' as const;
