@@ -9,6 +9,7 @@ import { ShareBar } from './components/ShareBar.js';
 import { Ribbon } from './components/Ribbon.js';
 import { Toast } from './components/Toast.js';
 import { useShareSync } from './hooks/useShareSync.js';
+import { haptic } from './platform/index.js';
 import './styles/app.css';
 
 export function App(): React.JSX.Element {
@@ -40,7 +41,10 @@ export function App(): React.JSX.Element {
     state.setPlaying(true);
     await engine.play(score, {
       loop: state.loop,
-      onStep: (i) => state.setCurrentStep(i),
+      onStep: (i) => {
+        state.setCurrentStep(i);
+        if (i !== null && state.haptics) haptic();
+      },
       onEnded: () => {
         state.setPlaying(false);
         state.setCurrentStep(null);
@@ -59,7 +63,11 @@ export function App(): React.JSX.Element {
       if (cancelled || score.events.length === 0) return;
       await engine.play(score, {
         loop: useStore.getState().loop,
-        onStep: (i) => useStore.getState().setCurrentStep(i),
+        onStep: (i) => {
+          const st = useStore.getState();
+          st.setCurrentStep(i);
+          if (i !== null && st.haptics) haptic();
+        },
         onEnded: () => {
           useStore.getState().setPlaying(false);
           useStore.getState().setCurrentStep(null);

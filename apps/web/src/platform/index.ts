@@ -106,6 +106,22 @@ export async function saveAudio(
   return { where };
 }
 
+/**
+ * Fire a light haptic tick for a note. Prefers the Capacitor Haptics plugin (native iOS/Android),
+ * falls back to the Web Vibration API (Android web; a no-op on desktop and iOS Safari). Never throws.
+ */
+export function haptic(): void {
+  const plugins = cap()?.Plugins as
+    { Haptics?: { impact?: (o: { style: string }) => Promise<void> } } | undefined;
+  const h = plugins?.Haptics;
+  if (h?.impact) {
+    void h.impact({ style: 'LIGHT' }).catch(() => {});
+    return;
+  }
+  const nav = globalThis.navigator as Navigator & { vibrate?: (p: number) => boolean };
+  if (typeof nav?.vibrate === 'function') nav.vibrate(8);
+}
+
 /** True only on Android, where a "Set as ringtone" intent is available via the plugin. */
 export function canSetRingtone(): boolean {
   return getPlatform() === 'android' && !!(cap()?.Plugins as { Ringtone?: unknown })?.Ringtone;
