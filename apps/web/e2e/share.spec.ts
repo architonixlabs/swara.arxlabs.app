@@ -59,6 +59,21 @@ test.describe('share + PWA', () => {
     await expect(page.getByRole('img', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
   });
 
+  test('duet: adding a partner mid-play keeps playing and joins the duet', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    // Add the partner WHILE playing — the engine must restart and the duet must be in the score.
+    await page.getByLabel('Duet partner').fill('Grace');
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    const v2 = await page.evaluate(
+      () =>
+        window.__swara.currentScore().events.filter((e) => 'voice' in e && e.voice === 2).length,
+    );
+    expect(v2).toBeGreaterThan(0);
+  });
+
   test('registers a service worker (installable/offline PWA)', async ({ page }) => {
     await page.goto('/');
     const hasSW = await page.evaluate(() => 'serviceWorker' in navigator);
