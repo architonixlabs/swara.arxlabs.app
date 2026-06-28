@@ -5,6 +5,15 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 10 — Polish, a11y, docs
+
+- Added an automated **axe** accessibility scan (`@axe-core/playwright`) + keyboard + perf
+  assertions to the e2e suite (9 e2e total): **0 serious/critical WCAG 2.1 AA violations**, first
+  interaction < 2.5 s.
+- Added `docs/ACCESSIBILITY.md` (signed-off checklist) and `docs/screenshot.png`; expanded
+  ARCHITECTURE (as-built subsystems, testing, perf-budget table) and the README (status,
+  screenshot, links). Brand pass verified.
+
 ### LOOP 9 — Release & CI/CD
 
 - Added `.github/workflows/release.yml`: tagging `vX.Y.Z` builds the web deploy (GitHub Pages →

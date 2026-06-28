@@ -11,14 +11,23 @@ Built by **Architonix Labs** — _Architecting Intelligent Systems._
 
 Production web home: `swara.architonixlabs.com`.
 
+![Swara — the web app](docs/screenshot.png)
+
 ## Status
 
 Built with the **LOOPS** methodology (see [`loops/`](loops/)) — each LOOP is one vertical,
-shippable slice sealed green. See [CHANGELOG.md](CHANGELOG.md) for sealed LOOPS and
-[BLOCKERS.md](BLOCKERS.md) for open prerequisites.
+shippable slice sealed green. See [CHANGELOG.md](CHANGELOG.md) for sealed LOOPS,
+[BLOCKERS.md](BLOCKERS.md) for open prerequisites, and [docs/RELEASING.md](docs/RELEASING.md) to
+cut a release.
 
-- ✅ **LOOP 0 — Foundation** (monorepo, tooling, CI)
-- ⬜ LOOP 1 — `core/theory` … ⬜ LOOP 10 — Polish/a11y/docs
+- ✅ **LOOP 0** Foundation · ✅ **1** theory · ✅ **2** sequence (golden) · ✅ **3** engine + UI ·
+  ✅ **4** export (WAV/MP3/ringtone) · ✅ **5** share + PWA
+- ✅ **6** Android · ✅ **7** iOS · ✅ **8** Windows (Tauri) — scaffolded & code-complete; the
+  device/installer **builds** need their toolchains (see [BLOCKERS.md](BLOCKERS.md)).
+- ✅ **9** Release CI/CD · ✅ **10** Polish, a11y (WCAG 2.1 AA), docs
+
+The web app (PWA) is fully built, tested, and runnable today. The audio algorithm is locked by
+golden tests; accessibility is audited (see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)).
 
 ## Architecture (short)
 
