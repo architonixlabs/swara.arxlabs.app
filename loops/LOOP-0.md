@@ -86,14 +86,14 @@ Built on branch `loop/0-foundation` (repo was not a git repo; `git init` → `ma
 
 Green gate on a clean install (Windows, Node 24.11.1, pnpm 10.20.0), 2026-06-28:
 
-| Step | Command | Result |
-|------|---------|--------|
-| Install | `pnpm install` | ✓ 455 pkgs, lockfile written, husky installed |
-| Build | `pnpm build` | ✓ core `tsc` emit; web `vite build` → 17 modules, PWA SW generated (5 precache entries) |
-| Test | `pnpm test` | ✓ **2 passed** (1 file) — `@swara/core smoke` |
-| Typecheck | `pnpm typecheck` | ✓ both projects Done |
-| Lint | `pnpm lint` | ✓ exit 0, no findings |
-| Format | `pnpm format:check` | ✓ exit 0 |
+| Step      | Command             | Result                                                                                  |
+| --------- | ------------------- | --------------------------------------------------------------------------------------- |
+| Install   | `pnpm install`      | ✓ 455 pkgs, lockfile written, husky installed                                           |
+| Build     | `pnpm build`        | ✓ core `tsc` emit; web `vite build` → 17 modules, PWA SW generated (5 precache entries) |
+| Test      | `pnpm test`         | ✓ **2 passed** (1 file) — `@swara/core smoke`                                           |
+| Typecheck | `pnpm typecheck`    | ✓ both projects Done                                                                    |
+| Lint      | `pnpm lint`         | ✓ exit 0, no findings                                                                   |
+| Format    | `pnpm format:check` | ✓ exit 0                                                                                |
 
 Acceptance (`pnpm i && pnpm build && pnpm test && pnpm lint`) is fully satisfied with evidence.
 The same steps are encoded in CI (`.github/workflows/ci.yml`) — verifiable on first push.
