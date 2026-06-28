@@ -1,0 +1,120 @@
+name: Release
+
+# Tagging vX.Y.Z cuts every artifact and auto-deploys the web app to <APP_DOMAIN>.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write # create the GitHub Release + upload assets
+  pages: write # deploy the web app to GitHub Pages
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ---- Web (PWA) → GitHub Pages (swara.architonixlabs.com via apps/web/public/CNAME) ----
+  web:
+    name: web · build + deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: apps/web/dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  # ---- Desktop installers (Windows MSI/NSIS, macOS, Linux) via Tauri ----
+  tauri:
+    name: tauri · ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux build deps
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: pnpm install --frozen-lockfile
+      - name: Install Tauri shell deps
+        working-directory: native/tauri
+        run: pnpm install
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: native/tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: 'Swara ${{ github.ref_name }}'
+          releaseDraft: true
+          # Windows code-signing + macOS notarization secrets are documented in RELEASING.md.
+
+  # ---- Android APK (Capacitor) ----
+  android:
+    name: android · APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Capacitor sync + assemble
+        working-directory: native/capacitor
+        run: |
+          pnpm install
+          pnpm exec cap add android || true
+          pnpm exec cap sync android
+          cd android && ./gradlew assembleRelease
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: native/capacitor/android/app/build/outputs/apk/release/*.apk
+          draft: true
+
+  # ---- iOS archive (Capacitor) — requires Apple signing secrets (see RELEASING.md) ----
+  ios:
+    name: ios · archive
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Capacitor sync (iOS)
+        working-directory: native/capacitor
+        run: |
+          pnpm install
+          pnpm exec cap add ios || true
+          pnpm exec cap sync ios
+      # Signing + archive (xcodebuild) requires the Apple secrets in RELEASING.md; left as the
+      # documented manual/secret-gated step so unsigned CI doesn't fail the release.
+      - run: echo "iOS archive requires Apple signing secrets — see RELEASING.md"
