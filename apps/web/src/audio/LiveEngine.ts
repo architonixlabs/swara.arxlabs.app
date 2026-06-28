@@ -10,6 +10,8 @@ export type StepHighlight = (stepIndex: number | null) => void;
 
 export interface PlayOptions {
   readonly onStep?: StepHighlight;
+  /** Highlight for the duet partner voice (voice 2), on the same clock as `onStep`. */
+  readonly onPartnerStep?: StepHighlight;
   readonly onEnded?: () => void;
   readonly loop?: boolean;
   /** Lead time before the first note, seconds. */
@@ -59,6 +61,7 @@ export class LiveEngine {
         () => {
           this._playing = false;
           opts.onStep?.(null);
+          opts.onPartnerStep?.(null);
           opts.onEnded?.();
         },
         (lead + score.durationSec + 0.3) * 1000,
@@ -72,11 +75,13 @@ export class LiveEngine {
   }
 
   private armHighlights(score: Score, lead: number, opts: PlayOptions): void {
-    if (!opts.onStep) return;
+    if (!opts.onStep && !opts.onPartnerStep) return;
     for (const ev of score.events) {
       if (ev.type !== 'melody' || ev.stepIndex === undefined) continue;
       const idx = ev.stepIndex;
-      this.timers.push(setTimeout(() => opts.onStep?.(idx), Math.max(0, (lead + ev.time) * 1000)));
+      const cb = ev.voice === 2 ? opts.onPartnerStep : opts.onStep;
+      if (!cb) continue;
+      this.timers.push(setTimeout(() => cb(idx), Math.max(0, (lead + ev.time) * 1000)));
     }
   }
 

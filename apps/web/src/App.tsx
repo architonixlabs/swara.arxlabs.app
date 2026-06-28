@@ -33,6 +33,7 @@ export function App(): React.JSX.Element {
       engine.stop();
       state.setPlaying(false);
       state.setCurrentStep(null);
+      state.setCurrentPartnerStep(null);
       return;
     }
     const score = selectScore(useStore.getState());
@@ -51,9 +52,11 @@ export function App(): React.JSX.Element {
         state.setCurrentStep(i);
         if (i !== null && state.haptics) haptic();
       },
+      onPartnerStep: (i) => state.setCurrentPartnerStep(i),
       onEnded: () => {
         state.setPlaying(false);
         state.setCurrentStep(null);
+        state.setCurrentPartnerStep(null);
       },
     });
   };
@@ -74,9 +77,11 @@ export function App(): React.JSX.Element {
           st.setCurrentStep(i);
           if (i !== null && st.haptics) haptic();
         },
+        onPartnerStep: (i) => useStore.getState().setCurrentPartnerStep(i),
         onEnded: () => {
           useStore.getState().setPlaying(false);
           useStore.getState().setCurrentStep(null);
+          useStore.getState().setCurrentPartnerStep(null);
         },
       });
     })();
@@ -155,7 +160,12 @@ export function App(): React.JSX.Element {
         </div>
 
         <Ribbon sequence={sequence} currentStep={state.currentStep} />
-        <PianoRoll sequence={sequence} currentStep={state.currentStep} partner={partnerSeq} />
+        <PianoRoll
+          sequence={sequence}
+          currentStep={state.currentStep}
+          partner={partnerSeq}
+          partnerStep={state.currentPartnerStep}
+        />
 
         <div className="actions">
           <button type="button" className="btn ghost" onClick={() => state.surprise()}>

@@ -14,6 +14,7 @@ interface PianoRollProps {
   sequence: Sequence;
   currentStep: number | null;
   partner?: Sequence | undefined;
+  partnerStep?: number | null;
 }
 
 interface Node {
@@ -44,9 +45,15 @@ function prefersReducedMotion(): boolean {
 const notesOf = (seq: Sequence): NoteStep[] =>
   seq.steps.filter((s): s is NoteStep => s.kind === 'note');
 
-export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): React.JSX.Element {
+export function PianoRoll({
+  sequence,
+  currentStep,
+  partner,
+  partnerStep,
+}: PianoRollProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stepRef = useRef(currentStep);
+  const partnerStepRef = useRef(partnerStep ?? null);
   const rafRef = useRef<number | null>(null);
   const prevActive = useRef<number | null>(null);
   const transStart = useRef(0);
@@ -58,6 +65,10 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
       stepRef.current = currentStep;
     }
   }, [currentStep]);
+
+  useEffect(() => {
+    partnerStepRef.current = partnerStep ?? null;
+  }, [partnerStep]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -110,7 +121,10 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
       sequence.steps.forEach((s, i) => {
         if (s.kind === 'note') v1.push(place(s, 7, 5.5, i));
       });
-      const v2: Node[] = duet.map((n) => place(n, 6.5, 5));
+      const v2: Node[] = [];
+      partner?.steps.forEach((s, i) => {
+        if (s.kind === 'note') v2.push(place(s, 6.5, 5, i));
+      });
       return { v1, v2, w, h, lo, hi };
     };
 
@@ -166,11 +180,12 @@ export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): R
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
         for (const n of v2) {
+          const isActive = n.stepIndex === partnerStepRef.current;
           ctx.beginPath();
-          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-          ctx.fillStyle = C.duet;
+          ctx.arc(n.x, n.y, isActive ? n.r + 3 : n.r, 0, Math.PI * 2);
+          ctx.fillStyle = isActive ? '#c9bdff' : C.duet;
           ctx.shadowColor = C.duet;
-          ctx.shadowBlur = 10;
+          ctx.shadowBlur = isActive ? 22 : 10;
           ctx.fill();
           ctx.shadowBlur = 0;
           ctx.lineWidth = 1;

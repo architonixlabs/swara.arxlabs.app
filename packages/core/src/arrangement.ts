@@ -189,9 +189,10 @@ export function buildArrangement(
     }
   });
 
-  // --- Duet: the partner name as a second, interweaving melody voice (no ribbon step). ---
+  // --- Duet: the partner name as a second, interweaving melody voice.
+  // Carries its own `stepIndex` (into the partner sequence) so it can be highlighted in sync. ---
   if (partner && partner.totalUnits > 0) {
-    partner.steps.forEach((step) => {
+    partner.steps.forEach((step, stepIndex) => {
       if (step.kind !== 'note') return;
       const note = step as NoteStep;
       const time = note.startUnit * unit + swingOffset(note.startUnit, unit, swing);
@@ -206,6 +207,7 @@ export function buildArrangement(
         freq: midiToFreq(note.midi),
         gain: DUET_GAIN * dyn,
         instrument: settings.instrument,
+        stepIndex,
       });
     });
   }
