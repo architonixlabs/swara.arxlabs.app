@@ -271,6 +271,28 @@
   transform: translateY(-4px) scale(1.3) rotate(-3deg);
 }
 
+/* Duet partner ribbon — violet, to match its circuit voice. */
+.ribbon.duet {
+  font-size: 1rem;
+  color: var(--fg-dim);
+  margin-top: calc(var(--space-2) * -0.5);
+}
+.ribbon.duet .glyph {
+  color: #9d8cff;
+  opacity: 0.7;
+}
+.ribbon.duet .glyph.rest {
+  opacity: 0.3;
+}
+.ribbon.duet .glyph.active {
+  color: #c9bdff;
+  opacity: 1;
+  text-shadow: var(--glow-violet);
+}
+.ribbon-tag {
+  opacity: 0.8;
+}
+
 /* ---------- Piano roll / circuit ---------- */
 .piano-roll {
   width: 100%;
