@@ -8,6 +8,7 @@ test.describe('share + PWA', () => {
       const core = window.__swara;
       return core.encodeShareHash({
         text: 'Shared Tune',
+        partnerText: '',
         scale: 'lydian',
         root: 69, // A
         tempo: 132,
@@ -37,6 +38,25 @@ test.describe('share + PWA', () => {
     // Changing a setting updates the URL hash (replaceState).
     await page.getByLabel('Key').selectOption('C');
     await expect.poll(() => page.url()).toContain('#s=');
+  });
+
+  test('renders a share card as a valid PNG', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada Lovelace');
+    const sig = await page.evaluate(async () => {
+      const bytes = await window.__swara.renderCard();
+      return { len: bytes.length, head: Array.from(bytes.slice(0, 8)) };
+    });
+    expect(sig.len).toBeGreaterThan(1000);
+    // PNG magic number: 89 50 4E 47 0D 0A 1A 0A
+    expect(sig.head).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  });
+
+  test('duet: a second name adds the partner to the circuit label', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByLabel('Duet partner').fill('Grace');
+    await expect(page.getByRole('img', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
   });
 
   test('registers a service worker (installable/offline PWA)', async ({ page }) => {

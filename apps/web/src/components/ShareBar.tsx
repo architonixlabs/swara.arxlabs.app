@@ -1,6 +1,9 @@
-/** Copy-link control — copies the current deep link, with a graceful clipboard fallback. */
+/** Copy-link + Share-card controls. The link is the playable seed; the card is the visual hook. */
 
-import { useStore } from '../state/store.js';
+import { useState } from 'react';
+import { useStore, selectSequence, selectPartnerSequence } from '../state/store.js';
+import { renderShareCard } from '../viz/shareCard.js';
+import { shareOrDownload, fileStem } from '../io/download.js';
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -11,7 +14,6 @@ async function copyText(text: string): Promise<boolean> {
   } catch {
     // fall through to legacy path
   }
-  // Legacy fallback: a temporary textarea + execCommand.
   try {
     const ta = document.createElement('textarea');
     ta.value = text;
@@ -30,16 +32,39 @@ async function copyText(text: string): Promise<boolean> {
 
 export function ShareBar(): React.JSX.Element {
   const showToast = useStore((s) => s.showToast);
+  const [busy, setBusy] = useState(false);
 
   const onCopy = async (): Promise<void> => {
     const ok = await copyText(window.location.href);
     showToast(ok ? 'Link copied — share to reproduce this tune' : 'Copy failed — select the URL');
   };
 
+  const onCard = async (): Promise<void> => {
+    const state = useStore.getState();
+    const lead = selectSequence(state);
+    if (lead.steps.every((s) => s.kind !== 'note')) {
+      showToast('Type a name or sentence first.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const bytes = await renderShareCard(lead, selectPartnerSequence(state));
+      const where = await shareOrDownload(bytes, `${fileStem(state.text)}-swara.png`, 'png');
+      showToast(where === 'shared' ? 'Shared card' : 'Saved card');
+    } catch (err) {
+      showToast(`Card failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="share-bar">
-      <button type="button" className="btn" onClick={() => void onCopy()}>
-        Copy link
+      <button type="button" className="btn ghost" onClick={() => void onCopy()}>
+        🔗 Copy link
+      </button>
+      <button type="button" className="btn ghost" disabled={busy} onClick={() => void onCard()}>
+        {busy ? 'Rendering…' : '🖼 Share card'}
       </button>
     </div>
   );

@@ -3,11 +3,12 @@
  * Native shells (Capacitor/Tauri) override saving via their own plugins in later LOOPS.
  */
 
-export type ExportFormat = 'wav' | 'mp3';
+export type ExportFormat = 'wav' | 'mp3' | 'png';
 
 const MIME: Record<ExportFormat, string> = {
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
+  png: 'image/png',
 };
 
 /** Sanitise free text into a safe filename stem. */

@@ -128,6 +128,22 @@
 .text-input::placeholder {
   color: var(--fg-dim);
 }
+.duet-row {
+  display: flex;
+}
+.duet-input {
+  flex: 1;
+  font-size: 0.95rem;
+  padding: 0.6rem 1rem;
+  border-style: dashed;
+  border-color: var(--accent-2);
+  background: transparent;
+}
+.duet-input:focus {
+  border-style: solid;
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15);
+}
 .text-input:focus {
   outline: none;
   border-color: var(--accent);

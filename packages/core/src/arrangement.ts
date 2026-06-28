@@ -7,8 +7,7 @@
  * Constants and rules are exactly per CLAUDE.md §4.
  */
 
-import { SCALES } from './theory.js';
-import { midiToFreq } from './theory.js';
+import { SCALES, midiToFreq } from './theory.js';
 import type { Sequence, NoteStep } from './sequence.js';
 
 export type Instrument = 'musicbox' | 'pluck' | 'marimba' | 'bells' | 'pad';
@@ -91,7 +90,12 @@ export interface ToneEvent extends BaseEvent {
   readonly duration: number;
   readonly gain: number;
   readonly instrument: Instrument;
+  /** Melody voice: 1 = lead (default/undefined), 2 = duet partner. */
+  readonly voice?: 1 | 2;
 }
+
+/** Relative gain of the duet (second-name) voice — sits just under the lead. */
+export const DUET_GAIN = 0.72;
 
 export interface DrumEvent extends BaseEvent {
   readonly type: 'drum';
@@ -126,12 +130,18 @@ export function swingOffset(unitIndex: number, unit: number, swing: number): num
  * Build the deterministic {@link Score} for a sequence under the given settings.
  * Chords and drums span whole measures covering the melody; drums are swung, chords are not.
  */
-export function buildArrangement(seq: Sequence, settings: ArrangementSettings): Score {
+export function buildArrangement(
+  seq: Sequence,
+  settings: ArrangementSettings,
+  partner?: Sequence,
+): Score {
   const unit = unitDuration(settings.tempo);
   const { swing, structure } = settings;
   const events: ScoreEvent[] = [];
 
-  const measures = seq.totalUnits === 0 ? 0 : Math.ceil(seq.totalUnits / MEASURE_UNITS);
+  // The song spans the longer of the two voices (a duet covers both names).
+  const totalUnits = Math.max(seq.totalUnits, partner?.totalUnits ?? 0);
+  const measures = totalUnits === 0 ? 0 : Math.ceil(totalUnits / MEASURE_UNITS);
   const lastM = measures - 1;
   const minorish = SCALES[seq.scale].minor;
   const chordSet = minorish ? MINOR_CHORDS : MAJOR_CHORDS;
@@ -178,6 +188,27 @@ export function buildArrangement(seq: Sequence, settings: ArrangementSettings): 
       });
     }
   });
+
+  // --- Duet: the partner name as a second, interweaving melody voice (no ribbon step). ---
+  if (partner && partner.totalUnits > 0) {
+    partner.steps.forEach((step) => {
+      if (step.kind !== 'note') return;
+      const note = step as NoteStep;
+      const time = note.startUnit * unit + swingOffset(note.startUnit, unit, swing);
+      const duration = note.units * unit;
+      const dyn = measureIntensity(Math.floor(note.startUnit / MEASURE_UNITS));
+      events.push({
+        type: 'melody',
+        voice: 2,
+        time,
+        duration,
+        midi: note.midi,
+        freq: midiToFreq(note.midi),
+        gain: DUET_GAIN * dyn,
+        instrument: settings.instrument,
+      });
+    });
+  }
 
   // --- Chords (per measure; pad voiced at root-12 + offset; not swung) ---
   if (settings.chords && measures > 0) {

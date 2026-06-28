@@ -192,3 +192,34 @@ describe('song structure (intro → build → resolve)', () => {
     expect(a.events).toEqual(b.events);
   });
 });
+
+describe('duet (second interweaving voice)', () => {
+  const tones = (s: ReturnType<typeof buildArrangement>) =>
+    s.events.filter((e): e is ToneEvent => e.type !== 'drum');
+
+  it('adds voice-2 melody events from the partner, with no ribbon step', () => {
+    const lead = buildSequence('ab', 'major', 60); // a,b
+    const partner = buildSequence('cd', 'major', 60); // c,d
+    const score = buildArrangement(lead, settings(), partner);
+    const v2 = tones(score).filter((e) => e.voice === 2);
+    expect(v2).toHaveLength(2);
+    expect(v2.every((e) => e.stepIndex === undefined)).toBe(true);
+    expect(v2.every((e) => e.gain <= 0.72 + 1e-9)).toBe(true);
+    // The lead voice is untouched (no voice tag).
+    expect(tones(score).filter((e) => e.type === 'melody' && e.voice === undefined)).toHaveLength(
+      2,
+    );
+  });
+
+  it('the song spans the longer of the two voices', () => {
+    const short = buildSequence('a', 'major', 60); // 2 units → 1 measure
+    const long = buildSequence('a'.repeat(20), 'major', 60); // 40 units → 5 measures
+    const score = buildArrangement(short, settings({ structure: false }), long);
+    expect(score.measures).toBe(5);
+  });
+
+  it('no partner → no voice-2 events', () => {
+    const score = buildArrangement(buildSequence('ab', 'major', 60), settings());
+    expect(tones(score).some((e) => e.voice === 2)).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useStore, selectSequence, selectScore } from './state/store.js';
+import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
@@ -17,6 +17,7 @@ export function App(): React.JSX.Element {
   useShareSync();
 
   const sequence = useMemo(() => selectSequence(state), [state]);
+  const partnerSeq = useMemo(() => selectPartnerSequence(state), [state]);
 
   useEffect(() => {
     return () => {
@@ -122,8 +123,25 @@ export function App(): React.JSX.Element {
           </button>
         </div>
 
+        <div className="duet-row">
+          <label htmlFor="partner" className="visually-hidden">
+            Duet partner
+          </label>
+          <input
+            id="partner"
+            type="text"
+            className="text-input duet-input"
+            placeholder="🎵 Add a second name for a duet… (optional)"
+            value={state.partnerText}
+            maxLength={120}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => state.setPartnerText(e.target.value)}
+          />
+        </div>
+
         <Ribbon sequence={sequence} currentStep={state.currentStep} />
-        <PianoRoll sequence={sequence} currentStep={state.currentStep} />
+        <PianoRoll sequence={sequence} currentStep={state.currentStep} partner={partnerSeq} />
 
         <div className="actions">
           <button type="button" className="btn ghost" onClick={() => state.surprise()}>

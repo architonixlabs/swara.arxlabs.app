@@ -26,6 +26,8 @@ export type RingtoneLength = 15 | 25 | 30;
 export interface SwaraState {
   // Inputs
   text: string;
+  /** Optional second name — when set, its melody interweaves as a duet. */
+  partnerText: string;
   scale: ScaleName;
   key: KeyName;
   instrument: Instrument;
@@ -46,6 +48,7 @@ export interface SwaraState {
 
   // Actions
   setText: (text: string) => void;
+  setPartnerText: (text: string) => void;
   setScale: (scale: ScaleName) => void;
   setKey: (key: KeyName) => void;
   setInstrument: (instrument: Instrument) => void;
@@ -93,6 +96,7 @@ function pick<T>(arr: readonly T[]): T {
 export const useStore = create<SwaraState>((set) => ({
   // Default chosen by scripts/pick-melody.mjs — resolves to the tonic with a singable arc.
   text: 'Moonlight spills across the quiet sea',
+  partnerText: '',
   scale: DEFAULT_SCALE,
   key: DEFAULT_KEY,
   instrument: DEFAULT_INSTRUMENT,
@@ -110,6 +114,7 @@ export const useStore = create<SwaraState>((set) => ({
   toast: null,
 
   setText: (text) => set({ text }),
+  setPartnerText: (partnerText) => set({ partnerText }),
   setScale: (scale) => set({ scale }),
   setKey: (key) => set({ key }),
   setInstrument: (instrument) => set({ instrument }),
@@ -138,6 +143,13 @@ export function selectSequence(state: SwaraState): Sequence {
   return buildSequence(state.text, state.scale, KEY_ROOTS[state.key]);
 }
 
+/** The duet partner's sequence, or undefined when no second name is set. */
+export function selectPartnerSequence(state: SwaraState): Sequence | undefined {
+  const partner = state.partnerText.trim();
+  if (!partner) return undefined;
+  return buildSequence(partner, state.scale, KEY_ROOTS[state.key]);
+}
+
 /** Map a root MIDI note back to its key name (falls back to the default key). */
 function keyForRoot(root: number): KeyName {
   return KEY_NAMES.find((k) => KEY_ROOTS[k] === root) ?? DEFAULT_KEY;
@@ -147,6 +159,7 @@ function keyForRoot(root: number): KeyName {
 export function selectShareState(state: SwaraState): ShareState {
   return {
     text: state.text,
+    partnerText: state.partnerText,
     scale: state.scale,
     root: KEY_ROOTS[state.key],
     tempo: state.tempo,
@@ -164,6 +177,7 @@ export function selectShareState(state: SwaraState): ShareState {
 export function applyShareState(s: ShareState): void {
   useStore.getState().hydrate({
     text: s.text,
+    partnerText: s.partnerText,
     scale: s.scale,
     key: keyForRoot(s.root),
     tempo: s.tempo,
@@ -177,15 +191,19 @@ export function applyShareState(s: ShareState): void {
   });
 }
 
-/** Derive the deterministic Score from the full state. */
+/** Derive the deterministic Score from the full state (with the duet partner when present). */
 export function selectScore(state: SwaraState): Score {
-  return buildArrangement(selectSequence(state), {
-    tempo: state.tempo,
-    swing: (state.swingPercent / 36) * MAX_SWING,
-    instrument: state.instrument,
-    chords: state.chords,
-    drums: state.drums,
-    harmony: state.harmony,
-    structure: state.structure,
-  });
+  return buildArrangement(
+    selectSequence(state),
+    {
+      tempo: state.tempo,
+      swing: (state.swingPercent / 36) * MAX_SWING,
+      instrument: state.instrument,
+      chords: state.chords,
+      drums: state.drums,
+      harmony: state.harmony,
+      structure: state.structure,
+    },
+    selectPartnerSequence(state),
+  );
 }

@@ -6,8 +6,9 @@
 
 import type { Score } from '@swara/core';
 import { encodeShareHash, decodeShareHash } from '@swara/core';
-import { selectScore, useStore } from './state/store.js';
+import { selectScore, selectSequence, selectPartnerSequence, useStore } from './state/store.js';
 import { exportWav, exportMp3, exportRingtone, singlePassDuration } from './audio/offlineRender.js';
+import { renderShareCard } from './viz/shareCard.js';
 
 export const __swara = {
   currentScore: (): Score => selectScore(useStore.getState()),
@@ -17,6 +18,10 @@ export const __swara = {
   singlePassDuration,
   encodeShareHash,
   decodeShareHash,
+  renderCard: (): Promise<Uint8Array> => {
+    const s = useStore.getState();
+    return renderShareCard(selectSequence(s), selectPartnerSequence(s));
+  },
 };
 
 declare global {

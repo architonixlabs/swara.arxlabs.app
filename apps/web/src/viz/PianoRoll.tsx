@@ -1,8 +1,9 @@
 /**
  * The "Melodic Circuit" — Swara's signature visualization. Each note is a node on a board;
  * consecutive notes are wired by a teal→violet signal trace; while playing, a pulse flows along
- * the trace to each note as it sounds and the live node glows. Ties the brand (node networks /
- * circuit traces) to the subject (a melody). Respects `prefers-reduced-motion`.
+ * the trace to each note as it sounds and the live node glows. A duet partner's melody overlays
+ * as a second (violet) voice. Ties the brand (node networks / circuit traces) to the subject (a
+ * melody). Respects `prefers-reduced-motion`.
  */
 
 import { useEffect, useRef } from 'react';
@@ -12,40 +13,41 @@ import { noteLabel } from '@swara/core';
 interface PianoRollProps {
   sequence: Sequence;
   currentStep: number | null;
+  partner?: Sequence | undefined;
 }
 
 interface Node {
-  stepIndex: number;
+  stepIndex?: number | undefined;
   x: number;
   y: number;
   r: number;
   midi: number;
-  vowel: boolean;
 }
 
 const C = {
   bg0: '#0a121d',
   bg1: '#0e1722',
-  grid: '#16202e',
   gridC: '#22405b',
   trace: '#1abc9c',
   trace2: '#6c5ce7',
   node: '#2bd4b4',
   nodeDim: '#157f6b',
+  duet: '#9d8cff',
   active: '#8b78ff',
   text: '#6b7a8d',
-  textBright: '#b8c4d0',
 };
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.Element {
+const notesOf = (seq: Sequence): NoteStep[] =>
+  seq.steps.filter((s): s is NoteStep => s.kind === 'note');
+
+export function PianoRoll({ sequence, currentStep, partner }: PianoRollProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stepRef = useRef(currentStep);
   const rafRef = useRef<number | null>(null);
-  // Pulse transition state: from previous active node to the current one.
   const prevActive = useRef<number | null>(null);
   const transStart = useRef(0);
 
@@ -64,7 +66,14 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
     if (!ctx) return;
     const reduced = prefersReducedMotion();
 
-    const layout = (): { nodes: Node[]; w: number; h: number; lo: number; hi: number } => {
+    const layout = (): {
+      v1: Node[];
+      v2: Node[];
+      w: number;
+      h: number;
+      lo: number;
+      hi: number;
+    } => {
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth || 900;
       const h = canvas.clientHeight || 260;
@@ -74,43 +83,47 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const seq = sequence;
-      const notes = seq.steps.filter((s): s is NoteStep => s.kind === 'note');
-      if (!notes.length || seq.totalUnits === 0) return { nodes: [], w, h, lo: 60, hi: 72 };
+      const lead = notesOf(sequence);
+      const duet = partner ? notesOf(partner) : [];
+      const all = [...lead, ...duet];
+      const totalUnits = Math.max(sequence.totalUnits, partner?.totalUnits ?? 0);
+      if (all.length === 0 || totalUnits === 0) return { v1: [], v2: [], w, h, lo: 60, hi: 72 };
 
-      const midis = notes.map((n) => n.midi);
+      const midis = all.map((n) => n.midi);
       const lo = Math.min(...midis) - 1;
       const hi = Math.max(...midis) + 1;
       const span = Math.max(1, hi - lo);
       const padX = 26;
       const padTop = 22;
-      const padBot = 20;
       const plotW = w - padX * 2;
-      const plotH = h - padTop - padBot;
+      const plotH = h - padTop - 20;
 
-      const nodes: Node[] = [];
-      seq.steps.forEach((s, stepIndex) => {
-        if (s.kind !== 'note') return;
-        const cx =
-          padX + (s.startUnit / seq.totalUnits) * plotW + (s.units / seq.totalUnits) * plotW * 0.5;
-        const cy = padTop + ((hi - s.midi) / span) * plotH;
-        const vowel = s.units >= 2;
-        nodes.push({ stepIndex, x: cx, y: cy, r: vowel ? 7 : 5.5, midi: s.midi, vowel });
+      const place = (n: NoteStep, vowelR: number, dimR: number, stepIndex?: number): Node => ({
+        stepIndex,
+        x: padX + (n.startUnit / totalUnits) * plotW + (n.units / totalUnits) * plotW * 0.5,
+        y: padTop + ((hi - n.midi) / span) * plotH,
+        r: n.units >= 2 ? vowelR : dimR,
+        midi: n.midi,
       });
-      return { nodes, w, h, lo, hi };
+
+      const v1: Node[] = [];
+      sequence.steps.forEach((s, i) => {
+        if (s.kind === 'note') v1.push(place(s, 7, 5.5, i));
+      });
+      const v2: Node[] = duet.map((n) => place(n, 5, 4));
+      return { v1, v2, w, h, lo, hi };
     };
 
     const draw = (now: number): void => {
-      const { nodes, w, h, lo, hi } = layout();
+      const { v1, v2, w, h, lo, hi } = layout();
 
-      // Board background.
       const bg = ctx.createLinearGradient(0, 0, 0, h);
       bg.addColorStop(0, C.bg1);
       bg.addColorStop(1, C.bg0);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
-      if (!nodes.length) {
+      if (v1.length === 0 && v2.length === 0) {
         ctx.fillStyle = C.text;
         ctx.font = '14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
@@ -119,12 +132,12 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
         return;
       }
 
-      // Pitch grid — octave C lines labelled in mono.
+      // Pitch grid — octave C lines, labelled in mono.
       const span = Math.max(1, hi - lo);
       const padTop = 22;
       const plotH = h - padTop - 20;
-      ctx.lineWidth = 1;
       ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.lineWidth = 1;
       for (let m = Math.ceil(lo / 12) * 12; m <= hi; m += 12) {
         const y = padTop + ((hi - m) / span) * plotH;
         ctx.strokeStyle = C.gridC;
@@ -138,10 +151,31 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
         ctx.fillText(noteLabel(m), 4, y - 3);
       }
 
-      // Signal traces between consecutive notes.
-      for (let i = 1; i < nodes.length; i++) {
-        const a = nodes[i - 1]!;
-        const b = nodes[i]!;
+      // Duet voice: faint violet trace + nodes underneath the lead.
+      if (v2.length > 0) {
+        ctx.strokeStyle = C.duet;
+        ctx.globalAlpha = 0.3;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        v2.forEach((n, i) => (i === 0 ? ctx.moveTo(n.x, n.y) : ctx.lineTo(n.x, n.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        for (const n of v2) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fillStyle = C.duet;
+          ctx.globalAlpha = 0.85;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Lead voice: teal signal traces.
+      for (let i = 1; i < v1.length; i++) {
+        const a = v1[i - 1]!;
+        const b = v1[i]!;
         const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
         g.addColorStop(0, C.trace);
         g.addColorStop(1, C.trace2);
@@ -155,10 +189,9 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
         ctx.globalAlpha = 1;
       }
 
-      const activeIdx = nodes.findIndex((n) => n.stepIndex === stepRef.current);
+      const activeIdx = v1.findIndex((n) => n.stepIndex === stepRef.current);
 
-      // Nodes.
-      nodes.forEach((n, i) => {
+      v1.forEach((n, i) => {
         const isActive = i === activeIdx;
         ctx.beginPath();
         ctx.arc(n.x, n.y, isActive ? n.r + 2.5 : n.r, 0, Math.PI * 2);
@@ -169,24 +202,20 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
         }
         ctx.fill();
         ctx.shadowBlur = 0;
-        // thin ring for definition
         ctx.lineWidth = 1;
         ctx.strokeStyle = 'rgba(255,255,255,0.18)';
         ctx.stroke();
       });
 
-      // Traveling pulse: flows from the previous active node to the current one.
+      // Traveling pulse along the lead.
       if (!reduced && activeIdx >= 0) {
-        const prevStep = prevActive.current;
-        const prevIdx = nodes.findIndex((n) => n.stepIndex === prevStep);
-        const from = prevIdx >= 0 ? nodes[prevIdx]! : nodes[Math.max(0, activeIdx - 1)]!;
-        const to = nodes[activeIdx]!;
+        const prevIdx = v1.findIndex((n) => n.stepIndex === prevActive.current);
+        const from = prevIdx >= 0 ? v1[prevIdx]! : v1[Math.max(0, activeIdx - 1)]!;
+        const to = v1[activeIdx]!;
         const t = Math.min(1, (now - transStart.current) / 170);
         const e = 1 - Math.pow(1 - t, 3);
-        const px = from.x + (to.x - from.x) * e;
-        const py = from.y + (to.y - from.y) * e;
         ctx.beginPath();
-        ctx.arc(px, py, 3.4, 0, Math.PI * 2);
+        ctx.arc(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e, 3.4, 0, Math.PI * 2);
         ctx.fillStyle = '#eaf6ff';
         ctx.shadowColor = C.trace;
         ctx.shadowBlur = 16;
@@ -200,11 +229,8 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
       rafRef.current = requestAnimationFrame(loop);
     };
 
-    if (reduced) {
-      draw(performance.now());
-    } else {
-      rafRef.current = requestAnimationFrame(loop);
-    }
+    if (reduced) draw(performance.now());
+    else rafRef.current = requestAnimationFrame(loop);
 
     const ro = new ResizeObserver(() => draw(performance.now()));
     ro.observe(canvas);
@@ -213,16 +239,17 @@ export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       ro.disconnect();
     };
-  }, [sequence]);
+  }, [sequence, partner]);
 
+  const noteN = notesOf(sequence).length + (partner ? notesOf(partner).length : 0);
   return (
     <canvas
       ref={canvasRef}
       className="piano-roll"
       role="img"
-      aria-label={`Melodic circuit for "${sequence.text || 'empty input'}" — ${
-        sequence.steps.filter((s) => s.kind === 'note').length
-      } notes`}
+      aria-label={`Melodic circuit for "${sequence.text || 'empty input'}"${
+        partner?.text ? ` and "${partner.text}"` : ''
+      } — ${noteN} notes`}
     />
   );
 }
