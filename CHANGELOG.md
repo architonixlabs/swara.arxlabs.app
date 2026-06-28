@@ -5,6 +5,15 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### Branding — production domain & org
+
+- Production web home is now **swara.arxlabs.app** (Architonix Labs LLP). Updated the Pages
+  `CNAME`, canonical/OG meta + `og:url`/`og:image`, the share-card footer, README, RELEASING, the
+  release workflow, and the deep-link decode test. Org name set to **Architonix Labs LLP** across
+  the manifest, window title, Tauri publisher, and package authors.
+- Native bundle id left as `com.architonixlabs.swara` for now (valid under the same LLP; realigning
+  to `app.arxlabs.swara` touches Kotlin package paths / App Groups — separate change on request).
+
 ### LOOP 15 — Phase 3: Curation (vibes)
 
 - Added six hand-tuned **"vibe" presets** (Moonlit, Sunrise, Lo-fi night, Music box, Cinematic,

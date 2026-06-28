@@ -1,6 +1,6 @@
 name: Release
 
-# Tagging vX.Y.Z cuts every artifact and auto-deploys the web app to <APP_DOMAIN>.
+# Tagging vX.Y.Z cuts every artifact and auto-deploys the web app to swara.arxlabs.app.
 on:
   push:
     tags: ['v*.*.*']
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ---- Web (PWA) → GitHub Pages (swara.architonixlabs.com via apps/web/public/CNAME) ----
+  # ---- Web (PWA) → GitHub Pages (swara.arxlabs.app via apps/web/public/CNAME) ----
   web:
     name: web · build + deploy
     runs-on: ubuntu-latest

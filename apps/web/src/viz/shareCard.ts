@@ -141,7 +141,7 @@ export async function renderShareCard(lead: Sequence, partner?: Sequence): Promi
 
   ctx.fillStyle = '#6b7a8d';
   ctx.font = '400 20px "JetBrains Mono", monospace';
-  ctx.fillText('swara.architonixlabs.com', 64, H - 46);
+  ctx.fillText('swara.arxlabs.app', 64, H - 46);
   const noteCount = notesOf(lead).length + (partner ? notesOf(partner).length : 0);
   ctx.textAlign = 'right';
   ctx.fillText(`${noteCount} notes`, W - 64, H - 46);

@@ -94,7 +94,7 @@ export function App(): React.JSX.Element {
               </span>
             ))}
           </h1>
-          <p className="tagline">Architonix Labs — Architecting Intelligent Systems</p>
+          <p className="tagline">Architonix Labs LLP — Architecting Intelligent Systems</p>
         </div>
         <p className="thesis">
           Type a name or a sentence and <em>hear it become music</em>. Each letter turns into a note

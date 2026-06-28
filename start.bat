@@ -3,7 +3,7 @@ setlocal enableextensions
 cd /d "%~dp0"
 
 echo ============================================
-echo   Swara - local dev (Architonix Labs)
+echo   Swara - local dev (Architonix Labs LLP)
 echo ============================================
 echo.
 

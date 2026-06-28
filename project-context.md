@@ -93,7 +93,7 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Work on `loop/<n>-<slug>` (or `fix/…`, `feat/…`) branches; `main` is always releasable + green. Squash/merge `--no-ff`.
 - **Conventional commits**, and every commit message ends with the trailer: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 - Per LOOP: update `CHANGELOG.md` under `## [Unreleased]`, write a `loops/LOOP-<n>.md` journal, add a `docs/adr/ADR-####` for any real decision, and tag `loop-<n>-done`.
-- Versioning: `pnpm version:set X.Y.Z` bumps all targets + `Cargo.toml` in lockstep; tagging `vX.Y.Z` triggers `release.yml` (web → Pages/`<APP_DOMAIN>`, Tauri/Android/iOS artifacts).
+- Versioning: `pnpm version:set X.Y.Z` bumps all targets + `Cargo.toml` in lockstep; tagging `vX.Y.Z` triggers `release.yml` (web → GitHub Pages at `swara.arxlabs.app`, Tauri/Android/iOS artifacts).
 - Don't pin invented versions — verify against the npm registry before adding a dependency.
 
 ### Critical don't-miss rules

@@ -7,9 +7,9 @@ Swara maps each letter of your text to a swara (note) on a chosen scale, arrange
 harmony, chords and drums, and lets you export a WAV / MP3 / ringtone — fully offline,
 local-first, no backend, no telemetry.
 
-Built by **Architonix Labs** — _Architecting Intelligent Systems._
+Built by **Architonix Labs LLP** — _Architecting Intelligent Systems._
 
-Production web home: `swara.architonixlabs.com`.
+Production web home: **[swara.arxlabs.app](https://swara.arxlabs.app)**.
 
 ![Swara — the web app](docs/screenshot.png)
 
