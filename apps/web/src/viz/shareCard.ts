@@ -36,12 +36,12 @@ function drawCircuit(
     y: r.y + ((hi - n.midi) / span) * r.h,
   });
 
-  // Duet voice (violet, faint).
+  // Duet voice (violet — clearly a second melody).
   if (dn.length > 0) {
     ctx.strokeStyle = '#9d8cff';
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 5]);
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([6, 6]);
     ctx.beginPath();
     dn.forEach((n, i) => {
       const p = pos(n);

@@ -19,7 +19,8 @@ const sample: ShareState = {
 describe('share hash (§4)', () => {
   it('round-trips state exactly', () => {
     const hash = encodeShareHash(sample);
-    expect(hash.startsWith('#s=')).toBe(true);
+    expect(hash.startsWith('?s=')).toBe(true);
+    expect(hash.includes('#')).toBe(false);
     expect(decodeShareHash(hash)).toEqual(sample);
   });
 
