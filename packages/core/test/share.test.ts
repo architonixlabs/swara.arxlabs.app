@@ -1,0 +1,75 @@
+import { describe, it, expect } from 'vitest';
+import { encodeShareHash, decodeShareHash, type ShareState } from '../src/share.js';
+
+const sample: ShareState = {
+  text: 'Ram Chandra Samal',
+  scale: 'pentatonic-major',
+  root: 62,
+  tempo: 96,
+  instrument: 'pluck',
+  chords: true,
+  drums: true,
+  harmony: false,
+  loop: false,
+  swingPercent: 0,
+};
+
+describe('share hash (§4)', () => {
+  it('round-trips state exactly', () => {
+    const hash = encodeShareHash(sample);
+    expect(hash.startsWith('#s=')).toBe(true);
+    expect(decodeShareHash(hash)).toEqual(sample);
+  });
+
+  it('is deterministic', () => {
+    expect(encodeShareHash(sample)).toBe(encodeShareHash(sample));
+  });
+
+  it('reproduces the exact tune for a varied state (unicode + all flags)', () => {
+    const s: ShareState = {
+      text: 'Café déjà — 日本語!',
+      scale: 'hirajoshi',
+      root: 69,
+      tempo: 140,
+      instrument: 'bells',
+      chords: false,
+      drums: false,
+      harmony: true,
+      loop: true,
+      swingPercent: 36,
+    };
+    expect(decodeShareHash(encodeShareHash(s))).toEqual(s);
+  });
+
+  it('decodes from a full URL containing the fragment', () => {
+    const hash = encodeShareHash(sample);
+    expect(decodeShareHash(`https://swara.architonixlabs.com/${hash}`)).toEqual(sample);
+  });
+
+  it('returns null for missing / malformed hashes', () => {
+    expect(decodeShareHash('')).toBeNull();
+    expect(decodeShareHash('#nope')).toBeNull();
+    expect(decodeShareHash('#s=!!!notbase64!!!')).toBeNull();
+    expect(decodeShareHash('#s=' + btoa('{"t":"x"}'))).toBeNull(); // incomplete payload
+  });
+
+  it('rejects invalid enum values', () => {
+    const bad = encodeShareHash(sample).replace('#s=', '');
+    // Tamper is hard to construct meaningfully; instead encode a hand-made invalid scale.
+    const wire = {
+      t: 'x',
+      m: 'not-a-scale',
+      k: 60,
+      b: 96,
+      i: 'pluck',
+      c: true,
+      d: true,
+      h: false,
+      l: false,
+      s: 0,
+    };
+    const b64 = Buffer.from(JSON.stringify(wire)).toString('base64url');
+    expect(decodeShareHash(`#s=${b64}`)).toBeNull();
+    expect(bad.length).toBeGreaterThan(0);
+  });
+});
