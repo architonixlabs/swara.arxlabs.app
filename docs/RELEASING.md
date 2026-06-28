@@ -1,0 +1,66 @@
+# Releasing Swara
+
+Swara ships from one tag. Tagging **`vX.Y.Z`** triggers
+[`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds every target and
+auto-deploys the web app.
+
+## Cut a release
+
+```bash
+# 1. Bump every target's version in one shot
+pnpm version:set 1.2.3            # → node scripts/version.mjs 1.2.3
+
+# 2. Move the CHANGELOG [Unreleased] items under a new ## [1.2.3] heading, then:
+git commit -am "release: v1.2.3"
+git tag -a v1.2.3 -m "Swara v1.2.3"
+git push origin main --tags
+```
+
+## What the tag produces
+
+| Target                  | Job       | Output                                                                                                                            |
+| ----------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Web (PWA)               | `web`     | Built `apps/web/dist` deployed to GitHub Pages → **`<APP_DOMAIN>`** (`swara.architonixlabs.com`, set by `apps/web/public/CNAME`). |
+| Windows / macOS / Linux | `tauri`   | MSI + NSIS (Win), `.dmg`/`.app` (mac), AppImage/deb (Linux), attached to a **draft** GitHub Release via `tauri-action`.           |
+| Android                 | `android` | `assembleRelease` APK attached to the draft Release.                                                                              |
+| iOS                     | `ios`     | Capacitor sync; signed archive is the documented secret-gated step (below).                                                       |
+
+The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) — typecheck · lint · test · web
+build · e2e — must already be green; release builds assume a green `main`.
+
+## Signing & secrets
+
+Set these as GitHub **Actions secrets**; without them the native jobs build unsigned/draft.
+
+### Windows code signing
+
+- `WINDOWS_CERTIFICATE` (base64 PFX) + `WINDOWS_CERTIFICATE_PASSWORD`, consumed by Tauri's signer.
+
+### macOS notarization (Tauri)
+
+- `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`,
+  `APPLE_ID`, `APPLE_PASSWORD` (app-specific), `APPLE_TEAM_ID`.
+
+### Android signing
+
+- Upload keystore as `ANDROID_KEYSTORE` (base64) + `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Reference it from `android/app/build.gradle`
+  `signingConfigs`.
+
+### iOS signing
+
+- Apple Developer account + distribution cert + provisioning profile (Fastlane Match or the
+  certificate/profile secrets). The CI `ios` job syncs Capacitor; `xcodebuild archive`/`exportArchive`
+  is added once these secrets exist.
+
+## Local build prerequisites (per BLOCKERS.md)
+
+- **Android:** Android Studio + SDK + JDK 21.
+- **iOS:** macOS + Xcode + Apple signing.
+- **Tauri (Windows/desktop):** Rust (`rustup default stable`) + platform build deps.
+
+## Versioning policy
+
+SemVer. `pnpm version:set` keeps root, `packages/core`, `apps/web`, both native shells,
+`tauri.conf.json`, and `Cargo.toml` in lockstep. Determinism is part of the contract: a given
+version + input + settings always renders identical audio (guarded by golden tests).

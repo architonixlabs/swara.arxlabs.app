@@ -21,6 +21,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "version:set": "node scripts/version.mjs",
     "prepare": "husky"
   },
   "devDependencies": {

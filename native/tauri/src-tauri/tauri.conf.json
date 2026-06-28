@@ -28,7 +28,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"],
+    "targets": [
+      "msi",
+      "nsis"
+    ],
     "publisher": "Architonix Labs",
     "category": "Music",
     "shortDescription": "Turn a name or sentence into music and ringtones.",

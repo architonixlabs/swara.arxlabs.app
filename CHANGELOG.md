@@ -5,6 +5,14 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 9 — Release & CI/CD
+
+- Added `.github/workflows/release.yml`: tagging `vX.Y.Z` builds the web deploy (GitHub Pages →
+  `<APP_DOMAIN>` via `apps/web/public/CNAME`), Tauri installers (Win/macOS/Linux matrix), an
+  Android APK, and an iOS archive (Apple-secret-gated).
+- Added `scripts/version.mjs` (`pnpm version:set`) to bump every target in lockstep, and
+  `docs/RELEASING.md` (release flow + all signing secrets).
+
 ### LOOP 8 — Windows (Tauri 2)
 
 - Scaffolded `native/tauri`: `tauri.conf.json` (frontendDist → apps/web/dist, withGlobalTauri,
