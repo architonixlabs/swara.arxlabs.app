@@ -1,57 +1,65 @@
 /*
- * Architonix Labs brand tokens — single source of truth for Swara's look.
- * Palette ratio target ≈ 70% blue+black / 20% white / 10% accents.
- * Avoid red/yellow/orange and heavy gradients (the single signal-trace gradient is the
- * one sanctioned exception — it's the page's signature). Apply via var(--…) everywhere.
+ * Swara design tokens — "playful dark" (claymorphism on a dark board).
+ * Keeps the signature dark space + teal/violet melodic circuit, but makes everything chunky,
+ * rounded, soft-shadowed and friendly. Warm coral is the one delight accent. Architonix Labs LLP.
  */
 :root {
   /* Core palette */
-  --color-tech-blue: #0d3a66;
-  --color-midnight: #07090c; /* deepened for board depth */
-  --color-soft-white: #f5f7fa;
-  --color-slate: #2f3e46;
-  --color-accent-teal: #1abc9c;
-  --color-accent-violet: #6c5ce7;
-  --color-steel: #b8c4d0;
+  --color-tech-blue: #1453a0;
+  --color-midnight: #0b0f1a;
+  --color-soft-white: #f4f7fb;
+  --color-accent-teal: #25d6b0; /* a touch brighter / happier */
+  --color-accent-violet: #8b7bff;
+  --color-accent-coral: #ff7a9c; /* the fun pop — used sparingly */
+  --color-sun: #ffd166; /* tiny celebratory highlight */
+  --color-steel: #aebed2;
 
   /* Semantic */
   --bg: var(--color-midnight);
-  --bg-elevated: #0e1520;
-  --bg-raised: #131c2a;
+  --bg-elevated: #141a2b;
+  --bg-raised: #1b2336;
   --fg: var(--color-soft-white);
   --fg-muted: var(--color-steel);
-  --fg-dim: #6b7a8d;
+  --fg-dim: #8094ae; /* ≥4.5:1 on the raised panel (AA) */
   --brand: var(--color-tech-blue);
   --accent: var(--color-accent-teal);
   --accent-2: var(--color-accent-violet);
-  --border: #1b2735;
-  --border-bright: #27384c;
+  --accent-3: var(--color-accent-coral);
+  --border: #232c42;
+  --border-bright: #33405e;
 
-  /* The signature signal trace — the ONE sanctioned gradient. */
-  --signal: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
-  --glow-teal: 0 0 18px rgba(26, 188, 156, 0.55);
-  --glow-violet: 0 0 22px rgba(108, 92, 231, 0.6);
+  /* The signature signal trace — the one sanctioned gradient (now with a coral kiss). */
+  --signal: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 60%, var(--accent-3) 100%);
+  --glow-teal: 0 0 22px rgba(37, 214, 176, 0.5);
+  --glow-violet: 0 0 24px rgba(139, 123, 255, 0.6);
+  --glow-coral: 0 0 24px rgba(255, 122, 156, 0.55);
+
+  /* Claymorphism: soft double shadow (outer drop + top inner highlight). */
+  --clay: 0 10px 22px -8px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.06);
+  --clay-press: 0 4px 10px -6px rgba(0, 0, 0, 0.6), inset 0 2px 6px rgba(0, 0, 0, 0.35);
 
   /* Typography */
-  --font-heading: 'Montserrat', system-ui, sans-serif;
-  --font-body: 'Inter', 'Open Sans', system-ui, sans-serif;
+  --font-heading: 'Fredoka', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
 
-  /* Spacing / rhythm */
+  /* Spacing / rhythm — chunkier, rounder. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2.5rem;
   --space-6: 4rem;
-  --radius: 12px;
-  --radius-sm: 8px;
-  --focus-ring: 2px solid var(--color-accent-teal);
+  --radius: 20px;
+  --radius-sm: 14px;
+  --radius-pill: 999px;
+  --focus-ring: 3px solid var(--color-accent-teal);
 
-  /* Motion */
+  /* Motion — bouncy/springy. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 0.12s;
-  --dur: 0.22s;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoot = squishy */
+  --dur-fast: 0.14s;
+  --dur: 0.24s;
 }
 
 * {
@@ -67,20 +75,21 @@ body,
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 600px at 70% -10%, rgba(13, 58, 102, 0.35), transparent 60%),
-    radial-gradient(900px 500px at 0% 110%, rgba(108, 92, 231, 0.12), transparent 55%), var(--bg);
+    radial-gradient(1100px 560px at 78% -12%, rgba(37, 214, 176, 0.16), transparent 60%),
+    radial-gradient(900px 520px at -5% 8%, rgba(139, 123, 255, 0.16), transparent 55%),
+    radial-gradient(800px 480px at 50% 116%, rgba(255, 122, 156, 0.12), transparent 55%), var(--bg);
   background-attachment: fixed;
   color: var(--fg);
   font-family: var(--font-body);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
   outline: var(--focus-ring);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {

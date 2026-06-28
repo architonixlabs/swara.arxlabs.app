@@ -63,7 +63,7 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Zustand: actions live in the store; derive the `Sequence`/`Score` via `selectSequence`/`selectScore` (pure `@swara/core` calls). Read fresh state in async paths with `useStore.getState()` to avoid stale closures.
 - **Fonts: import `@fontsource/*` CSS through the JS module graph** (`apps/web/src/styles/fonts.ts`, imported from `main.tsx`) — NOT CSS `@import`, which `postcss-import` mis-resolves under pnpm (ENOENT on `apps/web/@fontsource/...`).
 - Audio must unlock on the **first user gesture** (`LiveEngine.unlock()` resumes the `AudioContext`) — mobile Safari/Chrome require it.
-- Brand: every colour/font comes from CSS custom properties in `styles/tokens.css`. Architonix palette only (deep blue / black / teal / violet / steel); **no red/yellow/orange, no heavy gradients** except the single `--signal` trace.
+- Brand (ADR-0004 — "playful dark" claymorphism, supersedes CLAUDE.md §6): every colour/font comes from CSS custom properties in `styles/tokens.css`. **Fredoka** display + **Nunito** body + **JetBrains Mono** data. Dark board + **teal/violet** melodic circuit, with **coral** (`--accent-3`) as the one delight accent. Chunky radii / pill buttons / soft `--clay` shadows / springy press. Keep AA + reduced-motion. Don't revert to the old premium Montserrat/Inter brand.
 
 ### Build order (easy to miss)
 

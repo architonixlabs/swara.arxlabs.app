@@ -119,21 +119,22 @@ export async function renderShareCard(lead: Sequence, partner?: Sequence): Promi
   ctx.textBaseline = 'top';
 
   // Wordmark (gradient).
-  const wm = ctx.createLinearGradient(64, 0, 560, 0);
-  wm.addColorStop(0, '#1abc9c');
-  wm.addColorStop(1, '#6c5ce7');
+  const wm = ctx.createLinearGradient(64, 0, 620, 0);
+  wm.addColorStop(0, '#25d6b0');
+  wm.addColorStop(0.6, '#8b7bff');
+  wm.addColorStop(1, '#ff7a9c');
   ctx.fillStyle = wm;
-  ctx.font = '800 72px Montserrat, system-ui, sans-serif';
-  ctx.fillText('SWARA', 64, 56);
+  ctx.font = '700 76px Fredoka, system-ui, sans-serif';
+  ctx.fillText('SWARA', 64, 52);
 
-  ctx.fillStyle = '#1abc9c';
-  ctx.font = '500 22px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#25d6b0';
+  ctx.font = '600 22px Nunito, system-ui, sans-serif';
   ctx.fillText('hear your name as music', 66, 142);
 
   // Title (name, or duet).
   const title = partner?.text ? `${lead.text}  ×  ${partner.text}` : lead.text;
-  ctx.fillStyle = '#f5f7fa';
-  ctx.font = '600 38px Inter, system-ui, sans-serif';
+  ctx.fillStyle = '#f4f7fb';
+  ctx.font = '700 38px Nunito, system-ui, sans-serif';
   const clipped = title.length > 46 ? `${title.slice(0, 45)}…` : title;
   ctx.fillText(clipped, 64, 196);
 
