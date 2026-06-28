@@ -2,7 +2,7 @@
 name = "swara"
 version = "0.0.0"
 description = "Swara — turn a name or sentence into music and ringtones."
-authors = ["Architonix Labs"]
+authors = ["Architonix Labs LLP"]
 edition = "2021"
 
 [lib]

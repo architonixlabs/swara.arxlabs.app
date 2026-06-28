@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Swara — Architonix Labs",
+        "title": "Swara — Architonix Labs LLP",
         "width": 1024,
         "height": 720,
         "minWidth": 360,
@@ -32,7 +32,7 @@
       "msi",
       "nsis"
     ],
-    "publisher": "Architonix Labs",
+    "publisher": "Architonix Labs LLP",
     "category": "Music",
     "shortDescription": "Turn a name or sentence into music and ringtones.",
     "icon": [

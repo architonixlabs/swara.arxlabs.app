@@ -65,7 +65,7 @@ describe('share hash (§4)', () => {
 
   it('decodes from a full URL containing the fragment', () => {
     const hash = encodeShareHash(sample);
-    expect(decodeShareHash(`https://swara.architonixlabs.com/${hash}`)).toEqual(sample);
+    expect(decodeShareHash(`https://swara.arxlabs.app/${hash}`)).toEqual(sample);
   });
 
   it('returns null for missing / malformed hashes', () => {

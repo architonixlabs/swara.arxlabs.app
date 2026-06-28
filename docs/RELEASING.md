@@ -18,12 +18,12 @@ git push origin main --tags
 
 ## What the tag produces
 
-| Target                  | Job       | Output                                                                                                                            |
-| ----------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Web (PWA)               | `web`     | Built `apps/web/dist` deployed to GitHub Pages → **`<APP_DOMAIN>`** (`swara.architonixlabs.com`, set by `apps/web/public/CNAME`). |
-| Windows / macOS / Linux | `tauri`   | MSI + NSIS (Win), `.dmg`/`.app` (mac), AppImage/deb (Linux), attached to a **draft** GitHub Release via `tauri-action`.           |
-| Android                 | `android` | `assembleRelease` APK attached to the draft Release.                                                                              |
-| iOS                     | `ios`     | Capacitor sync; signed archive is the documented secret-gated step (below).                                                       |
+| Target                  | Job       | Output                                                                                                                  |
+| ----------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Web (PWA)               | `web`     | Built `apps/web/dist` deployed to GitHub Pages → **swara.arxlabs.app** (set by `apps/web/public/CNAME`).                |
+| Windows / macOS / Linux | `tauri`   | MSI + NSIS (Win), `.dmg`/`.app` (mac), AppImage/deb (Linux), attached to a **draft** GitHub Release via `tauri-action`. |
+| Android                 | `android` | `assembleRelease` APK attached to the draft Release.                                                                    |
+| iOS                     | `ios`     | Capacitor sync; signed archive is the documented secret-gated step (below).                                             |
 
 The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) — typecheck · lint · test · web
 build · e2e — must already be green; release builds assume a green `main`.
