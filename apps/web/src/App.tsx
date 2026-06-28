@@ -4,6 +4,7 @@ import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
 import { ExportPanel } from './components/ExportPanel.js';
+import { HowItWorks } from './components/HowItWorks.js';
 import { ShareBar } from './components/ShareBar.js';
 import { Ribbon } from './components/Ribbon.js';
 import { Toast } from './components/Toast.js';
@@ -70,48 +71,81 @@ export function App(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsKey]);
 
+  const noteCount = sequence.steps.filter((s) => s.kind === 'note').length;
+
   return (
     <main className="app">
       <header className="brand">
-        <h1>Swara</h1>
-        <p className="tagline">Architonix Labs — Architecting Intelligent Systems</p>
+        <div className="brand-row">
+          <h1 className="wordmark" aria-label="Swara">
+            {'SWARA'.split('').map((c, i) => (
+              <span key={i} style={{ animationDelay: `${i * 60}ms` }}>
+                {c}
+              </span>
+            ))}
+          </h1>
+          <p className="tagline">Architonix Labs — Architecting Intelligent Systems</p>
+        </div>
+        <p className="thesis">
+          Type a name or a sentence and <em>hear it become music</em>. Each letter turns into a note
+          — your words, played as a melody you can keep.
+        </p>
       </header>
 
-      <section className="input-row">
-        <label htmlFor="text" className="visually-hidden">
-          Name or sentence
-        </label>
-        <input
-          id="text"
-          type="text"
-          className="text-input"
-          placeholder="Type a name or a sentence…"
-          value={state.text}
-          maxLength={120}
-          onChange={(e) => state.setText(e.target.value)}
-        />
-        <div className="actions">
-          <button type="button" className="btn primary" onClick={() => void onPlay()}>
+      <span className="hairline" aria-hidden="true" />
+
+      <section className="instrument" aria-label="Compose">
+        <div className="input-row">
+          <label htmlFor="text" className="visually-hidden">
+            Name or sentence
+          </label>
+          <input
+            id="text"
+            type="text"
+            className="text-input"
+            placeholder="Type a name or a sentence…"
+            value={state.text}
+            maxLength={120}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => state.setText(e.target.value)}
+          />
+          <button
+            type="button"
+            className={`btn play${state.playing ? ' is-playing' : ''}`}
+            onClick={() => void onPlay()}
+          >
+            <span className="play-icon" aria-hidden="true">
+              {state.playing ? '■' : '▶'}
+            </span>
             {state.playing ? 'Stop' : 'Play'}
           </button>
-          <button type="button" className="btn" onClick={() => state.surprise()}>
-            Surprise
+        </div>
+
+        <Ribbon sequence={sequence} currentStep={state.currentStep} />
+        <PianoRoll sequence={sequence} currentStep={state.currentStep} />
+
+        <div className="actions">
+          <button type="button" className="btn ghost" onClick={() => state.surprise()}>
+            ✨ Surprise
           </button>
-          <button type="button" className="btn" onClick={() => state.randomName()}>
-            Random name
+          <button type="button" className="btn ghost" onClick={() => state.randomName()}>
+            🎲 Random name
           </button>
           <ShareBar />
+          <span className="meta mono" aria-hidden="true">
+            {noteCount} notes · {state.tempo} bpm
+          </span>
         </div>
       </section>
 
-      <Ribbon sequence={sequence} currentStep={state.currentStep} />
-      <PianoRoll sequence={sequence} currentStep={state.currentStep} />
+      <HowItWorks />
       <Controls />
       <ExportPanel />
       <Toast />
 
       <footer className="foot">
-        <span>Local-first · offline · no telemetry</span>
+        <span className="mono">local-first · offline · no telemetry</span>
       </footer>
     </main>
   );

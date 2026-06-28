@@ -17,6 +17,7 @@ export default tseslint.config(
       '**/dev-dist/**',
       'native/**',
       'reference/**',
+      '.remember/**',
     ],
   },
 
