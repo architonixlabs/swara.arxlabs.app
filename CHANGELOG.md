@@ -5,6 +5,16 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 11 — Design pass (look & feel)
+
+- Reframed the home view so it explains itself: a plain-language hero **thesis** ("hear it become
+  music") and a **How it works** section whose 3 steps encode the real algorithm.
+- New signature visualization: the piano-roll is now a **"melodic circuit"** — notes as nodes
+  wired by teal→violet signal traces with a glowing, eased playhead pulse (reduced-motion aware).
+- Self-hosted brand fonts (Montserrat / Inter / JetBrains Mono via `@fontsource`, offline), a
+  deepened board palette + ambient background, the `SWARA` gradient wordmark, and button/input
+  micro-interactions. All accessible names preserved; 9 e2e (incl. axe AA + perf) still green.
+
 ### LOOP 10 — Polish, a11y, docs
 
 - Added an automated **axe** accessibility scan (`@axe-core/playwright`) + keyboard + perf

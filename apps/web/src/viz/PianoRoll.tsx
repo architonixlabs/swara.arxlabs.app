@@ -1,6 +1,8 @@
 /**
- * Animated canvas piano-roll. Renders the note model and highlights the playing step.
- * Respects `prefers-reduced-motion` (no playhead easing when reduced).
+ * The "Melodic Circuit" — Swara's signature visualization. Each note is a node on a board;
+ * consecutive notes are wired by a teal→violet signal trace; while playing, a pulse flows along
+ * the trace to each note as it sounds and the live node glows. Ties the brand (node networks /
+ * circuit traces) to the subject (a melody). Respects `prefers-reduced-motion`.
  */
 
 import { useEffect, useRef } from 'react';
@@ -12,102 +14,215 @@ interface PianoRollProps {
   currentStep: number | null;
 }
 
-const COLORS = {
-  bg: '#0a0a0a',
-  grid: '#1f2933',
-  note: '#1abc9c',
-  noteDim: '#176f5f',
-  active: '#6c5ce7',
-  text: '#b8c4d0',
+interface Node {
+  stepIndex: number;
+  x: number;
+  y: number;
+  r: number;
+  midi: number;
+  vowel: boolean;
+}
+
+const C = {
+  bg0: '#0a121d',
+  bg1: '#0e1722',
+  grid: '#16202e',
+  gridC: '#22405b',
+  trace: '#1abc9c',
+  trace2: '#6c5ce7',
+  node: '#2bd4b4',
+  nodeDim: '#157f6b',
+  active: '#8b78ff',
+  text: '#6b7a8d',
+  textBright: '#b8c4d0',
 };
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
 
 export function PianoRoll({ sequence, currentStep }: PianoRollProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stepRef = useRef(currentStep);
+  const rafRef = useRef<number | null>(null);
+  // Pulse transition state: from previous active node to the current one.
+  const prevActive = useRef<number | null>(null);
+  const transStart = useRef(0);
+
+  useEffect(() => {
+    if (stepRef.current !== currentStep) {
+      prevActive.current = stepRef.current;
+      transStart.current = performance.now();
+      stepRef.current = currentStep;
+    }
+  }, [currentStep]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const reduced = prefersReducedMotion();
 
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = canvas.clientWidth || 800;
-    const cssH = canvas.clientHeight || 240;
-    canvas.width = Math.floor(cssW * dpr);
-    canvas.height = Math.floor(cssH * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, 0, cssW, cssH);
-
-    const notes = sequence.steps.filter((s): s is NoteStep => s.kind === 'note');
-    if (notes.length === 0 || sequence.totalUnits === 0) {
-      ctx.fillStyle = COLORS.text;
-      ctx.font = '14px Inter, sans-serif';
-      ctx.fillText('Type a name or sentence to see its melody…', 16, cssH / 2);
-      return;
-    }
-
-    const midis = notes.map((n) => n.midi);
-    const lo = Math.min(...midis) - 1;
-    const hi = Math.max(...midis) + 1;
-    const span = Math.max(1, hi - lo);
-    const padX = 12;
-    const usableW = cssW - padX * 2;
-    const usableH = cssH - 28;
-    const unitW = usableW / sequence.totalUnits;
-    const rowH = usableH / span;
-
-    // Horizontal pitch grid lines + labels for octave Cs.
-    ctx.strokeStyle = COLORS.grid;
-    ctx.lineWidth = 1;
-    ctx.font = '10px Inter, sans-serif';
-    for (let m = lo; m <= hi; m++) {
-      const y = 14 + (hi - m) * rowH;
-      if (m % 12 === 0) {
-        ctx.beginPath();
-        ctx.moveTo(padX, y);
-        ctx.lineTo(cssW - padX, y);
-        ctx.stroke();
-        ctx.fillStyle = COLORS.text;
-        ctx.fillText(noteLabel(m), 2, y - 2);
+    const layout = (): { nodes: Node[]; w: number; h: number; lo: number; hi: number } => {
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth || 900;
+      const h = canvas.clientHeight || 260;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const seq = sequence;
+      const notes = seq.steps.filter((s): s is NoteStep => s.kind === 'note');
+      if (!notes.length || seq.totalUnits === 0) return { nodes: [], w, h, lo: 60, hi: 72 };
+
+      const midis = notes.map((n) => n.midi);
+      const lo = Math.min(...midis) - 1;
+      const hi = Math.max(...midis) + 1;
+      const span = Math.max(1, hi - lo);
+      const padX = 26;
+      const padTop = 22;
+      const padBot = 20;
+      const plotW = w - padX * 2;
+      const plotH = h - padTop - padBot;
+
+      const nodes: Node[] = [];
+      seq.steps.forEach((s, stepIndex) => {
+        if (s.kind !== 'note') return;
+        const cx =
+          padX + (s.startUnit / seq.totalUnits) * plotW + (s.units / seq.totalUnits) * plotW * 0.5;
+        const cy = padTop + ((hi - s.midi) / span) * plotH;
+        const vowel = s.units >= 2;
+        nodes.push({ stepIndex, x: cx, y: cy, r: vowel ? 7 : 5.5, midi: s.midi, vowel });
+      });
+      return { nodes, w, h, lo, hi };
+    };
+
+    const draw = (now: number): void => {
+      const { nodes, w, h, lo, hi } = layout();
+
+      // Board background.
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, C.bg1);
+      bg.addColorStop(1, C.bg0);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      if (!nodes.length) {
+        ctx.fillStyle = C.text;
+        ctx.font = '14px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Type a name to see it become a melody…', w / 2, h / 2);
+        ctx.textAlign = 'left';
+        return;
+      }
+
+      // Pitch grid — octave C lines labelled in mono.
+      const span = Math.max(1, hi - lo);
+      const padTop = 22;
+      const plotH = h - padTop - 20;
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      for (let m = Math.ceil(lo / 12) * 12; m <= hi; m += 12) {
+        const y = padTop + ((hi - m) / span) * plotH;
+        ctx.strokeStyle = C.gridC;
+        ctx.setLineDash([2, 5]);
+        ctx.beginPath();
+        ctx.moveTo(20, y);
+        ctx.lineTo(w - 20, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = C.text;
+        ctx.fillText(noteLabel(m), 4, y - 3);
+      }
+
+      // Signal traces between consecutive notes.
+      for (let i = 1; i < nodes.length; i++) {
+        const a = nodes[i - 1]!;
+        const b = nodes[i]!;
+        const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+        g.addColorStop(0, C.trace);
+        g.addColorStop(1, C.trace2);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      const activeIdx = nodes.findIndex((n) => n.stepIndex === stepRef.current);
+
+      // Nodes.
+      nodes.forEach((n, i) => {
+        const isActive = i === activeIdx;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, isActive ? n.r + 2.5 : n.r, 0, Math.PI * 2);
+        ctx.fillStyle = isActive ? C.active : i % 2 === 0 ? C.node : C.nodeDim;
+        if (isActive) {
+          ctx.shadowColor = C.active;
+          ctx.shadowBlur = 22;
+        }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        // thin ring for definition
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.stroke();
+      });
+
+      // Traveling pulse: flows from the previous active node to the current one.
+      if (!reduced && activeIdx >= 0) {
+        const prevStep = prevActive.current;
+        const prevIdx = nodes.findIndex((n) => n.stepIndex === prevStep);
+        const from = prevIdx >= 0 ? nodes[prevIdx]! : nodes[Math.max(0, activeIdx - 1)]!;
+        const to = nodes[activeIdx]!;
+        const t = Math.min(1, (now - transStart.current) / 170);
+        const e = 1 - Math.pow(1 - t, 3);
+        const px = from.x + (to.x - from.x) * e;
+        const py = from.y + (to.y - from.y) * e;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = '#eaf6ff';
+        ctx.shadowColor = C.trace;
+        ctx.shadowBlur = 16;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    };
+
+    const loop = (now: number): void => {
+      draw(now);
+      rafRef.current = requestAnimationFrame(loop);
+    };
+
+    if (reduced) {
+      draw(performance.now());
+    } else {
+      rafRef.current = requestAnimationFrame(loop);
     }
 
-    // Note blocks.
-    let noteIdx = 0;
-    for (const step of sequence.steps) {
-      if (step.kind !== 'note') continue;
-      const x = padX + step.startUnit * unitW;
-      const w = Math.max(2, step.units * unitW - 2);
-      const y = 14 + (hi - step.midi) * rowH;
-      const h = Math.max(3, rowH - 2);
-      const isActive = currentStep !== null && sequence.steps.indexOf(step) === currentStep;
-      ctx.fillStyle = isActive ? COLORS.active : noteIdx % 2 === 0 ? COLORS.note : COLORS.noteDim;
-      ctx.fillRect(x, y, w, h);
-      noteIdx++;
-    }
+    const ro = new ResizeObserver(() => draw(performance.now()));
+    ro.observe(canvas);
 
-    // Playhead.
-    if (currentStep !== null && sequence.steps[currentStep]) {
-      const step = sequence.steps[currentStep]!;
-      const x = padX + step.startUnit * unitW;
-      ctx.strokeStyle = COLORS.active;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x, 14);
-      ctx.lineTo(x, cssH - 14);
-      ctx.stroke();
-    }
-  }, [sequence, currentStep]);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      ro.disconnect();
+    };
+  }, [sequence]);
 
   return (
     <canvas
       ref={canvasRef}
       className="piano-roll"
       role="img"
-      aria-label={`Piano roll for "${sequence.text || 'empty input'}"`}
-      style={{ width: '100%', height: 240, display: 'block', borderRadius: 'var(--radius)' }}
+      aria-label={`Melodic circuit for "${sequence.text || 'empty input'}" — ${
+        sequence.steps.filter((s) => s.kind === 'note').length
+      } notes`}
     />
   );
 }

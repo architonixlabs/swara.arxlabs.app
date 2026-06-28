@@ -14,8 +14,8 @@ test('load → type → play → settings change (LOOP 3 smoke)', async ({ page 
   await input.fill('Ada Lovelace');
   await expect(input).toHaveValue('Ada Lovelace');
 
-  // The piano roll renders an image for the input.
-  await expect(page.getByRole('img', { name: /Piano roll/ })).toBeVisible();
+  // The melodic-circuit visualization renders for the input.
+  await expect(page.getByRole('img', { name: /Melodic circuit/ })).toBeVisible();
 
   // Play (user gesture unlocks audio).
   const play = page.getByRole('button', { name: 'Play' });
