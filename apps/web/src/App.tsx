@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { decodeShareHash } from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
@@ -19,8 +20,22 @@ export function App(): React.JSX.Element {
   const [engine] = useState(() => new LiveEngine());
   useShareSync();
 
+  // Arriving from a shared link → greet with a one-tap Play (autoplay-with-sound needs a gesture,
+  // so we foreground Play rather than auto-starting). Read the URL once, before the share-sync
+  // effect rewrites the query.
+  const [showShareLanding, setShowShareLanding] = useState(() =>
+    typeof window !== 'undefined' ? Boolean(decodeShareHash(window.location.href)) : false,
+  );
+  const landingPlayRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (showShareLanding) landingPlayRef.current?.focus();
+  }, [showShareLanding]);
+
   const sequence = useMemo(() => selectSequence(state), [state]);
   const partnerSeq = useMemo(() => selectPartnerSequence(state), [state]);
+  const shareDisplay = state.partnerText.trim()
+    ? `${state.text} × ${state.partnerText}`
+    : state.text;
 
   useEffect(() => {
     return () => {
@@ -95,6 +110,41 @@ export function App(): React.JSX.Element {
 
   return (
     <main className="app">
+      {showShareLanding && state.text.trim() && (
+        <div className="share-landing" role="region" aria-label="Shared tune">
+          <div className="share-landing-copy">
+            <p className="share-landing-title">
+              🎶 <strong>{shareDisplay}</strong> was shared with you
+            </p>
+            <p className="share-landing-sub">Tap play to hear it become music.</p>
+          </div>
+          <div className="share-landing-actions">
+            <button
+              ref={landingPlayRef}
+              type="button"
+              className="btn play"
+              onClick={(e) => {
+                setShowShareLanding(false);
+                void onPlay(e.currentTarget);
+              }}
+            >
+              <span className="play-icon" aria-hidden="true">
+                ▶
+              </span>
+              Play it
+            </button>
+            <button
+              type="button"
+              className="btn ghost"
+              aria-label="Dismiss"
+              onClick={() => setShowShareLanding(false)}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       <header className="brand">
         <div className="brand-row">
           <h1 className="wordmark" aria-label="Swara">
