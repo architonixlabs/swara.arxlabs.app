@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { encodeShareHash, decodeShareHash, type ShareState } from '../src/share.js';
+import {
+  encodeShareHash,
+  decodeShareHash,
+  encodeTextPath,
+  decodeTextPath,
+  type ShareState,
+} from '../src/share.js';
 
 const sample: ShareState = {
   text: 'Ram Chandra Samal',
@@ -74,6 +80,31 @@ describe('share hash (§4)', () => {
     expect(decodeShareHash('#nope')).toBeNull();
     expect(decodeShareHash('#s=!!!notbase64!!!')).toBeNull();
     expect(decodeShareHash('#s=' + btoa('{"t":"x"}'))).toBeNull(); // incomplete payload
+  });
+
+  it('text path: round-trips words (solo + duet), no query string', () => {
+    expect(encodeTextPath('Ananya')).toBe('/t/Ananya');
+    expect(decodeTextPath('/t/Ananya')).toEqual({ text: 'Ananya', partnerText: '' });
+
+    const path = encodeTextPath('Moonlight & stars', 'Solène');
+    expect(path.includes('?')).toBe(false);
+    expect(path.includes('#')).toBe(false);
+    expect(decodeTextPath(path)).toEqual({ text: 'Moonlight & stars', partnerText: 'Solène' });
+    expect(decodeTextPath(`https://swara.arxlabs.app${path}`)).toEqual({
+      text: 'Moonlight & stars',
+      partnerText: 'Solène',
+    });
+    // The image variant /og/t/<text> decodes too.
+    expect(decodeTextPath(`https://swara.arxlabs.app/og${path}`)).toEqual({
+      text: 'Moonlight & stars',
+      partnerText: 'Solène',
+    });
+  });
+
+  it('text path: returns null when absent or empty', () => {
+    expect(decodeTextPath('https://swara.arxlabs.app/')).toBeNull();
+    expect(decodeTextPath('/t/')).toBeNull();
+    expect(decodeTextPath('/t/%20')).toBeNull();
   });
 
   it('rejects invalid enum values', () => {

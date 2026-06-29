@@ -187,3 +187,34 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
     return null;
   }
 }
+
+function safeDecode(seg: string): string {
+  try {
+    return decodeURIComponent(seg);
+  } catch {
+    return seg;
+  }
+}
+
+/**
+ * A friendly plain-text share link: the words live in the URL path under `/t/…` (no query string,
+ * so Facebook/WhatsApp can't strip them). Solo = `/t/<text>`, duet = `/t/<text>/<partner>`. This is
+ * the default share form; `?s=` remains for tunes whose settings differ from the defaults.
+ */
+export function encodeTextPath(text: string, partnerText = ''): string {
+  const base = `/t/${encodeURIComponent(text)}`;
+  return partnerText.trim() ? `${base}/${encodeURIComponent(partnerText)}` : base;
+}
+
+/**
+ * Decode a `/t/<text>[/<partner>]` path back into its words. Works on a full URL, a path, or the
+ * image variant (`/og/t/…`). Returns null if absent or empty. `?s=` takes precedence: callers
+ * should try `decodeShareHash` first.
+ */
+export function decodeTextPath(hashOrUrl: string): { text: string; partnerText: string } | null {
+  const m = /\/t\/([^/?#]+)(?:\/([^/?#]+))?/.exec(hashOrUrl);
+  if (!m) return null;
+  const text = safeDecode(m[1]!);
+  if (text.trim() === '') return null;
+  return { text, partnerText: m[2] ? safeDecode(m[2]) : '' };
+}

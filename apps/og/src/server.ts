@@ -9,7 +9,15 @@ import { createServer } from 'node:http';
 import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { GlobalFonts } from '@napi-rs/canvas';
-import { decodeShareHash, buildSequence, type ShareState, type Sequence } from '@swara/core';
+import {
+  decodeShareHash,
+  decodeTextPath,
+  buildSequence,
+  encodeTextPath,
+  DEFAULT_SCALE,
+  type ShareState,
+  type Sequence,
+} from '@swara/core';
 import { renderCardPng } from './render.js';
 import { metaHtml } from './html.js';
 
@@ -45,12 +53,66 @@ function registerFonts(): void {
 const DEFAULT_DEMO_TEXT = 'Moonlight spills across the quiet sea';
 const DEFAULT_DEMO = (): Sequence => buildSequence(DEFAULT_DEMO_TEXT, 'pentatonic-major', 62);
 
+const DEFAULT_ROOT = 62;
+
 function sequencesFor(state: ShareState): { lead: Sequence; partner?: Sequence } {
   const lead = buildSequence(state.text, state.scale, state.root);
   if (state.partnerText.trim()) {
     return { lead, partner: buildSequence(state.partnerText, state.scale, state.root) };
   }
   return { lead };
+}
+
+interface ResolvedCard {
+  lead: Sequence;
+  partner?: Sequence;
+  display: string;
+  appUrl: string;
+  imgUrl: string;
+}
+
+/**
+ * Resolve a request URL to a card. Supports the full base64 link (`?s=…`), the friendly plain-text
+ * link (`?text=…`, optional `?duet=…`), and the no-param default (the demo hero card). The app/img
+ * URLs are echoed back in the same param form so previews and clicks stay consistent.
+ */
+function resolveCard(rawUrl: string): ResolvedCard {
+  const state = decodeShareHash(rawUrl);
+  if (state) {
+    const sParam = new URL(rawUrl, BASE_URL).searchParams.get('s') ?? '';
+    const { lead, partner } = sequencesFor(state);
+    const display = state.partnerText ? `${state.text} × ${state.partnerText}` : state.text;
+    return {
+      lead,
+      ...(partner ? { partner } : {}),
+      display,
+      appUrl: `${BASE_URL}/?s=${sParam}`,
+      imgUrl: `${BASE_URL}/og?s=${sParam}`,
+    };
+  }
+
+  const txt = decodeTextPath(rawUrl);
+  if (txt) {
+    const partner = txt.partnerText.trim()
+      ? buildSequence(txt.partnerText, DEFAULT_SCALE, DEFAULT_ROOT)
+      : undefined;
+    const display = txt.partnerText ? `${txt.text} × ${txt.partnerText}` : txt.text;
+    const path = encodeTextPath(txt.text, txt.partnerText); // /t/<text>[/<partner>]
+    return {
+      lead: buildSequence(txt.text, DEFAULT_SCALE, DEFAULT_ROOT),
+      ...(partner ? { partner } : {}),
+      display,
+      appUrl: `${BASE_URL}${path}`,
+      imgUrl: `${BASE_URL}/og${path}`,
+    };
+  }
+
+  return {
+    lead: DEFAULT_DEMO(),
+    display: '',
+    appUrl: `${BASE_URL}/`,
+    imgUrl: `${BASE_URL}/og.png?v=2`,
+  };
 }
 
 registerFonts();
@@ -64,14 +126,16 @@ const server = createServer((req, res) => {
     return;
   }
 
-  const sParam = url.searchParams.get('s');
-  const state = decodeShareHash(rawUrl);
+  const card = resolveCard(rawUrl);
 
-  // Dynamic card image.
-  if (url.pathname === '/og' || url.pathname === '/og.png') {
-    const { lead, partner } = state ? sequencesFor(state) : { lead: DEFAULT_DEMO() };
+  // Dynamic card image: /og (default), /og.png, or the text variant /og/t/<text>[/<partner>].
+  if (
+    url.pathname === '/og' ||
+    url.pathname === '/og.png' ||
+    url.pathname.startsWith('/og/')
+  ) {
     try {
-      const png = renderCardPng(lead, partner);
+      const png = renderCardPng(card.lead, card.partner);
       res.writeHead(200, {
         'Content-Type': 'image/png',
         'Cache-Control': 'public, max-age=86400',
@@ -90,7 +154,9 @@ const server = createServer((req, res) => {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'public, max-age=300',
   });
-  res.end(metaHtml({ state, sParam, baseUrl: BASE_URL }));
+  res.end(
+    metaHtml({ display: card.display, appUrl: card.appUrl, imgUrl: card.imgUrl, baseUrl: BASE_URL }),
+  );
 });
 
 server.listen(PORT, () => {
