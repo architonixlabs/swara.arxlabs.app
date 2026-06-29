@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeShareHash, decodeTextPath } from '@swara/core';
+import { decodeShareHash, decodeTunePath } from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
@@ -25,7 +25,7 @@ export function App(): React.JSX.Element {
   // effect rewrites the query.
   const [showShareLanding, setShowShareLanding] = useState(() =>
     typeof window !== 'undefined'
-      ? Boolean(decodeShareHash(window.location.href) ?? decodeTextPath(window.location.href))
+      ? Boolean(decodeShareHash(window.location.href) ?? decodeTunePath(window.location.href))
       : false,
   );
   const landingPlayRef = useRef<HTMLButtonElement>(null);
