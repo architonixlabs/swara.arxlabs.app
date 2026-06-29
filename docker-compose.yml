@@ -34,6 +34,8 @@ services:
     build:
       context: deploy/analytics
     image: swara-analytics
+    env_file:
+      - deploy/analytics.env # ANALYTICS_AUTH=user:pass (git-ignored)
     ports:
       - '7010:80'
     volumes:

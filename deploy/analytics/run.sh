@@ -1,5 +1,6 @@
 #!/bin/sh
-# Regenerate a static GoAccess report from the nginx access log every 60s, and serve it on :80.
+# Regenerate a static GoAccess report from the nginx access log every 60s, and serve it on :80
+# with HTTP basic auth (credentials from ANALYTICS_AUTH=user:pass).
 set -e
 LOG=/var/log/nginx/access.log
 WWW=/www
@@ -20,4 +21,9 @@ echo '<!doctype html><meta charset=utf-8><title>Swara analytics</title><body sty
   done
 ) &
 
-exec busybox httpd -f -v -p 80 -h "$WWW"
+if [ -n "$ANALYTICS_AUTH" ]; then
+  exec darkhttpd "$WWW" --port 80 --addr 0.0.0.0 --auth "$ANALYTICS_AUTH"
+else
+  echo "[analytics] WARNING: no ANALYTICS_AUTH set — dashboard is unauthenticated"
+  exec darkhttpd "$WWW" --port 80 --addr 0.0.0.0
+fi

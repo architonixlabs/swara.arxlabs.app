@@ -41,6 +41,7 @@ pnpm-debug.log*
 
 # Deploy secrets / local config
 deploy/remote.conf
+deploy/analytics.env
 
 # Ignore vscode AI rules
 .github/instructions/codacy.instructions.md
