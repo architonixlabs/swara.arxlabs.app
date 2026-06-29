@@ -1,22 +1,45 @@
 #!/bin/sh
-# Regenerate a static GoAccess report from the nginx access log every 60s, and serve it on :80
-# with HTTP basic auth (credentials from ANALYTICS_AUTH=user:pass).
+# Centralized analytics: each app drops its nginx access log at /logs/<app>/access.log (a shared
+# host dir bind-mounted read-only). Every 60s, regenerate a GoAccess report per app and an index
+# linking them. Served on :80 with HTTP basic auth (ANALYTICS_AUTH=user:pass).
 set -e
-LOG=/var/log/nginx/access.log
+LOGS=/logs
 WWW=/www
 mkdir -p "$WWW"
-echo '<!doctype html><meta charset=utf-8><title>Swara analytics</title><body style="font-family:system-ui;padding:2rem">Warming up — analytics will appear once there is some traffic. Refresh in a minute.</body>' > "$WWW/index.html"
+
+build_index() {
+  {
+    echo '<!doctype html><meta charset=utf-8><title>Architonix — analytics</title>'
+    echo '<body style="font-family:system-ui;max-width:40rem;margin:3rem auto;padding:0 1rem">'
+    echo '<h1>Architonix — analytics</h1><p>Per-app dashboards (GoAccess, from server logs):</p><ul>'
+    found=0
+    for d in "$LOGS"/*/; do
+      [ -d "$d" ] || continue
+      app=$(basename "$d")
+      echo "<li><a href=\"/$app/\">$app</a></li>"
+      found=1
+    done
+    [ "$found" = 0 ] && echo '<li><em>no apps reporting yet — generate some traffic</em></li>'
+    echo '</ul></body>'
+  } > "$WWW/index.html"
+}
 
 (
   while true; do
-    if [ -s "$LOG" ]; then
-      goaccess "$LOG" \
+    build_index
+    for d in "$LOGS"/*/; do
+      [ -d "$d" ] || continue
+      app=$(basename "$d")
+      log="${d%/}/access.log"
+      [ -s "$log" ] || continue
+      mkdir -p "$WWW/$app"
+      goaccess "$log" \
         --no-global-config \
         --log-format=COMBINED \
-        --html-report-title="Swara — analytics" \
+        --html-report-title="$app — analytics" \
         --ignore-crawlers \
-        -o "$WWW/index.html.tmp" 2>/dev/null && mv -f "$WWW/index.html.tmp" "$WWW/index.html" || true
-    fi
+        -o "$WWW/$app/index.html.tmp" 2>/dev/null && mv -f "$WWW/$app/index.html.tmp" "$WWW/$app/index.html" || true
+    done
     sleep 60
   done
 ) &

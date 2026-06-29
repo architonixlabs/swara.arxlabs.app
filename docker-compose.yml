@@ -1,6 +1,9 @@
-# Swara — base (dev) stack: static nginx (web) + OG card/counter service (og) + analytics (GoAccess).
+# Swara — base (dev) stack: static nginx (web) + OG card/counter service (og).
 # Deploy:  docker --context avalokh-ubuntu compose -p swara-dev up -d --build  (use deploy.ps1/.sh).
 # No container_name: so dev and prod coexist on one host.
+#
+# Analytics is a SEPARATE, centralized utility (deploy/analytics/) shared by all Architonix apps —
+# this stack just drops its access log into the shared /srv/weblogs/swara dir for it to read.
 services:
   web:
     build:
@@ -10,7 +13,7 @@ services:
     ports:
       - '8050:80' # dev — block 5 (see deploy-to-ubuntu port registry)
     volumes:
-      - swara-logs:/var/log/nginx # access log → shared with the analytics utility
+      - /srv/weblogs/swara:/var/log/nginx # access log → shared with the central analytics utility
     depends_on:
       - og
     restart: unless-stopped
@@ -26,24 +29,5 @@ services:
       - swara-data:/data # persists the anonymous visits/plays tally
     restart: unless-stopped
 
-  # Common analytics utility (GoAccess) — reads nginx access logs → HTML dashboard.
-  # Dashboard on host 7010 (LAN-only, NOT exposed via Cloudflare). 7000 band = shared utilities
-  # (7001-7005 already host SonarQube / Dependency-Track / DefectDojo).
-  # Currently bound to this (dev) stack's logs; revisit if a separate prod stack is deployed.
-  analytics:
-    build:
-      context: deploy/analytics
-    image: swara-analytics
-    env_file:
-      - deploy/analytics.env # ANALYTICS_AUTH=user:pass (git-ignored)
-    ports:
-      - '7010:80'
-    volumes:
-      - swara-logs:/var/log/nginx:ro
-    depends_on:
-      - web
-    restart: unless-stopped
-
 volumes:
-  swara-logs:
   swara-data:

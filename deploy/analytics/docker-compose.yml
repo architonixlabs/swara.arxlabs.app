@@ -1,0 +1,20 @@
+# Centralized analytics utility (GoAccess) — shared across ALL Architonix apps on this host.
+# Reads each app's nginx access log from /srv/weblogs/<app>/access.log and serves a per-app
+# dashboard on host :7010 (LAN-only, NOT exposed via Cloudflare). 7000 band = common utilities.
+#
+# Deploy (separate compose project, not tied to any app):
+#   docker --context avalokh-ubuntu compose -p analytics -f deploy/analytics/docker-compose.yml up -d --build
+#
+# Each app just bind-mounts its log dir:  /srv/weblogs/<app>:/var/log/nginx  (see Swara's compose).
+services:
+  analytics:
+    build:
+      context: .
+    image: arx-analytics
+    env_file:
+      - ../analytics.env # ANALYTICS_AUTH=user:pass (git-ignored)
+    ports:
+      - '7010:80'
+    volumes:
+      - /srv/weblogs:/logs:ro
+    restart: unless-stopped
