@@ -39,6 +39,11 @@ Thumbs.db
 npm-debug.log*
 pnpm-debug.log*
 
+# Test coverage (generated for SonarQube)
+coverage/
+**/coverage/
+.scannerwork/
+
 # Deploy secrets / local config
 deploy/remote.conf
 deploy/analytics.env

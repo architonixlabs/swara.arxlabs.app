@@ -15,6 +15,7 @@
     "build": "pnpm --filter @swara/core build && pnpm --filter @swara/web build",
     "build:core": "pnpm --filter @swara/core build",
     "test": "pnpm --filter \"./packages/*\" test",
+    "test:coverage": "pnpm --filter \"./packages/*\" test:coverage",
     "test:e2e": "pnpm --filter @swara/web test:e2e",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",

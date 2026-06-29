@@ -71,3 +71,32 @@ jobs:
         run: pnpm --filter @swara/web exec playwright install --with-deps chromium
       - name: E2E smoke
         run: pnpm --filter @swara/web test:e2e
+
+  sonar:
+    name: SonarQube scan
+    # The self-hosted SonarQube lives on the LAN (192.168.1.8:7001), unreachable from cloud
+    # runners. Enable by setting repo variable ENABLE_SONAR=true + running this on a self-hosted
+    # LAN runner, with secrets SONAR_TOKEN (and optionally SONAR_HOST_URL). Otherwise it's skipped.
+    # Locally / from the deploy host you can always run `deploy/sonar-scan.sh` instead.
+    if: ${{ vars.ENABLE_SONAR == 'true' }}
+    runs-on: [self-hosted]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # full history for accurate Sonar blame/new-code detection
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.20.0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:core
+      - name: Coverage
+        run: pnpm test:coverage
+      - name: SonarQube scan
+        uses: sonarsource/sonarqube-scan-action@v3
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
