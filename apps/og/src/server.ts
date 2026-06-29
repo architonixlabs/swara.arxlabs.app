@@ -40,6 +40,11 @@ function registerFonts(): void {
   }
 }
 
+// Default hero tune for the no-`?s=` card (base URL): the app's shipped demo sentence, so the
+// default share card is a full, pretty melody rather than a sparse one.
+const DEFAULT_DEMO_TEXT = 'Moonlight spills across the quiet sea';
+const DEFAULT_DEMO = (): Sequence => buildSequence(DEFAULT_DEMO_TEXT, 'pentatonic-major', 62);
+
 function sequencesFor(state: ShareState): { lead: Sequence; partner?: Sequence } {
   const lead = buildSequence(state.text, state.scale, state.root);
   if (state.partnerText.trim()) {
@@ -64,9 +69,7 @@ const server = createServer((req, res) => {
 
   // Dynamic card image.
   if (url.pathname === '/og' || url.pathname === '/og.png') {
-    const { lead, partner } = state
-      ? sequencesFor(state)
-      : { lead: buildSequence('Swara', 'pentatonic-major', 62) };
+    const { lead, partner } = state ? sequencesFor(state) : { lead: DEFAULT_DEMO() };
     try {
       const png = renderCardPng(lead, partner);
       res.writeHead(200, {
