@@ -611,6 +611,14 @@
   }
 }
 
+/* Anonymous visit/play tally in the footer. */
+.foot-stats {
+  display: block;
+  margin-top: 0.4rem;
+  color: var(--accent);
+  font-size: 0.82rem;
+}
+
 /* ---------- Share landing: one-tap play when arriving from a shared link ---------- */
 .share-landing {
   display: flex;
