@@ -1,7 +1,12 @@
 /** Copy-link + Share-card controls. The link is the playable seed; the card is the visual hook. */
 
 import { useState } from 'react';
-import { useStore, selectSequence, selectPartnerSequence } from '../state/store.js';
+import {
+  useStore,
+  selectSequence,
+  selectPartnerSequence,
+  selectShareTarget,
+} from '../state/store.js';
 import { renderShareCard } from '../viz/shareCard.js';
 import { shareOrDownload, fileStem } from '../io/download.js';
 
@@ -35,7 +40,9 @@ export function ShareBar(): React.JSX.Element {
   const [busy, setBusy] = useState(false);
 
   const onCopy = async (): Promise<void> => {
-    const ok = await copyText(window.location.href);
+    const target = selectShareTarget(useStore.getState());
+    const path = target.startsWith('?') ? `/${target}` : target;
+    const ok = await copyText(`${window.location.origin}${path}`);
     showToast(ok ? 'Link copied — share to reproduce this tune' : 'Copy failed — select the URL');
   };
 

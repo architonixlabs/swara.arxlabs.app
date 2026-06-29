@@ -41,6 +41,27 @@ test.describe('share + PWA', () => {
     expect(page.url()).not.toContain('#');
   });
 
+  test('clean text path: /t/<name> hydrates the tune and is the default share form', async ({
+    page,
+  }) => {
+    // A clean text link reproduces the words (no query string).
+    await page.goto('/t/Ananya%20Iyer/Rohan');
+    await page.reload();
+    await expect(page.getByLabel('Name or sentence')).toHaveValue('Ananya Iyer');
+    await expect(page.getByLabel('Duet partner')).toHaveValue('Rohan');
+
+    // With default settings, typing a name keeps the URL a clean /t/ path (no ?s=, no #).
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await expect.poll(() => page.url()).toContain('/t/Ada');
+    expect(page.url()).not.toContain('?s=');
+    expect(page.url()).not.toContain('#');
+
+    // Changing a setting falls back to the full-fidelity ?s= link.
+    await page.getByLabel('Instrument').selectOption('bells');
+    await expect.poll(() => page.url()).toContain('?s=');
+  });
+
   test('renders a share card as a valid PNG', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada Lovelace');

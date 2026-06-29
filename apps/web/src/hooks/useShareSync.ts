@@ -1,31 +1,45 @@
 /**
- * Two-way deep-link sync. On mount, hydrate the store from the URL (`?s=…`, or a legacy `#s=…`
- * link). On any change to the shareable state, update the query via `history.replaceState` (no
- * navigation, no page `#`).
+ * Two-way deep-link sync. On mount, hydrate the store from the URL: a full base64 link (`?s=…`, or
+ * legacy `#s=…`) wins; otherwise a clean text path (`/t/<name>[/<partner>]`). On change, write the
+ * canonical URL via `history.replaceState` — a clean `/t/…` path for default settings, else `?s=…`.
  */
 
 import { useEffect } from 'react';
-import { encodeShareHash, decodeShareHash } from '@swara/core';
-import { useStore, selectShareState, applyShareState } from '../state/store.js';
+import { decodeShareHash, decodeTextPath } from '@swara/core';
+import {
+  useStore,
+  selectShareState,
+  selectShareTarget,
+  applyShareState,
+} from '../state/store.js';
 
 export function useShareSync(): void {
-  // Hydrate once from the incoming URL (handles ?s=, &s=, and legacy #s=).
+  // Hydrate once from the incoming URL.
   useEffect(() => {
     const decoded = decodeShareHash(window.location.href);
-    if (decoded) applyShareState(decoded);
+    if (decoded) {
+      applyShareState(decoded);
+      return;
+    }
+    const txt = decodeTextPath(window.location.href);
+    if (txt) {
+      const store = useStore.getState();
+      store.setText(txt.text);
+      if (txt.partnerText) store.setPartnerText(txt.partnerText);
+    }
   }, []);
 
   const share = selectShareState(useStore());
 
-  // Keep the query string in sync with the shareable state. Depend on the encoded string (not the
-  // freshly-allocated object) so the effect only runs when the tune actually changes.
-  const query = encodeShareHash(share);
+  // Keep the address bar in sync with the canonical share URL (clean `/t/…` path, or `?s=…`).
+  const target = selectShareTarget(useStore());
   useEffect(() => {
-    // Strip any legacy hash and write the clean `?s=…` query on the current path.
-    if (window.location.search !== query || window.location.hash) {
-      history.replaceState(null, '', `${window.location.pathname}${query}`);
+    const next = target.startsWith('?') ? `/${target}` : target;
+    const current = window.location.pathname + window.location.search;
+    if (current !== next || window.location.hash) {
+      history.replaceState(null, '', next);
     }
-  }, [query]);
+  }, [target]);
 
   // Reflect the current tune in the document title + description so a shared/bookmarked link and
   // JS-rendering crawlers (e.g. Googlebot) describe the actual melody. Pure DOM, no navigation.

@@ -5,8 +5,6 @@
  * non-JS social scrapers here); this page still links to the app and sets a canonical.
  */
 
-import type { ShareState } from '@swara/core';
-
 /** Escape for an HTML attribute / text context. */
 function esc(s: string): string {
   return s.replace(
@@ -34,23 +32,21 @@ function escScriptJson(json: string): string {
 }
 
 export interface MetaInput {
-  state: ShareState | null;
-  /** Raw base64url value from `?s=...` (URL-safe; reused verbatim in the image URL). */
-  sParam: string | null;
+  /** Display name of the tune ('' for the generic/default card). */
+  display: string;
+  /** Absolute canonical app URL for this tune (already param-encoded). */
+  appUrl: string;
+  /** Absolute card image URL for this tune (already param-encoded). */
+  imgUrl: string;
   /** Absolute site origin, e.g. https://swara.arxlabs.app */
   baseUrl: string;
 }
 
-export function metaHtml({ state, sParam, baseUrl }: MetaInput): string {
-  const display = state ? (state.partnerText ? `${state.text} × ${state.partnerText}` : state.text) : '';
+export function metaHtml({ display, appUrl, imgUrl, baseUrl }: MetaInput): string {
   const title = display ? `${display} — as music on Swara` : 'Swara — hear your name as music';
   const desc = display
     ? `Hear “${display}” turned into a melody on Swara. Type any name or sentence and play it as music — free, offline, no sign-up.`
     : 'Type any name or sentence and hear it become music. Free, offline, installable, no sign-up. By Architonix Labs LLP.';
-  const appUrl = sParam ? `${baseUrl}/?s=${sParam}` : `${baseUrl}/`;
-  // `?v=` busts Facebook's per-URL image cache when the default card changes (the per-tune /og
-  // URL is already unique, so it never goes stale).
-  const imgUrl = sParam ? `${baseUrl}/og?s=${sParam}` : `${baseUrl}/og.png?v=2`;
 
   const T = esc(title);
   const D = esc(desc);

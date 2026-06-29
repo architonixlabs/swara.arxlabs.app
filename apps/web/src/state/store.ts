@@ -8,6 +8,8 @@ import { CURATED, findPreset } from './presets.js';
 import {
   buildSequence,
   buildArrangement,
+  encodeShareHash,
+  encodeTextPath,
   KEY_ROOTS,
   KEY_NAMES,
   DEFAULT_KEY,
@@ -21,6 +23,20 @@ import {
   type Sequence,
   type ShareState,
 } from '@swara/core';
+
+/** Non-text settings defaults — single source of truth for the initial state and the share form. */
+const DEFAULT_SETTINGS = {
+  scale: DEFAULT_SCALE,
+  key: DEFAULT_KEY,
+  instrument: DEFAULT_INSTRUMENT,
+  tempo: 96,
+  swingPercent: 0,
+  chords: true,
+  drums: true,
+  harmony: false,
+  structure: true,
+  loop: false,
+} as const;
 
 export type RingtoneLength = 15 | 25 | 30;
 
@@ -98,16 +114,7 @@ export const useStore = create<SwaraState>((set) => ({
   // Default chosen by scripts/pick-melody.mjs — resolves to the tonic with a singable arc.
   text: 'Moonlight spills across the quiet sea',
   partnerText: '',
-  scale: DEFAULT_SCALE,
-  key: DEFAULT_KEY,
-  instrument: DEFAULT_INSTRUMENT,
-  tempo: 96,
-  swingPercent: 0,
-  chords: true,
-  drums: true,
-  harmony: false,
-  structure: true,
-  loop: false,
+  ...DEFAULT_SETTINGS,
   haptics: true,
   ringtoneLength: 25,
 
@@ -207,6 +214,31 @@ export function selectShareState(state: SwaraState): ShareState {
     swingPercent: state.swingPercent,
     structure: state.structure,
   };
+}
+
+/** True when every non-text setting is at its default — so the tune is shareable as a clean path. */
+function isDefaultSettings(s: SwaraState): boolean {
+  return (
+    s.scale === DEFAULT_SETTINGS.scale &&
+    s.key === DEFAULT_SETTINGS.key &&
+    s.instrument === DEFAULT_SETTINGS.instrument &&
+    s.tempo === DEFAULT_SETTINGS.tempo &&
+    s.swingPercent === DEFAULT_SETTINGS.swingPercent &&
+    s.chords === DEFAULT_SETTINGS.chords &&
+    s.drums === DEFAULT_SETTINGS.drums &&
+    s.harmony === DEFAULT_SETTINGS.harmony &&
+    s.structure === DEFAULT_SETTINGS.structure &&
+    s.loop === DEFAULT_SETTINGS.loop
+  );
+}
+
+/**
+ * The canonical share URL suffix (path + optional query). Default settings → a clean, FB-safe
+ * `/t/<text>` path (no query string); any tweaked setting → the full-fidelity `?s=…` link.
+ */
+export function selectShareTarget(state: SwaraState): string {
+  if (isDefaultSettings(state)) return encodeTextPath(state.text, state.partnerText);
+  return encodeShareHash(selectShareState(state));
 }
 
 /** Apply a decoded ShareState into the store (used when hydrating from a deep link). */
