@@ -1,0 +1,5 @@
+# Security contact for swara.arxlabs.app (RFC 9116)
+Contact: mailto:architonixlabs@gmail.com
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://swara.arxlabs.app/.well-known/security.txt
