@@ -27,14 +27,15 @@ services:
     restart: unless-stopped
 
   # Common analytics utility (GoAccess) — reads nginx access logs → HTML dashboard.
-  # Dashboard on host 7001 (LAN-only, NOT exposed via Cloudflare). 7000 band = shared utilities.
+  # Dashboard on host 7010 (LAN-only, NOT exposed via Cloudflare). 7000 band = shared utilities
+  # (7001-7005 already host SonarQube / Dependency-Track / DefectDojo).
   # Currently bound to this (dev) stack's logs; revisit if a separate prod stack is deployed.
   analytics:
     build:
       context: deploy/analytics
     image: swara-analytics
     ports:
-      - '7001:80'
+      - '7010:80'
     volumes:
       - swara-logs:/var/log/nginx:ro
     depends_on:
