@@ -1,6 +1,6 @@
-# Swara — base (dev) stack: static nginx (web) + the OG card service (og, internal-only).
-# Deploy:  docker --context avalokh-ubuntu compose -p swara-dev up -d --build
-# (use deploy.ps1 / deploy.sh). No container_name: so dev and prod coexist on one host.
+# Swara — base (dev) stack: static nginx (web) + OG card/counter service (og) + analytics (GoAccess).
+# Deploy:  docker --context avalokh-ubuntu compose -p swara-dev up -d --build  (use deploy.ps1/.sh).
+# No container_name: so dev and prod coexist on one host.
 services:
   web:
     build:
@@ -9,15 +9,38 @@ services:
     image: swara-web
     ports:
       - '8050:80' # dev — block 5 (see deploy-to-ubuntu port registry)
+    volumes:
+      - swara-logs:/var/log/nginx # access log → shared with the analytics utility
     depends_on:
       - og
     restart: unless-stopped
 
-  # Dynamic Open Graph card + per-tune crawler meta. No host port — nginx proxies to it
-  # internally (social scrapers + /og). 8051 is reserved in the registry for it if ever exposed.
+  # Dynamic Open Graph cards + per-tune crawler meta + the anonymous /api counter. No host port —
+  # nginx proxies to it internally (social scrapers, /og, /api). 8051 is reserved if ever exposed.
   og:
     build:
       context: .
       dockerfile: deploy/og.Dockerfile
     image: swara-og
+    volumes:
+      - swara-data:/data # persists the anonymous visits/plays tally
     restart: unless-stopped
+
+  # Common analytics utility (GoAccess) — reads nginx access logs → HTML dashboard.
+  # Dashboard on host 7001 (LAN-only, NOT exposed via Cloudflare). 7000 band = shared utilities.
+  # Currently bound to this (dev) stack's logs; revisit if a separate prod stack is deployed.
+  analytics:
+    build:
+      context: deploy/analytics
+    image: swara-analytics
+    ports:
+      - '7001:80'
+    volumes:
+      - swara-logs:/var/log/nginx:ro
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  swara-logs:
+  swara-data:

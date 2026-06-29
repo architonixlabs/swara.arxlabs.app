@@ -15,6 +15,23 @@ import { useShareSync } from './hooks/useShareSync.js';
 import { haptic } from './platform/index.js';
 import './styles/app.css';
 
+interface Counts {
+  visits: number;
+  plays: number;
+}
+
+/** Fire an anonymous counter beacon (no cookies/IDs); update the displayed totals from the reply. */
+function beacon(path: string, set: (c: Counts) => void): void {
+  void fetch(path, { method: 'POST' })
+    .then((r) => (r.ok ? (r.json() as Promise<Counts>) : null))
+    .then((c) => {
+      if (c) set(c);
+    })
+    .catch(() => {
+      /* stats are best-effort; never block the experience */
+    });
+}
+
 export function App(): React.JSX.Element {
   const state = useStore();
   const [engine] = useState(() => new LiveEngine());
@@ -32,6 +49,15 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (showShareLanding) landingPlayRef.current?.focus();
   }, [showShareLanding]);
+
+  // Anonymous global tally (visits/plays) — count this visit once, show the running totals.
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const countedVisit = useRef(false);
+  useEffect(() => {
+    if (countedVisit.current) return;
+    countedVisit.current = true;
+    beacon('/api/visit', setCounts);
+  }, []);
 
   const sequence = useMemo(() => selectSequence(state), [state]);
   const partnerSeq = useMemo(() => selectPartnerSequence(state), [state]);
@@ -62,6 +88,7 @@ export function App(): React.JSX.Element {
       const r = btn.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height / 2);
     }
+    beacon('/api/play', setCounts);
     state.setPlaying(true);
     await engine.play(score, {
       loop: state.loop,
@@ -243,7 +270,13 @@ export function App(): React.JSX.Element {
       <Toast />
 
       <footer className="foot">
-        <span className="mono">made to be played with · offline · no tracking, ever 💚</span>
+        <span className="mono">made to be played with · offline · no accounts · no cookies 💚</span>
+        {counts && (
+          <span className="mono foot-stats">
+            🎵 {counts.plays.toLocaleString()} melodies played · {counts.visits.toLocaleString()}{' '}
+            visitors
+          </span>
+        )}
       </footer>
     </main>
   );

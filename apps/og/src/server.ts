@@ -19,6 +19,7 @@ import {
 } from '@swara/core';
 import { renderCardPng } from './render.js';
 import { metaHtml } from './html.js';
+import { bump, getCounts } from './counter.js';
 
 const PORT = Number(process.env.PORT ?? 80);
 const BASE_URL = (process.env.BASE_URL ?? 'https://swara.arxlabs.app').replace(/\/+$/, '');
@@ -118,6 +119,22 @@ const server = createServer((req, res) => {
 
   if (url.pathname === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' }).end('ok');
+    return;
+  }
+
+  // Anonymous global counter (no cookies, no IPs, no per-user data — just two integers).
+  if (url.pathname === '/api/stats' || url.pathname === '/api/visit' || url.pathname === '/api/play') {
+    const counts =
+      url.pathname === '/api/visit'
+        ? bump('visit')
+        : url.pathname === '/api/play'
+          ? bump('play')
+          : getCounts();
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    });
+    res.end(JSON.stringify(counts));
     return;
   }
 
