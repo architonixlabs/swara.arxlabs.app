@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
   encodeShareHash,
   decodeShareHash,
-  encodeTextPath,
-  decodeTextPath,
+  encodeTunePath,
+  decodeTunePath,
+  DEFAULT_SHARE,
   type ShareState,
 } from '../src/share.js';
 
@@ -82,29 +83,42 @@ describe('share hash (§4)', () => {
     expect(decodeShareHash('#s=' + btoa('{"t":"x"}'))).toBeNull(); // incomplete payload
   });
 
-  it('text path: round-trips words (solo + duet), no query string', () => {
-    expect(encodeTextPath('Ananya')).toBe('/t/Ananya');
-    expect(decodeTextPath('/t/Ananya')).toEqual({ text: 'Ananya', partnerText: '' });
+  const defaultTune: ShareState = { ...DEFAULT_SHARE, text: 'Ananya', partnerText: '' };
 
-    const path = encodeTextPath('Moonlight & stars', 'Solène');
+  it('tune path: default tune is a clean /t/<text> path (no deltas, no query/base64)', () => {
+    const path = encodeTunePath(defaultTune);
+    expect(path).toBe('/t/Ananya');
     expect(path.includes('?')).toBe(false);
-    expect(path.includes('#')).toBe(false);
-    expect(decodeTextPath(path)).toEqual({ text: 'Moonlight & stars', partnerText: 'Solène' });
-    expect(decodeTextPath(`https://swara.arxlabs.app${path}`)).toEqual({
-      text: 'Moonlight & stars',
-      partnerText: 'Solène',
-    });
-    // The image variant /og/t/<text> decodes too.
-    expect(decodeTextPath(`https://swara.arxlabs.app/og${path}`)).toEqual({
-      text: 'Moonlight & stars',
-      partnerText: 'Solène',
-    });
+    expect(path.includes('=')).toBe(false);
+    expect(decodeTunePath(path)).toEqual(defaultTune);
   });
 
-  it('text path: returns null when absent or empty', () => {
-    expect(decodeTextPath('https://swara.arxlabs.app/')).toBeNull();
-    expect(decodeTextPath('/t/')).toBeNull();
-    expect(decodeTextPath('/t/%20')).toBeNull();
+  it('tune path: round-trips a duet + custom settings losslessly (readable deltas)', () => {
+    const tune: ShareState = {
+      ...DEFAULT_SHARE,
+      text: 'Moonlight & stars',
+      partnerText: 'Solène',
+      scale: 'lydian',
+      instrument: 'bells',
+      tempo: 132,
+      harmony: true,
+      loop: true,
+      swingPercent: 24,
+    };
+    const path = encodeTunePath(tune);
+    expect(path.startsWith('/t/Moonlight')).toBe(true);
+    expect(path.includes('?')).toBe(false); // no query string
+    expect(path.includes('inst=bells')).toBe(true); // readable, not base64
+    expect(decodeTunePath(path)).toEqual(tune);
+    expect(decodeTunePath(`https://swara.arxlabs.app${path}`)).toEqual(tune);
+    // The image variant /og/t/<…> decodes too.
+    expect(decodeTunePath(`https://swara.arxlabs.app/og${path}`)).toEqual(tune);
+  });
+
+  it('tune path: returns null when absent or empty', () => {
+    expect(decodeTunePath('https://swara.arxlabs.app/')).toBeNull();
+    expect(decodeTunePath('/t/')).toBeNull();
+    expect(decodeTunePath('/t/%20')).toBeNull();
   });
 
   it('rejects invalid enum values', () => {

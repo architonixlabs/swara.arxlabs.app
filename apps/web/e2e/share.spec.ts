@@ -35,9 +35,11 @@ test.describe('share + PWA', () => {
     await expect(page.getByRole('checkbox', { name: 'Loop' })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: 'Chords' })).not.toBeChecked();
 
-    // Changing a setting updates the URL query (replaceState) — clean, no '#'.
+    // A legacy ?s= link still loads, then normalises to the clean readable path (no base64, no #).
     await page.getByLabel('Key').selectOption('C');
-    await expect.poll(() => page.url()).toContain('?s=');
+    await expect.poll(() => page.url()).toContain('key=');
+    expect(page.url()).toContain('/t/');
+    expect(page.url()).not.toContain('?s=');
     expect(page.url()).not.toContain('#');
   });
 
@@ -57,9 +59,16 @@ test.describe('share + PWA', () => {
     expect(page.url()).not.toContain('?s=');
     expect(page.url()).not.toContain('#');
 
-    // Changing a setting falls back to the full-fidelity ?s= link.
+    // Changing a setting stays a clean, readable path (no base64, no query) — lossless deltas.
     await page.getByLabel('Instrument').selectOption('bells');
-    await expect.poll(() => page.url()).toContain('?s=');
+    await expect.poll(() => page.url()).toContain('inst=bells');
+    expect(page.url()).toContain('/t/Ada');
+    expect(page.url()).not.toContain('?s=');
+    expect(page.url()).not.toContain('?');
+
+    // Reloading that custom link reproduces the exact instrument.
+    await page.reload();
+    await expect(page.getByLabel('Instrument')).toHaveValue('bells');
   });
 
   test('renders a share card as a valid PNG', async ({ page }) => {

@@ -5,8 +5,8 @@
  */
 
 import type { ScaleName, Instrument } from './index.js';
-import { SCALE_NAMES } from './theory.js';
-import { INSTRUMENTS } from './arrangement.js';
+import { SCALE_NAMES, KEY_ROOTS, DEFAULT_KEY, DEFAULT_SCALE } from './theory.js';
+import { INSTRUMENTS, DEFAULT_INSTRUMENT } from './arrangement.js';
 
 /** The shareable tune state (UI-facing values: root MIDI + swing percent). */
 export interface ShareState {
@@ -196,25 +196,85 @@ function safeDecode(seg: string): string {
   }
 }
 
+/** Default non-text tune settings — the single source of truth for the clean-path delta encoding. */
+export const DEFAULT_SHARE: Omit<ShareState, 'text' | 'partnerText'> = {
+  scale: DEFAULT_SCALE,
+  root: KEY_ROOTS[DEFAULT_KEY],
+  tempo: 96,
+  instrument: DEFAULT_INSTRUMENT,
+  chords: true,
+  drums: true,
+  harmony: false,
+  loop: false,
+  swingPercent: 0,
+  structure: true,
+};
+
+const b01 = (v: boolean): string => (v ? '1' : '0');
+
 /**
- * A friendly plain-text share link: the words live in the URL path under `/t/…` (no query string,
- * so Facebook/WhatsApp can't strip them). Solo = `/t/<text>`, duet = `/t/<text>/<partner>`. This is
- * the default share form; `?s=` remains for tunes whose settings differ from the defaults.
+ * Encode a full tune as a clean, readable URL path — no query string and no base64, so social
+ * networks can't strip it and humans can read it. Solo default = `/t/<text>`; a duet adds the
+ * partner segment; any non-default setting is appended as a readable delta segment, e.g.
+ * `/t/<text>/<partner>/~inst=bells,scale=lydian,bpm=120`. Lossless: `decodeTunePath` reverses it.
  */
-export function encodeTextPath(text: string, partnerText = ''): string {
-  const base = `/t/${encodeURIComponent(text)}`;
-  return partnerText.trim() ? `${base}/${encodeURIComponent(partnerText)}` : base;
+export function encodeTunePath(s: ShareState): string {
+  let path = `/t/${encodeURIComponent(s.text)}`;
+  if (s.partnerText.trim()) path += `/${encodeURIComponent(s.partnerText)}`;
+
+  const d: string[] = [];
+  if (s.scale !== DEFAULT_SHARE.scale) d.push(`scale=${s.scale}`);
+  if (s.root !== DEFAULT_SHARE.root) d.push(`key=${s.root}`);
+  if (s.instrument !== DEFAULT_SHARE.instrument) d.push(`inst=${s.instrument}`);
+  if (s.tempo !== DEFAULT_SHARE.tempo) d.push(`bpm=${s.tempo}`);
+  if (s.swingPercent !== DEFAULT_SHARE.swingPercent) d.push(`swing=${s.swingPercent}`);
+  if (s.chords !== DEFAULT_SHARE.chords) d.push(`chords=${b01(s.chords)}`);
+  if (s.drums !== DEFAULT_SHARE.drums) d.push(`drums=${b01(s.drums)}`);
+  if (s.harmony !== DEFAULT_SHARE.harmony) d.push(`harmony=${b01(s.harmony)}`);
+  if (s.structure !== DEFAULT_SHARE.structure) d.push(`struct=${b01(s.structure)}`);
+  if (s.loop !== DEFAULT_SHARE.loop) d.push(`loop=${b01(s.loop)}`);
+  if (d.length > 0) path += `/~${d.join(',')}`;
+
+  return path;
+}
+
+function applyDelta(out: ShareState, token: string): void {
+  for (const pair of token.split(',')) {
+    const eq = pair.indexOf('=');
+    if (eq < 0) continue;
+    const k = pair.slice(0, eq);
+    const v = safeDecode(pair.slice(eq + 1));
+    const n = Number.parseInt(v, 10);
+    if (k === 'scale' && isScaleName(v)) out.scale = v;
+    else if (k === 'inst' && isInstrument(v)) out.instrument = v;
+    else if (k === 'key' && Number.isFinite(n)) out.root = n;
+    else if (k === 'bpm' && Number.isFinite(n)) out.tempo = n;
+    else if (k === 'swing' && Number.isFinite(n)) out.swingPercent = n;
+    else if (k === 'chords') out.chords = v === '1';
+    else if (k === 'drums') out.drums = v === '1';
+    else if (k === 'harmony') out.harmony = v === '1';
+    else if (k === 'struct') out.structure = v === '1';
+    else if (k === 'loop') out.loop = v === '1';
+  }
 }
 
 /**
- * Decode a `/t/<text>[/<partner>]` path back into its words. Works on a full URL, a path, or the
- * image variant (`/og/t/…`). Returns null if absent or empty. `?s=` takes precedence: callers
- * should try `decodeShareHash` first.
+ * Decode a `/t/<text>[/<partner>][/~<deltas>]` path back into a full ShareState (defaults filled
+ * in). Works on a full URL, a bare path, or the image variant (`/og/t/…`). Returns null if no text
+ * is present. `?s=` takes precedence: callers should try `decodeShareHash` first.
  */
-export function decodeTextPath(hashOrUrl: string): { text: string; partnerText: string } | null {
-  const m = /\/t\/([^/?#]+)(?:\/([^/?#]+))?/.exec(hashOrUrl);
+export function decodeTunePath(hashOrUrl: string): ShareState | null {
+  const m = /\/t\/([^?#]*)/.exec(hashOrUrl);
   if (!m) return null;
-  const text = safeDecode(m[1]!);
+  const segs = m[1]!.split('/').filter((seg) => seg.length > 0);
+  if (segs.length === 0) return null;
+  const text = safeDecode(segs[0]!);
   if (text.trim() === '') return null;
-  return { text, partnerText: m[2] ? safeDecode(m[2]) : '' };
+
+  const out: ShareState = { ...DEFAULT_SHARE, text, partnerText: '' };
+  for (const seg of segs.slice(1)) {
+    if (seg.startsWith('~')) applyDelta(out, seg.slice(1));
+    else out.partnerText = safeDecode(seg);
+  }
+  return out;
 }

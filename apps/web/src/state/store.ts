@@ -8,13 +8,11 @@ import { CURATED, findPreset } from './presets.js';
 import {
   buildSequence,
   buildArrangement,
-  encodeShareHash,
-  encodeTextPath,
+  encodeTunePath,
+  DEFAULT_SHARE,
   KEY_ROOTS,
   KEY_NAMES,
   DEFAULT_KEY,
-  DEFAULT_SCALE,
-  DEFAULT_INSTRUMENT,
   MAX_SWING,
   type ScaleName,
   type KeyName,
@@ -24,18 +22,18 @@ import {
   type ShareState,
 } from '@swara/core';
 
-/** Non-text settings defaults — single source of truth for the initial state and the share form. */
+/** Non-text settings defaults — derived from core's DEFAULT_SHARE so the two never drift. */
 const DEFAULT_SETTINGS = {
-  scale: DEFAULT_SCALE,
+  scale: DEFAULT_SHARE.scale,
   key: DEFAULT_KEY,
-  instrument: DEFAULT_INSTRUMENT,
-  tempo: 96,
-  swingPercent: 0,
-  chords: true,
-  drums: true,
-  harmony: false,
-  structure: true,
-  loop: false,
+  instrument: DEFAULT_SHARE.instrument,
+  tempo: DEFAULT_SHARE.tempo,
+  swingPercent: DEFAULT_SHARE.swingPercent,
+  chords: DEFAULT_SHARE.chords,
+  drums: DEFAULT_SHARE.drums,
+  harmony: DEFAULT_SHARE.harmony,
+  structure: DEFAULT_SHARE.structure,
+  loop: DEFAULT_SHARE.loop,
 } as const;
 
 export type RingtoneLength = 15 | 25 | 30;
@@ -216,29 +214,13 @@ export function selectShareState(state: SwaraState): ShareState {
   };
 }
 
-/** True when every non-text setting is at its default — so the tune is shareable as a clean path. */
-function isDefaultSettings(s: SwaraState): boolean {
-  return (
-    s.scale === DEFAULT_SETTINGS.scale &&
-    s.key === DEFAULT_SETTINGS.key &&
-    s.instrument === DEFAULT_SETTINGS.instrument &&
-    s.tempo === DEFAULT_SETTINGS.tempo &&
-    s.swingPercent === DEFAULT_SETTINGS.swingPercent &&
-    s.chords === DEFAULT_SETTINGS.chords &&
-    s.drums === DEFAULT_SETTINGS.drums &&
-    s.harmony === DEFAULT_SETTINGS.harmony &&
-    s.structure === DEFAULT_SETTINGS.structure &&
-    s.loop === DEFAULT_SETTINGS.loop
-  );
-}
-
 /**
- * The canonical share URL suffix (path + optional query). Default settings → a clean, FB-safe
- * `/t/<text>` path (no query string); any tweaked setting → the full-fidelity `?s=…` link.
+ * The canonical share URL path — always a clean, readable, query-less `/t/…` path (no base64),
+ * so links survive Facebook/WhatsApp. Default tunes are `/t/<text>`; custom settings append a
+ * readable delta segment. Lossless and reversible (see `decodeTunePath`).
  */
 export function selectShareTarget(state: SwaraState): string {
-  if (isDefaultSettings(state)) return encodeTextPath(state.text, state.partnerText);
-  return encodeShareHash(selectShareState(state));
+  return encodeTunePath(selectShareState(state));
 }
 
 /** Apply a decoded ShareState into the store (used when hydrating from a deep link). */

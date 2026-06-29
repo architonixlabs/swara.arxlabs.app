@@ -5,7 +5,7 @@
  */
 
 import { useEffect } from 'react';
-import { decodeShareHash, decodeTextPath } from '@swara/core';
+import { decodeShareHash, decodeTunePath } from '@swara/core';
 import {
   useStore,
   selectShareState,
@@ -14,19 +14,10 @@ import {
 } from '../state/store.js';
 
 export function useShareSync(): void {
-  // Hydrate once from the incoming URL.
+  // Hydrate once from the incoming URL: legacy base64 `?s=` wins, else the clean `/t/…` path.
   useEffect(() => {
-    const decoded = decodeShareHash(window.location.href);
-    if (decoded) {
-      applyShareState(decoded);
-      return;
-    }
-    const txt = decodeTextPath(window.location.href);
-    if (txt) {
-      const store = useStore.getState();
-      store.setText(txt.text);
-      if (txt.partnerText) store.setPartnerText(txt.partnerText);
-    }
+    const decoded = decodeShareHash(window.location.href) ?? decodeTunePath(window.location.href);
+    if (decoded) applyShareState(decoded);
   }, []);
 
   const share = selectShareState(useStore());

@@ -11,10 +11,9 @@ import { join } from 'node:path';
 import { GlobalFonts } from '@napi-rs/canvas';
 import {
   decodeShareHash,
-  decodeTextPath,
+  decodeTunePath,
   buildSequence,
-  encodeTextPath,
-  DEFAULT_SCALE,
+  encodeTunePath,
   type ShareState,
   type Sequence,
 } from '@swara/core';
@@ -53,8 +52,6 @@ function registerFonts(): void {
 const DEFAULT_DEMO_TEXT = 'Moonlight spills across the quiet sea';
 const DEFAULT_DEMO = (): Sequence => buildSequence(DEFAULT_DEMO_TEXT, 'pentatonic-major', 62);
 
-const DEFAULT_ROOT = 62;
-
 function sequencesFor(state: ShareState): { lead: Sequence; partner?: Sequence } {
   const lead = buildSequence(state.text, state.scale, state.root);
   if (state.partnerText.trim()) {
@@ -91,15 +88,13 @@ function resolveCard(rawUrl: string): ResolvedCard {
     };
   }
 
-  const txt = decodeTextPath(rawUrl);
-  if (txt) {
-    const partner = txt.partnerText.trim()
-      ? buildSequence(txt.partnerText, DEFAULT_SCALE, DEFAULT_ROOT)
-      : undefined;
-    const display = txt.partnerText ? `${txt.text} × ${txt.partnerText}` : txt.text;
-    const path = encodeTextPath(txt.text, txt.partnerText); // /t/<text>[/<partner>]
+  const tune = decodeTunePath(rawUrl);
+  if (tune) {
+    const { lead, partner } = sequencesFor(tune);
+    const display = tune.partnerText ? `${tune.text} × ${tune.partnerText}` : tune.text;
+    const path = encodeTunePath(tune); // /t/<text>[/<partner>][/~<deltas>]
     return {
-      lead: buildSequence(txt.text, DEFAULT_SCALE, DEFAULT_ROOT),
+      lead,
       ...(partner ? { partner } : {}),
       display,
       appUrl: `${BASE_URL}${path}`,
