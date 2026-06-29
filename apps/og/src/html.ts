@@ -48,7 +48,9 @@ export function metaHtml({ state, sParam, baseUrl }: MetaInput): string {
     ? `Hear “${display}” turned into a melody on Swara. Type any name or sentence and play it as music — free, offline, no sign-up.`
     : 'Type any name or sentence and hear it become music. Free, offline, installable, no sign-up. By Architonix Labs LLP.';
   const appUrl = sParam ? `${baseUrl}/?s=${sParam}` : `${baseUrl}/`;
-  const imgUrl = sParam ? `${baseUrl}/og?s=${sParam}` : `${baseUrl}/og.png`;
+  // `?v=` busts Facebook's per-URL image cache when the default card changes (the per-tune /og
+  // URL is already unique, so it never goes stale).
+  const imgUrl = sParam ? `${baseUrl}/og?s=${sParam}` : `${baseUrl}/og.png?v=2`;
 
   const T = esc(title);
   const D = esc(desc);
