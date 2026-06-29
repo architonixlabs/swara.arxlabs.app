@@ -90,6 +90,30 @@ function drawCircuit(
   });
 }
 
+/** A translucent "play" badge so the card reads as playable (font-independent — drawn shapes). */
+function drawPlayBadge(ctx: SKRSContext2D, cx: number, cy: number, r: number): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(7,9,12,0.62)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#25d6b0';
+  ctx.shadowColor = 'rgba(37,214,176,0.9)';
+  ctx.shadowBlur = 22;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  const t = r * 0.46;
+  ctx.beginPath();
+  ctx.moveTo(cx - t * 0.5 + 3, cy - t);
+  ctx.lineTo(cx - t * 0.5 + 3, cy + t);
+  ctx.lineTo(cx + t + 3, cy);
+  ctx.closePath();
+  ctx.fillStyle = '#f4f7fb';
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Render the share card to PNG bytes (1200×630). Fonts must be registered before calling. */
 export function renderCardPng(lead: Sequence, partner?: Sequence): Buffer {
   const W = 1200;
@@ -132,10 +156,11 @@ export function renderCardPng(lead: Sequence, partner?: Sequence): Buffer {
   ctx.fillText(clipped, 64, 196);
 
   drawCircuit(ctx, lead, partner, { x: 64, y: 270, w: W - 128, h: 268 });
+  drawPlayBadge(ctx, 64 + (W - 128) / 2, 270 + 268 / 2, 52);
 
   ctx.fillStyle = '#6b7a8d';
   ctx.font = '400 20px "JetBrains Mono", monospace';
-  ctx.fillText('swara.arxlabs.app', 64, H - 46);
+  ctx.fillText('tap to play  ·  swara.arxlabs.app', 64, H - 46);
   const noteCount = notesOf(lead).length + (partner ? notesOf(partner).length : 0);
   ctx.textAlign = 'right';
   ctx.fillText(`${noteCount} notes`, W - 64, H - 46);
