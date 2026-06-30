@@ -1,6 +1,6 @@
 [package]
 name = "swara"
-version = "0.0.0"
+version = "1.0.0"
 description = "Swara — turn a name or sentence into music and ringtones."
 authors = ["Architonix Labs LLP"]
 edition = "2021"

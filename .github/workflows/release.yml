@@ -1,27 +1,26 @@
 name: Release
 
-# Tagging vX.Y.Z cuts every artifact and auto-deploys the web app to swara.arxlabs.app.
+# Tagging vX.Y.Z builds the web bundle and publishes a GitHub Release.
+# The live site is self-hosted (Docker behind a Cloudflare Tunnel) and deployed separately via
+# deploy/deploy.ps1 — this workflow no longer deploys to GitHub Pages.
+# Native installers (Tauri / Android / iOS) are gated behind `vars.ENABLE_NATIVE_RELEASE` because
+# they need code-signing secrets (see docs/RELEASING.md); they skip cleanly until enabled.
 on:
   push:
     tags: ['v*.*.*']
 
 permissions:
   contents: write # create the GitHub Release + upload assets
-  pages: write # deploy the web app to GitHub Pages
-  id-token: write
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  # ---- Web (PWA) → GitHub Pages (swara.arxlabs.app via apps/web/public/CNAME) ----
+  # ---- Web (PWA): build the bundle and publish the GitHub Release ----
   web:
-    name: web · build + deploy
+    name: web · build + release
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -30,15 +29,22 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: apps/web/dist }
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      - name: Package web bundle
+        run: |
+          cd apps/web/dist
+          zip -r "../../../swara-web-${{ github.ref_name }}.zip" .
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Swara ${{ github.ref_name }}
+          generate_release_notes: true
+          files: swara-web-${{ github.ref_name }}.zip
 
   # ---- Desktop installers (Windows MSI/NSIS, macOS, Linux) via Tauri ----
+  # Enable by setting repo variable ENABLE_NATIVE_RELEASE=true + the signing secrets (RELEASING.md).
   tauri:
     name: tauri · ${{ matrix.os }}
+    if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +79,7 @@ jobs:
   # ---- Android APK (Capacitor) ----
   android:
     name: android · APK
+    if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -100,6 +107,7 @@ jobs:
   # ---- iOS archive (Capacitor) — requires Apple signing secrets (see RELEASING.md) ----
   ios:
     name: ios · archive
+    if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
@@ -115,6 +123,4 @@ jobs:
           pnpm install
           pnpm exec cap add ios || true
           pnpm exec cap sync ios
-      # Signing + archive (xcodebuild) requires the Apple secrets in RELEASING.md; left as the
-      # documented manual/secret-gated step so unsigned CI doesn't fail the release.
       - run: echo "iOS archive requires Apple signing secrets — see RELEASING.md"

@@ -5,6 +5,12 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-06-30
+
+First public release. Swara is live at **[swara.arxlabs.app](https://swara.arxlabs.app)** — the
+web/PWA is fully built, tested (75 unit + 17 e2e, WCAG 2.1 AA), and shipped; native shells
+(Android/iOS/Windows) are scaffolded and code-complete (installers gated on signing).
+
 ### Share, SEO & growth
 
 - **Clean text share links:** the default share URL is a readable, query-less path — `/t/<name>`

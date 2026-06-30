@@ -1,8 +1,11 @@
 # Releasing Swara
 
 Swara ships from one tag. Tagging **`vX.Y.Z`** triggers
-[`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds every target and
-auto-deploys the web app.
+[`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds the web bundle and
+publishes a GitHub Release. The **live site is self-hosted** (Docker behind a Cloudflare Tunnel) and
+deployed separately via [`deploy/`](../deploy/) (`deploy.ps1` / `deploy.sh`) — the release no longer
+deploys to GitHub Pages. Native installers are **gated** behind the repo variable
+`ENABLE_NATIVE_RELEASE` (they need code-signing secrets), so they skip cleanly until enabled.
 
 ## Cut a release
 
@@ -20,10 +23,10 @@ git push origin main --tags
 
 | Target                  | Job       | Output                                                                                                                  |
 | ----------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Web (PWA)               | `web`     | Built `apps/web/dist` deployed to GitHub Pages → **swara.arxlabs.app** (set by `apps/web/public/CNAME`).                |
-| Windows / macOS / Linux | `tauri`   | MSI + NSIS (Win), `.dmg`/`.app` (mac), AppImage/deb (Linux), attached to a **draft** GitHub Release via `tauri-action`. |
-| Android                 | `android` | `assembleRelease` APK attached to the draft Release.                                                                    |
-| iOS                     | `ios`     | Capacitor sync; signed archive is the documented secret-gated step (below).                                             |
+| Web (PWA)               | `web`     | Built `apps/web/dist` zipped + attached to the **GitHub Release**. The live site is deployed separately (`deploy.ps1`). |
+| Windows / macOS / Linux | `tauri`   | MSI + NSIS (Win), `.dmg`/`.app` (mac), AppImage/deb (Linux) via `tauri-action`. **Gated** by `ENABLE_NATIVE_RELEASE`.   |
+| Android                 | `android` | `assembleRelease` APK attached to the Release. **Gated** by `ENABLE_NATIVE_RELEASE`.                                    |
+| iOS                     | `ios`     | Capacitor sync; signed archive is the secret-gated step. **Gated** by `ENABLE_NATIVE_RELEASE`.                          |
 
 The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) — typecheck · lint · test · web
 build · e2e — must already be green; release builds assume a green `main`.

@@ -1,0 +1,20 @@
+Copyright (c) 2026 Architonix Labs LLP. All rights reserved.
+
+This software and its source code are the proprietary and confidential property of
+Architonix Labs LLP ("Architonix"). The source is published for transparency only.
+
+No part of this repository may be copied, reproduced, modified, merged, published,
+distributed, sublicensed, sold, or used to create derivative works, in whole or in part,
+by any means, without the prior written permission of Architonix. Viewing this source on
+its public repository grants no license or right to use, build, or deploy it.
+
+Third-party components retain their own licenses (for example, the vendored `lamejs`
+encoder is MIT/LGPL); those licenses govern only the corresponding components.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL ARCHITONIX OR THE COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION
+WITH THE SOFTWARE OR ITS USE.
+
+For licensing inquiries: architonixlabs@gmail.com

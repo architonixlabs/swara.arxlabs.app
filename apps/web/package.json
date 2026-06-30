@@ -1,6 +1,6 @@
 {
   "name": "@swara/web",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Swara web app (Vite + React 19) — the single UI used by every shell.",
   "type": "module",

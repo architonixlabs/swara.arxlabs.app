@@ -1,9 +1,10 @@
 {
   "name": "swara",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Turn a name or sentence into melodious music and exportable ringtones. Web · Android · iOS · Windows.",
   "author": "Architonix Labs LLP",
+  "license": "UNLICENSED",
   "type": "module",
   "packageManager": "pnpm@10.20.0",
   "engines": {

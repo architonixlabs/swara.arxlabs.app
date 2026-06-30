@@ -83,4 +83,6 @@ pnpm install && pnpm build && pnpm test && pnpm lint
 
 ## License
 
-TBD (LOOP 9). Vendored `lamejs` is MIT/LGPL — bundled locally, no CDN runtime dependency.
+**Proprietary** — Copyright © 2026 **Architonix Labs LLP**. All rights reserved. See
+[LICENSE](LICENSE). The source is public for transparency; it is not licensed for reuse.
+Vendored `lamejs` is MIT/LGPL — bundled locally, no CDN runtime dependency.
