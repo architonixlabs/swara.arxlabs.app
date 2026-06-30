@@ -50,3 +50,8 @@ deploy/analytics.env
 
 # Ignore vscode AI rules
 .github/instructions/codacy.instructions.md
+
+# Local AI/agent tooling state + logs (not part of the project)
+.remember/
+*.log
+*Gemini Code Assist*.log

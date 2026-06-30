@@ -5,6 +5,28 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### Share, SEO & growth
+
+- **Clean text share links:** the default share URL is a readable, query-less path — `/t/<name>`
+  (duet `/t/<name>/<partner>`) — with non-default settings encoded as a readable delta segment, so
+  links survive social networks intact (no base64 blob). Legacy `?s=` links still decode.
+- **Dynamic per-tune Open Graph cards:** a small `apps/og` service (Node + `@napi-rs/canvas`)
+  renders a per-tune share image and per-tune meta for social scrapers, so Facebook/WhatsApp
+  previews show the actual melody. Humans and search crawlers get the static SPA (no cloaking).
+- **Play-styled card + one-tap-play landing:** shared cards read as playable; opening a link greets
+  the visitor with a focused Play.
+- **SEO:** richer meta + `WebApplication`/`MusicComposition` JSON-LD, canonical, `robots.txt`,
+  `sitemap.xml`, a real `favicon.ico`, `.well-known/security.txt`, `browserconfig.xml`, and real
+  404s for missing files (no SPA soft-404s).
+
+### Ops — quality & analytics
+
+- **SonarQube** static analysis wired in (`sonar-project.properties`, `deploy/sonar-scan.*`, a gated
+  CI job) with unit-test coverage (lcov); project quality gate is green.
+- **Self-hosted analytics:** a centralized, privacy-friendly GoAccess dashboard built from server
+  logs (no client-side tracker), plus an anonymous, cookieless visit/play counter in the footer.
+- **Public domain** `swara.arxlabs.app` wired through the host's Cloudflare Tunnel.
+
 ### Deploy — self-hosted Docker (Ubuntu host)
 
 - Added a Docker deploy for the static PWA: multi-stage `deploy/Dockerfile` (pnpm build → nginx),

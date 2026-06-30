@@ -4,8 +4,10 @@
 > ringtones. One codebase → **Web (PWA) · Android · iOS · Windows**.
 
 Swara maps each letter of your text to a swara (note) on a chosen scale, arranges melody,
-harmony, chords and drums, and lets you export a WAV / MP3 / ringtone — fully offline,
-local-first, no backend, no telemetry.
+harmony, chords and drums, and lets you export a WAV / MP3 / ringtone. The app runs **fully
+offline and local-first in the browser** — no accounts, no cookies, no client-side tracking. The
+only server-side pieces are a tiny Open-Graph share-card service and an anonymous, cookieless
+visit/play counter.
 
 Built by **Architonix Labs LLP** — _Architecting Intelligent Systems._
 
@@ -41,6 +43,18 @@ implementation rules and gotchas. AI agents also auto-load it via [CLAUDE.md](CL
 - `native/tauri` — Windows (and macOS/Linux) desktop shell wrapping `dist/`.
 
 Full detail in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Hosting, sharing & ops
+
+- **Live** at [swara.arxlabs.app](https://swara.arxlabs.app) — self-hosted in Docker behind a
+  Cloudflare Tunnel (static nginx + a small Node service for share cards & the counter). See
+  [`deploy/`](deploy/) and [`deploy/REMOTE-UBUNTU.md`](deploy/REMOTE-UBUNTU.md).
+- **Share links** are clean, readable paths — `/t/<name>` (duet `/t/<name>/<partner>`) — that
+  reproduce the exact tune, and every link gets a **dynamic per-tune Open Graph card** so
+  Facebook/WhatsApp previews show the actual melody.
+- **Quality & analytics:** SonarQube static analysis ([`sonar-project.properties`](sonar-project.properties),
+  `deploy/sonar-scan.*`) and privacy-friendly, self-hosted GoAccess analytics derived from server
+  logs — no client-side tracker.
 
 ## Prerequisites
 
