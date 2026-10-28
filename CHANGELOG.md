@@ -10,6 +10,12 @@ delivery. Each sealed LOOP adds an entry.
 - **हिन्दी:** the whole app in Hindi — chosen automatically for Hindi browsers, switchable in the
   footer and remembered. Gift greetings appear in the recipient's language (ADR-0011).
 
+### Fixed (deploy verification)
+
+- The anonymous analytics log classified the home page, `/embed/…`, `/share` and missed assets as
+  `/other`: its route map keyed on `$uri`, which `try_files /index.html` rewrites. It now keys on
+  `$request_uri` (never written to the log), found while staging v1.1 on the Docker host.
+
 ### Security
 
 - Bumped `@capacitor/android`, `@capacitor/ios`, `@capacitor/core` and `@capacitor/cli` to 8.5.3
