@@ -18,7 +18,7 @@ test.describe('My tunes & compare names (LOOP 21)', () => {
     await page.goto('/');
     const mine = page.getByRole('region', { name: 'My tunes' });
     await expect(mine.getByText('Ada Lovelace')).toBeVisible();
-    await expect(mine.getByText(/bhairav · sitar · 76 bpm/)).toBeVisible();
+    await expect(mine.getByText(/Raga Bhairav · Sitar · 76 bpm/)).toBeVisible();
 
     await mine.getByRole('button', { name: 'Open Ada Lovelace' }).click();
     await expect(page.getByLabel('Name or sentence')).toHaveValue('Ada Lovelace');

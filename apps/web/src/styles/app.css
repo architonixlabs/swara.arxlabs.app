@@ -62,6 +62,30 @@
   letter-spacing: 0.04em;
   font-weight: 700;
 }
+.lang-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+.lang-btn {
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0.3rem 0.8rem;
+  background: transparent;
+  color: var(--fg-dim);
+  font: 700 0.85rem var(--font-body);
+  cursor: pointer;
+}
+.lang-btn.is-selected {
+  background: var(--accent);
+  color: var(--bg);
+}
+.lang-btn:focus-visible {
+  outline: 2px solid var(--accent-3);
+  outline-offset: 2px;
+}
 .thesis {
   max-width: 56ch;
   margin: 0;
@@ -1199,4 +1223,11 @@
     width: 100%;
     height: auto;
   }
+}
+
+/* ---------- Hindi ---------- */
+/* Letter-spacing pulls apart the shaped clusters of Devanagari (conjuncts, matras), so tracked
+   styles (mono labels, eyebrows) fall back to normal spacing when the UI is in Hindi. */
+html:lang(hi) body * {
+  letter-spacing: normal !important;
 }

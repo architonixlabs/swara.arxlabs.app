@@ -2,20 +2,11 @@
 
 import { PRESETS } from '../state/presets.js';
 import { useStore } from '../state/store.js';
-
-const PRESET_DESCRIPTORS: Readonly<Record<string, string>> = {
-  Moonlit: 'slow, shimmering bells',
-  Sunrise: 'bright, buoyant marimba',
-  'Lo-fi night': 'laid-back pluck with swing',
-  'Music box': 'gentle, simple chimes',
-  Cinematic: 'slow, spacious synth',
-  Festival: 'fast, bright marimba and drums',
-  'Raga dawn': 'morning raga on sitar and tabla',
-  'Evening flute': 'Yaman on bansuri over a tanpura',
-};
+import { useT, type MessageKey } from '../i18n/index.js';
 
 export function Presets(): React.JSX.Element {
   const s = useStore();
+  const t = useT();
   const activePreset = PRESETS.find(
     (p) =>
       p.scale === s.scale &&
@@ -30,8 +21,12 @@ export function Presets(): React.JSX.Element {
   );
 
   return (
-    <section className="presets" aria-label="Vibes">
-      <span className="presets-label mono">Vibe · {activePreset?.name ?? 'Custom'}</span>
+    <section className="presets" aria-label={t('presets.region')}>
+      <span className="presets-label mono">
+        {t('presets.label', {
+          name: activePreset ? t(`preset.${activePreset.name}` as MessageKey) : t('presets.custom'),
+        })}
+      </span>
       <div className="chips">
         {PRESETS.map((p) => {
           const selected = p === activePreset;
@@ -43,8 +38,9 @@ export function Presets(): React.JSX.Element {
               aria-pressed={selected}
               onClick={() => s.applyPreset(p.name)}
             >
-              <span aria-hidden="true">{p.emoji}</span> <span>{p.name}</span>{' '}
-              <small className="mono">· {PRESET_DESCRIPTORS[p.name]}</small>
+              <span aria-hidden="true">{p.emoji}</span>{' '}
+              <span>{t(`preset.${p.name}` as MessageKey)}</span>{' '}
+              <small className="mono">· {t(`presetDesc.${p.name}` as MessageKey)}</small>
               {selected && <span aria-hidden="true"> ✓</span>}
             </button>
           );

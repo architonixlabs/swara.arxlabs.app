@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { CURATED, findPreset } from './presets.js';
 import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
+import { initialLang, rememberLang, type Lang } from '../i18n/lang.js';
 import {
   buildSequence,
   buildArrangement,
@@ -74,6 +75,8 @@ export interface SwaraState {
   message: string;
   /** Device-local library ("My tunes"). */
   library: SavedTune[];
+  /** Device-local UI language. */
+  lang: Lang;
   ringtoneLength: RingtoneLength;
 
   // Transient UI
@@ -105,6 +108,7 @@ export interface SwaraState {
   /** Save the current tune to My tunes (moves it to the top if already saved). */
   saveCurrent: () => void;
   removeSaved: (path: string) => void;
+  setLang: (lang: Lang) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
@@ -127,6 +131,9 @@ const NAMES: readonly string[] = [
   'Priya Anand',
   'Diego Marquez',
 ];
+
+const INITIAL_LANG = initialLang();
+if (typeof document !== 'undefined') document.documentElement.lang = INITIAL_LANG;
 
 /** A raga reads naturally in sargam: switch note names on (once) when they are hidden. */
 function notationFor(scale: ScaleName, current: Notation): Notation {
@@ -151,6 +158,7 @@ export const useStore = create<SwaraState>((set, get) => ({
   occasion: null,
   message: '',
   library: loadLibrary(),
+  lang: INITIAL_LANG,
   ringtoneLength: 25,
 
   playing: false,
@@ -181,6 +189,10 @@ export const useStore = create<SwaraState>((set, get) => ({
   setMessage: (message) => set({ message }),
   saveCurrent: () => set((s) => ({ library: addToLibrary(s.library, selectShareState(s)) })),
   removeSaved: (path) => set((s) => ({ library: removeFromLibrary(s.library, path) })),
+  setLang: (lang) => {
+    rememberLang(lang);
+    set({ lang });
+  },
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),

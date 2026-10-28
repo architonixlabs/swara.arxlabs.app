@@ -4,7 +4,6 @@ import {
   decodeTunePath,
   romanizeIndic,
   findOccasion,
-  occasionTitle,
   buildSequence,
   KEY_ROOTS,
   type NoteStep,
@@ -31,15 +30,13 @@ import { CompareNames } from './components/CompareNames.js';
 import { Toast } from './components/Toast.js';
 import { useShareSync } from './hooks/useShareSync.js';
 import { haptic } from './platform/index.js';
+import { useT, richText, LANGS, LANG_LABELS } from './i18n/index.js';
 import './styles/app.css';
 
 interface Counts {
   visits: number;
   plays: number;
 }
-
-const PLAYBACK_ERROR =
-  "Audio couldn't start. Check that this tab is allowed to play sound, then press Play again.";
 
 /** Fire an anonymous counter beacon (no cookies/IDs); update the displayed totals from the reply. */
 function beacon(path: string, set: (c: Counts) => void): void {
@@ -61,6 +58,7 @@ function sensoryMotionAllowed(): boolean {
 
 export function App(): React.JSX.Element {
   const state = useStore();
+  const t = useT();
   const [engine] = useState(() => new LiveEngine());
   const [starting, setStarting] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
@@ -201,7 +199,7 @@ export function App(): React.JSX.Element {
       if (request !== playbackRequestRef.current) return;
       engine.stop();
       resetPlaybackState();
-      setPlaybackError(PLAYBACK_ERROR);
+      setPlaybackError(t('playback.error'));
     } finally {
       if (request === playbackRequestRef.current) {
         startingRef.current = false;
@@ -218,7 +216,7 @@ export function App(): React.JSX.Element {
     if (startingRef.current) return;
     const score = selectScore(useStore.getState());
     if (score.events.length === 0) {
-      state.showToast('Write something for Swara to play first! 🎤');
+      state.showToast(t('play.empty'));
       return;
     }
     void btn;
@@ -237,7 +235,7 @@ export function App(): React.JSX.Element {
       }, 900);
     } catch {
       useStore.getState().setCurrentStep(null);
-      setPlaybackError(PLAYBACK_ERROR);
+      setPlaybackError(t('playback.error'));
     }
   };
 
@@ -286,21 +284,21 @@ export function App(): React.JSX.Element {
   const saved = state.library.some((t) => t.path === shareTarget);
   const romanized = romanizeIndic(state.text);
   const phonetic = romanized !== state.text ? romanized.trim() : '';
-  const tuneName = state.text.trim() || 'your words';
+  const tuneName = state.text.trim() || t('after.yourWords');
 
   return (
     <main className="app">
       {showShareLanding && state.text.trim() && (
-        <div className="share-landing" role="region" aria-label="Shared tune">
+        <div className="share-landing" role="region" aria-label={t('landing.region')}>
           <div className="share-landing-copy">
             {state.occasion ? (
               <p className="share-landing-title" data-testid="gift-title">
                 <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
-                <strong>{occasionTitle(state.occasion, shareDisplay)}</strong>
+                <strong>{t(`occasionTitle.${state.occasion}`, { name: shareDisplay })}</strong>
               </p>
             ) : (
               <p className="share-landing-title">
-                🎶 <strong>{shareDisplay}</strong> was shared with you
+                {richText(t('landing.shared'), { name: <strong>{shareDisplay}</strong> })}
               </p>
             )}
             {state.message && (
@@ -308,7 +306,7 @@ export function App(): React.JSX.Element {
                 “{state.message}”
               </p>
             )}
-            <p className="share-landing-sub">Tap play to hear it become music.</p>
+            <p className="share-landing-sub">{t('landing.sub')}</p>
           </div>
           <div className="share-landing-actions">
             <button
@@ -324,15 +322,15 @@ export function App(): React.JSX.Element {
               <span className="play-icon" aria-hidden="true">
                 ▶
               </span>
-              Play it
+              {t('landing.play')}
             </button>
             <button type="button" className="btn ghost" onClick={focusPartner}>
-              🎤 Add my name
+              {t('landing.addName')}
             </button>
             <button
               type="button"
               className="btn ghost"
-              aria-label="Dismiss"
+              aria-label={t('landing.dismiss')}
               onClick={() => setShowShareLanding(false)}
             >
               ✕
@@ -350,27 +348,29 @@ export function App(): React.JSX.Element {
               </span>
             ))}
           </h1>
-          <p className="tagline">a little music toy by Architonix Labs LLP</p>
+          <p className="tagline">{t('brand.tagline')}</p>
         </div>
         <p className="thesis">
-          Write something meaningful and <em>hear it turn into music</em> 🎶 Each letter finds a
-          note, then the circuit becomes <span className="pop">an instrument you can play</span>.
+          {richText(t('thesis.text'), {
+            em: <em>{t('thesis.em')}</em>,
+            pop: <span className="pop">{t('thesis.pop')}</span>,
+          })}
         </p>
       </header>
 
       <span className="hairline" aria-hidden="true" />
 
-      <section className="instrument" aria-label="Compose">
+      <section className="instrument" aria-label={t('compose.region')}>
         <div className="compose-heading">
-          <label htmlFor="text">What should Swara play?</label>
+          <label htmlFor="text">{t('compose.label')}</label>
         </div>
         <div className="input-row">
           <input
             id="text"
             type="text"
             className="text-input"
-            aria-label="Name or sentence"
-            placeholder="Type your name… or anything! ✍️"
+            aria-label={t('compose.input')}
+            placeholder={t('compose.placeholder')}
             value={state.text}
             maxLength={120}
             autoComplete="off"
@@ -394,12 +394,12 @@ export function App(): React.JSX.Element {
             <span className="play-icon" aria-hidden="true">
               {state.playing ? '■' : '▶'}
             </span>
-            {state.playing ? 'Stop' : starting ? 'Starting…' : 'Play'}
+            {state.playing ? t('play.stop') : starting ? t('play.starting') : t('play.play')}
           </button>
         </div>
         {phonetic && (
           <p className="phonetic-hint" data-testid="phonetic-hint">
-            🗣️ Plays as <span className="mono">“{phonetic}”</span> — every sound finds its note.
+            {richText(t('phonetic.hint'), { spelling: <span className="mono">“{phonetic}”</span> })}
           </p>
         )}
         <div className="quick-start">
@@ -407,12 +407,13 @@ export function App(): React.JSX.Element {
             type="button"
             className="example-button"
             aria-pressed={state.typingSound}
-            title="Hear each new note as you type"
+            title={t('typing.title')}
             onClick={() => state.setTypingSound(!state.typingSound)}
           >
-            🎹 Typing sounds{state.typingSound ? ' · on' : ''}
+            {t('typing.button')}
+            {state.typingSound ? t('typing.on') : ''}
           </button>
-          <span>Need a spark?</span>
+          <span>{t('spark.prompt')}</span>
           <button
             type="button"
             className="example-button"
@@ -423,7 +424,7 @@ export function App(): React.JSX.Element {
               setCompletedTune(false);
             }}
           >
-            Try “Moonlight”
+            {t('spark.try')}
           </button>
         </div>
 
@@ -433,24 +434,24 @@ export function App(): React.JSX.Element {
           </p>
         )}
 
-        <div className="vibe-stage" aria-label="Choose how it should feel">
+        <div className="vibe-stage" aria-label={t('vibe.region')}>
           <p>
-            <strong>Choose a vibe</strong>
-            <span>One tap changes the whole arrangement.</span>
+            <strong>{t('vibe.title')}</strong>
+            <span>{t('vibe.sub')}</span>
           </p>
           <Presets />
         </div>
 
         <div className="duet-row">
           <label htmlFor="partner" className="visually-hidden">
-            Duet partner
+            {t('duet.label')}
           </label>
           <input
             ref={partnerInputRef}
             id="partner"
             type="text"
             className="text-input duet-input"
-            placeholder="🎤 Add someone for a duet…"
+            placeholder={t('duet.placeholder')}
             value={state.partnerText}
             maxLength={120}
             autoComplete="off"
@@ -484,13 +485,13 @@ export function App(): React.JSX.Element {
 
         <div className="actions">
           <button type="button" className="btn ghost" onClick={() => state.surprise()}>
-            ✨ Surprise me
+            {t('actions.surprise')}
           </button>
           <button type="button" className="btn ghost" onClick={() => state.randomName()}>
-            🎲 Random name
+            {t('actions.random')}
           </button>
           <span className="meta mono">
-            {noteCount} notes · {state.tempo} bpm
+            {t('actions.meta', { notes: noteCount, bpm: state.tempo })}
           </span>
         </div>
       </section>
@@ -498,11 +499,9 @@ export function App(): React.JSX.Element {
       {heardTune && (
         <section className={`keepsake${completedTune ? ' is-resolved' : ''}`} aria-live="polite">
           <div className="keepsake-copy">
-            <p className="eyebrow">{completedTune ? 'signal resolved' : 'your melody is alive'}</p>
-            <h2>
-              {completedTune ? `That’s the shape of ${tuneName}.` : 'Keep it, or change the light.'}
-            </h2>
-            <p>Replay it, hear the same words in a new mood, or invite someone into the circuit.</p>
+            <p className="eyebrow">{completedTune ? t('after.resolved') : t('after.alive')}</p>
+            <h2>{completedTune ? t('after.shape', { name: tuneName }) : t('after.keep')}</h2>
+            <p>{t('after.body')}</p>
           </div>
           <div className="keepsake-actions">
             <button
@@ -511,16 +510,16 @@ export function App(): React.JSX.Element {
               disabled={state.playing || starting}
               onClick={() => void onPlay()}
             >
-              {state.playing || starting ? '♫ Playing…' : '▶ Replay'}
+              {state.playing || starting ? t('after.playing') : t('after.replay')}
             </button>
             <button type="button" className="btn ghost" onClick={() => remixAndPlay('Moonlit')}>
-              🌙 Moonlit remix
+              {t('after.moonlit')}
             </button>
             <button type="button" className="btn ghost" onClick={() => remixAndPlay('Festival')}>
-              🎉 Festival remix
+              {t('after.festival')}
             </button>
             <button type="button" className="btn ghost" onClick={focusPartner}>
-              🎤 Add someone
+              {t('after.addSomeone')}
             </button>
             <button
               type="button"
@@ -528,10 +527,10 @@ export function App(): React.JSX.Element {
               aria-pressed={saved}
               onClick={() => {
                 state.saveCurrent();
-                state.showToast('Saved to My tunes ♥');
+                state.showToast(t('after.savedToast'));
               }}
             >
-              {saved ? '♥ Saved' : '♡ Save to My tunes'}
+              {saved ? t('after.saved') : t('after.save')}
             </button>
           </div>
           <div className="keepsake-share">
@@ -543,23 +542,33 @@ export function App(): React.JSX.Element {
       <GiftPanel />
       <CompareNames listen={listenTo} stop={stopCompare} />
       <Controls />
-      {heardTune ? (
-        <ExportPanel />
-      ) : (
-        <p className="export-gate mono">
-          Play your melody once to unlock saving and ringtone tools.
-        </p>
-      )}
+      {heardTune ? <ExportPanel /> : <p className="export-gate mono">{t('export.gate')}</p>}
       <MyTunes />
       <HowItWorks />
       <Toast />
 
       <footer className="foot">
-        <span className="mono">made to be played with · offline · no accounts · no cookies 💚</span>
+        <span className="mono">{t('foot.tagline')}</span>
+        <div className="lang-switch" role="group" aria-label={t('lang.group')}>
+          {LANGS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              lang={l}
+              className={`lang-btn${state.lang === l ? ' is-selected' : ''}`}
+              aria-pressed={state.lang === l}
+              onClick={() => state.setLang(l)}
+            >
+              {LANG_LABELS[l]}
+            </button>
+          ))}
+        </div>
         {counts && (
           <span className="mono foot-stats">
-            🎵 {counts.plays.toLocaleString()} melodies played · {counts.visits.toLocaleString()}{' '}
-            visits
+            {t('foot.stats', {
+              plays: counts.plays.toLocaleString(state.lang === 'hi' ? 'hi-IN' : undefined),
+              visits: counts.visits.toLocaleString(state.lang === 'hi' ? 'hi-IN' : undefined),
+            })}
           </span>
         )}
       </footer>

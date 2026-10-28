@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { buildSequence, KEY_ROOTS, type NoteStep } from '@swara/core';
 import { useStore } from '../state/store.js';
+import { useT } from '../i18n/index.js';
 
 const SLOTS = 4;
 
@@ -41,6 +42,7 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
   const scale = useStore((s) => s.scale);
   const key = useStore((s) => s.key);
   const setText = useStore((s) => s.setText);
+  const t = useT();
 
   const filled = names.map((n, i) => ({ name: n.trim(), i })).filter((n) => n.name);
 
@@ -61,14 +63,11 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
   return (
     <details className="compare">
       <summary className="btn ghost compare-summary">
-        <span aria-hidden="true">⚖️</span> <strong>Compare names</strong>{' '}
-        <span className="mono compare-summary-copy">· hear them side by side</span>
+        <span aria-hidden="true">⚖️</span> <strong>{t('compare.summary')}</strong>{' '}
+        <span className="mono compare-summary-copy">{t('compare.summaryCopy')}</span>
       </summary>
       <div className="compare-panel">
-        <p className="compare-hint">
-          Choosing a name? Each one plays in your current vibe, so you hear only the difference the
-          letters make.
-        </p>
+        <p className="compare-hint">{t('compare.hint')}</p>
         <ol className="compare-list">
           {names.map((value, i) => {
             const notes = buildSequence(value, scale, KEY_ROOTS[key]).steps.filter(
@@ -78,13 +77,13 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
             return (
               <li key={i} className={playing === i ? 'is-playing' : undefined}>
                 <label className="visually-hidden" htmlFor={`compare-${i}`}>
-                  Name {i + 1} to compare
+                  {t('compare.label', { n: i + 1 })}
                 </label>
                 <input
                   id={`compare-${i}`}
                   type="text"
                   className="text-input compare-input"
-                  placeholder={`Name ${i + 1}`}
+                  placeholder={t('compare.placeholder', { n: i + 1 })}
                   maxLength={120}
                   autoComplete="off"
                   spellCheck={false}
@@ -94,12 +93,16 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
                   }
                 />
                 <Contour notes={notes} />
-                <span className="mono compare-count">{notes.length} notes</span>
+                <span className="mono compare-count">
+                  {t('compare.notes', { n: notes.length })}
+                </span>
                 <button
                   type="button"
                   className="btn ghost"
                   disabled={!name}
-                  aria-label={name ? `Listen to ${name}` : `Listen to name ${i + 1}`}
+                  aria-label={t('compare.listen', {
+                    name: name || t('compare.placeholder', { n: i + 1 }),
+                  })}
                   onClick={() => void play(i)}
                 >
                   ▶
@@ -108,10 +111,12 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
                   type="button"
                   className="btn ghost"
                   disabled={!name}
-                  aria-label={name ? `Use ${name}` : `Use name ${i + 1}`}
+                  aria-label={t('compare.use', {
+                    name: name || t('compare.placeholder', { n: i + 1 }),
+                  })}
                   onClick={() => setText(name)}
                 >
-                  Use
+                  {t('compare.useButton')}
                 </button>
               </li>
             );
@@ -124,7 +129,7 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
             disabled={filled.length < 2 || playing !== null}
             onClick={() => void playAll()}
           >
-            Listen to all
+            {t('compare.all')}
           </button>
           {playing !== null && (
             <button
@@ -135,7 +140,7 @@ export function CompareNames({ listen, stop }: CompareNamesProps): React.JSX.Ele
                 setPlaying(null);
               }}
             >
-              Stop comparing
+              {t('compare.stop')}
             </button>
           )}
         </div>

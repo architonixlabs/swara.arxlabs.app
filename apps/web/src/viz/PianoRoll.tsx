@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Sequence, NoteStep } from '@swara/core';
 import { noteLabel, sargamLabel } from '@swara/core';
+import { useT } from '../i18n/index.js';
 
 interface PianoRollProps {
   sequence: Sequence;
@@ -57,6 +58,8 @@ export function PianoRoll({
   onAudition,
   sargam = false,
 }: PianoRollProps): React.JSX.Element {
+  const t = useT();
+  const placeholder = t('circuit.placeholder');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stepRef = useRef(currentStep);
   const partnerStepRef = useRef(partnerStep ?? null);
@@ -188,7 +191,7 @@ export function PianoRoll({
         ctx.fillStyle = C.text;
         ctx.font = '14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Your melody will appear here ✨', w / 2, h / 2);
+        ctx.fillText(placeholder, w / 2, h / 2);
         ctx.textAlign = 'left';
         return;
       }
@@ -309,16 +312,18 @@ export function PianoRoll({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       ro.disconnect();
     };
-  }, [sequence, partner, sargam]);
+  }, [sequence, partner, sargam, placeholder]);
 
   const noteN = notesOf(sequence).length + (partner ? notesOf(partner).length : 0);
   return (
     <div
       className="circuit"
       role="group"
-      aria-label={`Melodic circuit for "${sequence.text || 'empty input'}"${
-        partner?.text ? ` and "${partner.text}"` : ''
-      } — ${noteN} notes`}
+      aria-label={t('circuit.aria', {
+        text: sequence.text || t('circuit.empty'),
+        partner: partner?.text ? t('circuit.ariaPartner', { text: partner.text }) : '',
+        n: noteN,
+      })}
       aria-describedby="circuit-summary"
     >
       <div className="circuit-stage">
@@ -333,7 +338,12 @@ export function PianoRoll({
             className={`circuit-node${stepIndex === currentStep ? ' is-active' : ''}`}
             style={{ left: `${left}%`, top: `${top}%` }}
             tabIndex={index === safeFocusIndex ? 0 : -1}
-            aria-label={`Hear ${note.char}${note.source ? ` (${note.source})` : ''}, ${sargam ? sargamLabel(note.midi, sequence.root) : noteLabel(note.midi)}${note.units >= 2 ? ', long note' : ''}`}
+            aria-label={t('circuit.hear', {
+              char: note.char,
+              source: note.source ? ` (${note.source})` : '',
+              note: sargam ? sargamLabel(note.midi, sequence.root) : noteLabel(note.midi),
+              long: note.units >= 2 ? t('circuit.long') : '',
+            })}
             onFocus={() => setFocusIndex(index)}
             onPointerDown={(event) => {
               if (event.button !== 0) return;
@@ -366,12 +376,8 @@ export function PianoRoll({
       </div>
       <div className="circuit-caption">
         <p id="circuit-summary">
-          <strong>{noteN ? `${noteN} signal nodes` : 'Your circuit is waiting'}</strong>
-          <span>
-            {noteN
-              ? 'Tap a node or sweep across the circuit to conduct it. Use arrow keys to move.'
-              : 'Type something above, then watch every letter find its note.'}
-          </span>
+          <strong>{noteN ? t('circuit.nodes', { n: noteN }) : t('circuit.waiting')}</strong>
+          <span>{noteN ? t('circuit.help') : t('circuit.helpEmpty')}</span>
         </p>
       </div>
     </div>

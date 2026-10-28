@@ -5,44 +5,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { getPlatform, type Platform } from '../platform/index.js';
-
-const STEPS: Record<Platform, { title: string; steps: string[] }> = {
-  ios: {
-    title: 'Set as ringtone on iPhone (GarageBand)',
-    steps: [
-      'Tap “Save ringtone” above and save the MP3 to Files.',
-      'Open GarageBand → create a new Audio Recorder project.',
-      'Tap the Loop browser, go to Files, and import the saved MP3.',
-      'Drag it to the start of the track, then tap the down-arrow → My Songs.',
-      'Long-press the song → Share → Ringtone, name it, and Export.',
-      'Settings → Sounds & Haptics → Ringtone → pick your new tone.',
-    ],
-  },
-  android: {
-    title: 'Set as ringtone on Android',
-    steps: [
-      'Tap “Set as ringtone” above and allow the permission when asked.',
-      'Swara saves the MP3 to your Ringtones and sets it as the default.',
-      'Or: Settings → Sound → Ringtone → pick the saved Swara tone.',
-    ],
-  },
-  tauri: {
-    title: 'Set as ringtone (Windows / desktop)',
-    steps: [
-      'Tap “Save ringtone” above and choose where to save the MP3.',
-      'Transfer the file to your phone, then set it as a ringtone in the phone’s settings.',
-    ],
-  },
-  web: {
-    title: 'Set as ringtone',
-    steps: [
-      'Tap “Save ringtone” above to save or share the MP3.',
-      'Transfer it to your phone (AirDrop, USB, cloud, email).',
-      'iPhone: import into GarageBand → Share → Ringtone. Android: Settings → Sound → Ringtone.',
-    ],
-  },
-};
+import { getPlatform } from '../platform/index.js';
+import { useT } from '../i18n/index.js';
 
 const FOCUSABLE = [
   'a[href]',
@@ -59,7 +23,12 @@ export function RingtoneGuide(): React.JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openedRef = useRef(false);
-  const guide = STEPS[getPlatform()];
+  const t = useT();
+  const platform = getPlatform();
+  const guide = {
+    title: t(`guide.${platform}.title`),
+    steps: t(`guide.${platform}.steps`).split('|'),
+  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -82,7 +51,7 @@ export function RingtoneGuide(): React.JSX.Element {
   return (
     <>
       <button ref={triggerRef} type="button" className="btn link-btn" onClick={() => setOpen(true)}>
-        Ringtone guide
+        {t('guide.button')}
       </button>
       <dialog
         ref={dialogRef}
@@ -133,7 +102,7 @@ export function RingtoneGuide(): React.JSX.Element {
             className="btn primary"
             onClick={() => setOpen(false)}
           >
-            Got it
+            {t('guide.close')}
           </button>
         </div>
       </dialog>

@@ -1,38 +1,26 @@
 /** How it works — three steps that encode the actual algorithm (not decoration). */
 
+import { useT } from '../i18n/index.js';
+
 const STEPS = [
-  {
-    n: '01',
-    title: 'Letters become notes',
-    body: 'Letters from writing systems around the world hop onto the scale you pick and settle near the note before them — so the result feels melodic, not random.',
-    tag: 'a → b → c  ●─●─●',
-  },
-  {
-    n: '02',
-    title: 'Vowels sing, spaces breathe',
-    body: 'Vowels hold twice as long and punctuation takes a little rest. That gives your words a real groove instead of a flat string of beeps.',
-    tag: 'a e i o u → long',
-  },
-  {
-    n: '03',
-    title: 'Pick a vibe, hit play',
-    body: 'Tap a vibe, add a friend for a duet, then keep it — download a WAV, an MP3, or a ringtone for your phone. 🎁',
-    tag: 'vibe + voices → song',
-  },
+  { n: '01', id: 1, tag: 'a → b → c  ●─●─●' },
+  { n: '02', id: 2, tag: 'a e i o u → long' },
+  { n: '03', id: 3, tag: 'vibe + voices → song' },
 ] as const;
 
 export function HowItWorks(): React.JSX.Element {
+  const t = useT();
   return (
     <details className="how">
       <summary className="how-summary">
         <span>
-          <span className="eyebrow">behind the melody</span>
+          <span className="eyebrow">{t('how.eyebrow')}</span>
           <strong id="how-title" className="section-head">
-            How does Swara hear words?
+            {t('how.title')}
           </strong>
         </span>
         <span className="how-summary-action" aria-hidden="true">
-          Open the music box
+          {t('how.open')}
         </span>
       </summary>
       <div className="how-grid">
@@ -41,8 +29,8 @@ export function HowItWorks(): React.JSX.Element {
             <span className="step-num" aria-hidden="true">
               {s.n}
             </span>
-            <h3>{s.title}</h3>
-            <p>{s.body}</p>
+            <h3>{t(`how.${s.id}.title`)}</h3>
+            <p>{t(`how.${s.id}.body`)}</p>
             <code className="mono-tag">{s.tag}</code>
           </article>
         ))}

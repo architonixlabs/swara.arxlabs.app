@@ -2,6 +2,7 @@
 
 import { noteLabel, sargamLabel, type NoteStep, type Sequence } from '@swara/core';
 import type { Notation } from '../state/store.js';
+import { useT } from '../i18n/index.js';
 
 interface NoteNamesProps {
   sequence: Sequence;
@@ -15,6 +16,7 @@ function formatNote(midi: number, root: number, notation: Notation): string {
 }
 
 export function NoteNames({ sequence, currentStep, notation }: NoteNamesProps): React.JSX.Element {
+  const t = useT();
   const notes = sequence.steps
     .map((step, index) => ({ step, index }))
     .filter((n): n is { step: NoteStep; index: number } => n.step.kind === 'note');
@@ -23,7 +25,7 @@ export function NoteNames({ sequence, currentStep, notation }: NoteNamesProps): 
     <p
       className="note-names mono"
       data-testid="note-names"
-      aria-label={`Notes in ${notation === 'sargam' ? 'sargam' : 'Western notation'}`}
+      aria-label={notation === 'sargam' ? t('notes.aria.sargam') : t('notes.aria.western')}
     >
       {notes.map(({ step, index }) => (
         <span key={index} className={index === currentStep ? 'active' : undefined}>

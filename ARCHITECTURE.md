@@ -61,13 +61,17 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
 
 **`packages/core` (pure, Node-tested):**
 
-- `theory.ts` — scales, key roots, `midiToFreq`, note labelling.
+- `theory.ts` — 8 scales + 7 ragas (with tanpura tuning), 12 key roots, `midiToFreq`, note
+  labelling, sargam (`sargamName`/`sargamLabel`) and treble-staff placement (`staffNote`).
+- `indic.ts` — code-point-level romanizer for nine Indic scripts (ISCII offsets, schwa deletion),
+  so Indic text plays its phonetic spelling (ADR-0005).
 - `sequence.ts` — `buildSequence(text, scale, root)`: text → note/rest model (smoothing, clamp,
   diatonic-third harmony, vowel/consonant/rest rhythm units). Tempo-free; golden-tested.
 - `arrangement.ts` — `buildArrangement(sequence, settings)` → `Score`: time-ordered melody /
   harmony / chord / drum events (8-unit measures, swing, mood-driven chord set).
 - `encode-wav.ts` / `encode-mp3.ts` — pure 16-bit WAV and 128 kbps MP3 (vendored
-  `@breezystack/lamejs`, ADR-0003).
+  `@breezystack/lamejs`, ADR-0003). `encode-midi.ts` — format-1 Standard MIDI File (ADR-0007).
+- `occasion.ts` — gift occasions (presentation only; never changes the notes).
 - `share.ts` — portable `?s=…` deep-link codec (clean query, no `#`; hand-rolled UTF-8 + base64url; also decodes legacy `#s=` links).
 
 **`apps/web` (Web-Audio + React):**
@@ -77,7 +81,12 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
 - `audio/LiveEngine.ts` — `AudioContext` ownership, unlock-on-gesture, play/stop/loop, ribbon
   highlight. `audio/offlineRender.ts` — `OfflineAudioContext` WAV/MP3 + ringtone loop & fade.
 - `state/store.ts` (Zustand) derives the `Score`; `viz/PianoRoll.tsx` canvas; `components/*`;
-  `hooks/useShareSync.ts`; `platform/index.ts` (web/Android/iOS/Tauri save dispatch); `io/download.ts`.
+  `hooks/useShareSync.ts` (deep links, PWA share target, shortcuts); `platform/index.ts`
+  (web/Android/iOS/Tauri save dispatch); `io/download.ts`, `io/print.ts`.
+- `video/recordVideo.ts` — portrait MP4/WebM via `MediaRecorder` over the offline render
+  (ADR-0008). `viz/keepsake.ts` — A4 keepsake with staff, sargam and QR (ADR-0010).
+- `state/library.ts` — device-local "My tunes". `components/Embed.tsx` — `/embed/t/…` player
+  (ADR-0009). `i18n/` — typed English/Hindi dictionary (ADR-0011).
 
 **`native/*`:** Capacitor (Android + iOS, custom Ringtone plugin) and Tauri 2 (Windows desktop,
 `swara_save_audio`) — each wraps `apps/web/dist`. See `docs/adr/` for boundary decisions
@@ -85,7 +94,7 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
 
 ## Testing (as built)
 
-- **Unit/service**: 102 Vitest core tests plus 5 dependency-free Node tests for the OG counter.
+- **Unit/service**: 190 Vitest core tests plus 8 dependency-free Node tests for the OG service.
 - **Golden** (Vitest): fixed input/settings → exact MIDI/duration arrays; byte-exact encoders.
 - **E2E** (Playwright): smoke, export (≤1-LSB render determinism, WAV duration, MP3 sync,
   ringtone length), share deep-link, ringtone guide, and an axe a11y + perf scan.

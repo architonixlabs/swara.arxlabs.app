@@ -28,6 +28,11 @@ cut a release.
 - ✅ **6** Android · ✅ **7** iOS · ✅ **8** Windows (Tauri) — scaffolded & code-complete; the
   device/installer **builds** need their toolchains (see [BLOCKERS.md](BLOCKERS.md)).
 - ✅ **9** Release CI/CD · ✅ **10** Polish, a11y (WCAG 2.1 AA), docs
+- ✅ **11–16** design, song structure, duet + share card, haptics, curated vibes, playful redesign
+- ✅ **17** Indian scripts sound their phonetic spelling · ✅ **18** ragas, tanpura & tabla, sitar &
+  bansuri, sargam, all 12 keys · ✅ **19** gift links, MIDI, typing sounds, alert tone ·
+  ✅ **20** video export · ✅ **21** My tunes + compare names · ✅ **22** embeddable player, share
+  target, shortcuts · ✅ **23** printable keepsake (staff + sargam + QR) · ✅ **24** Hindi UI
 
 The web app (PWA) is fully built, tested, and runnable today. The audio algorithm is locked by
 golden tests; accessibility is audited (see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)).
@@ -44,6 +49,18 @@ implementation rules and gotchas. AI agents also auto-load it via [CLAUDE.md](CL
 - `native/tauri` — Windows (and macOS/Linux) desktop shell wrapping `dist/`.
 
 Full detail in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## What you can do
+
+- Type a name or sentence — in Latin or any of nine Indian scripts (`राम` plays exactly like `ram`)
+  — and hear it as a melody on 8 Western moods or 7 ragas, with chords or a tanpura drone, a kit or
+  a tabla theka, on 7 instruments including sitar and bansuri, in any of 12 keys.
+- See the notes as Western names or sargam; add a duet partner; hear each note as you type.
+- Make it a gift (occasion + message in the link); compare names side by side; keep tunes in
+  _My tunes_ on your device.
+- Export WAV, MP3, MIDI, a ringtone or 5-second alert, a portrait video for Status/Reels, an A4
+  keepsake with staff notation and a QR code, a share card, or an embeddable player.
+- Use it in English or Hindi.
 
 ## Hosting, sharing & ops
 

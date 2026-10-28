@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { decodeTunePath, occasionTitle, findOccasion } from '@swara/core';
+import { decodeTunePath, findOccasion } from '@swara/core';
 import {
   applyShareState,
   selectPartnerSequence,
@@ -16,6 +16,7 @@ import {
 import { LiveEngine } from '../audio/LiveEngine.js';
 import { PianoRoll } from '../viz/PianoRoll.js';
 import { Ribbon } from './Ribbon.js';
+import { useT } from '../i18n/index.js';
 
 /** The full-app URL for the embedded tune (same path without the `/embed` prefix). */
 function appUrl(): string {
@@ -27,6 +28,7 @@ export function Embed(): React.JSX.Element {
   const [tune] = useState(() => decodeTunePath(window.location.pathname));
   const state = useStore();
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   useEffect(() => {
     if (tune) applyShareState(tune);
@@ -48,7 +50,7 @@ export function Embed(): React.JSX.Element {
     return (
       <main className="embed">
         <p>
-          This tune link is incomplete. <a href="/">Make one on Swara ↗</a>
+          {t('embed.incomplete')} <a href="/">{t('embed.makeOne')}</a>
         </p>
       </main>
     );
@@ -76,7 +78,7 @@ export function Embed(): React.JSX.Element {
         void fetch('/api/play', { method: 'POST' }).catch(() => {});
       }
     } catch {
-      setError('Audio could not start here. Open the tune on Swara instead.');
+      setError(t('embed.audioError'));
     }
   };
 
@@ -90,7 +92,7 @@ export function Embed(): React.JSX.Element {
           {state.occasion ? (
             <>
               <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
-              {occasionTitle(state.occasion, display)}
+              {t(`occasionTitle.${state.occasion}`, { name: display })}
             </>
           ) : (
             display
@@ -114,10 +116,10 @@ export function Embed(): React.JSX.Element {
           <span className="play-icon" aria-hidden="true">
             {state.playing ? '■' : '▶'}
           </span>
-          {state.playing ? 'Stop' : 'Play'}
+          {state.playing ? t('play.stop') : t('play.play')}
         </button>
         <a className="btn ghost" href={appUrl()} target="_blank" rel="noopener">
-          Make your own on Swara ↗
+          {t('embed.makeYours')}
         </a>
       </div>
       {error && (

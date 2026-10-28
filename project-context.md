@@ -101,6 +101,22 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
   remains the separately deployed Docker stack behind a Cloudflare Tunnel.
 - Don't pin invented versions — verify against the npm registry before adding a dependency.
 
+### Features added in v1.1 (LOOPs 17–24)
+
+- **Indic text** is romanized in `core/indic.ts` at the code-point level, never via
+  `Intl.Segmenter` (its conjunct rules vary by engine). Latin steps carry no `source`/`cluster`;
+  keep it that way so golden shapes stay stable (ADR-0005).
+- **Ragas** live in `SCALES` with `raga.drone`; in a raga the Chords/Drums toggles mean tanpura and
+  tabla. Never change a §4 scale/chord/drum constant to suit a raga (ADR-0006). New synth voices
+  need headroom: the raga e2e asserts **zero samples ≥ 0.99 full scale**.
+- **UI copy goes through `i18n/`** (`useT`). English values in `en.ts` are the exact accessible
+  names the e2e/axe suites assert; `hi.ts` must cover every key (the type enforces it). Don't put
+  letter-spacing on text that may be Devanagari.
+- **Device-local storage** (`swara.library.v1`, `swara.lang`) is always wrapped in try/catch and
+  re-validated on read; nothing else is persisted. Gift data lives only in share links.
+- **Framing** is allowed only for `/embed/` via nginx `$request_uri` maps — never add a
+  location-level `add_header` (inheritance drops the security headers).
+
 ### Critical don't-miss rules
 
 - ❌ Don't add a **runtime CDN dependency** for core function — vendor it (lamejs is bundled; PWA precaches the engine).
@@ -123,4 +139,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2026-06-28._
+_Last updated: 2026-10-29 (v1.1 feature LOOPs)._

@@ -10,4 +10,7 @@ next independent LOOP per the LOOPS methodology.
 | 3   | LOOP 6     | The integrated Android plugin can be compiled in CI, but its permission/MediaStore behavior is not yet verified on physical Android 9 and current Android devices.                                                          | OPEN (device verification)             | Run the debug app on representative devices and exercise allow/deny/retry ringtone flows.       |
 | 4   | LOOP 7     | Local iOS builds require macOS + Xcode. Signed CI archives additionally require `ENABLE_IOS_RELEASE` and the documented certificate/profile secrets.                                                                        | OPEN (credentials/device verification) | Configure release secrets, run a tagged archive, then install/TestFlight-test the exported IPA. |
 
-_Last updated: 2026-08-23 (native release hardening)._
+| 5 | LOOP 22 | The nginx changes (framing maps for `/embed/`, new analytics/cache classes) could not be validated on this workstation — no Docker/nginx. | OPEN (deploy verification) | On deploy: `nginx -t`; `curl -I …/embed/t/x` shows `frame-ancestors *` and no `X-Frame-Options`; `curl -I …/` is unchanged. |
+| 6 | LOOP 18 | Product decision: the existing Western mix flat-tops (≈20k samples pinned at full scale on a default render). Fixing it changes every existing tune's sound/bytes. | OPEN (decision) | Decide whether to add headroom to the Western voices (new ADR + golden/render updates). |
+
+_Last updated: 2026-10-29 (v1.1 feature LOOPs)._

@@ -11,11 +11,23 @@ The hosted web app makes two small same-origin requests:
 The service persists only those two aggregate integers. They are not keyed by a person, device,
 address, tune, or timestamp, and are retained until the deployment owner resets the counter file.
 
+## What stays on your device
+
+- **My tunes** (`swara.library.v1`) and your **language choice** (`swara.lang`) are kept in the
+  browser's local storage on your device only. They are never sent anywhere; clearing site data
+  removes them.
+- **Gift occasions and messages**, like the tune text, exist only inside the share link you create.
+  Nothing is stored on a server. The OG service reads them from a link only to draw that link's
+  preview image, and keeps nothing.
+- **Videos, keepsakes, MIDI and audio** are rendered entirely on your device.
+- The **embeddable player** (`/embed/t/…`) behaves like any shared link; a play counts towards the
+  same anonymous play total.
+
 ## Anonymous operational log
 
 Nginx writes a coarse access log for service health and aggregate GoAccess reports. Each row contains
-only time, HTTP method, a route class (`/`, `/t`, `/og`, `/assets`, or an API endpoint), status, and
-response-byte count. It deliberately substitutes a constant address and omits:
+only time, HTTP method, a route class (`/`, `/t`, `/embed`, `/share`, `/og`, `/assets`, or an API
+endpoint), status, and response-byte count. It deliberately substitutes a constant address and omits:
 
 - client IP addresses;
 - tune text, path segments, and query strings;

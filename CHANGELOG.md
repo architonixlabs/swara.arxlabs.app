@@ -5,6 +5,17 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 24 — Hindi UI
+
+- **हिन्दी:** the whole app in Hindi — chosen automatically for Hindi browsers, switchable in the
+  footer and remembered. Gift greetings appear in the recipient's language (ADR-0011).
+
+### Security
+
+- Bumped `@capacitor/android`, `@capacitor/ios`, `@capacitor/core` and `@capacitor/cli` to 8.5.3
+  for GHSA-rvm3-566m-v7fv (critical: remote content loadable at the app origin via the internal
+  HTTP proxy path), which affected the pinned 8.5.0.
+
 ### LOOP 23 — Printable keepsake
 
 - **📄 Keepsake:** an A4 sheet of your tune — the name, the melody written on a staff with each

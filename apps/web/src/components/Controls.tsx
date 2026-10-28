@@ -2,67 +2,37 @@
 
 import { SCALE_NAMES, KEY_NAMES, INSTRUMENTS, isRaga } from '@swara/core';
 import { useStore, type Notation } from '../state/store.js';
+import { useT } from '../i18n/index.js';
 
-const SCALE_LABELS: Record<string, string> = {
-  'pentatonic-major': 'Open & bright (Pentatonic Major)',
-  'pentatonic-minor': 'Spare & wistful (Pentatonic Minor)',
-  major: 'Bright & resolved (Major)',
-  minor: 'Tender & shadowy (Minor)',
-  dorian: 'Soulful & hopeful (Dorian)',
-  lydian: 'Airy & wonder-filled (Lydian)',
-  hirajoshi: 'Delicate & spacious (Hirajoshi)',
-  blues: 'Earthy & expressive (Blues)',
-  bhupali: 'Serene & devotional (Raga Bhupali)',
-  yaman: 'Romantic evening (Raga Yaman)',
-  bhairav: 'Solemn dawn (Raga Bhairav)',
-  bhairavi: 'Tender & yearning (Raga Bhairavi)',
-  kafi: 'Playful spring (Raga Kafi)',
-  malkauns: 'Deep midnight (Raga Malkauns)',
-  hamsadhwani: 'Joyful & auspicious (Raga Hamsadhwani)',
-};
-
-const NOTATION_LABELS: Record<Notation, string> = {
-  off: 'Hidden',
-  western: 'Western (C D E)',
-  sargam: 'Sargam (Sa Re Ga)',
-};
-
-const INSTRUMENT_LABELS: Record<string, string> = {
-  musicbox: 'Music Box',
-  pluck: 'Pluck',
-  marimba: 'Marimba',
-  bells: 'Bells',
-  pad: 'Pad',
-  sitar: 'Sitar',
-  bansuri: 'Bansuri (flute)',
-};
+const NOTATIONS: readonly Notation[] = ['off', 'western', 'sargam'];
 
 export function Controls(): React.JSX.Element {
   const s = useStore();
+  const t = useT();
   const raga = isRaga(s.scale);
 
   return (
     <details className="fine-tune">
       <summary className="btn ghost fine-tune-summary">
-        <strong>Fine-tune</strong>{' '}
-        <span className="mono fine-tune-summary-copy">· scale, key, tempo &amp; voices</span>
+        <strong>{t('controls.summary')}</strong>{' '}
+        <span className="mono fine-tune-summary-copy">{t('controls.summaryCopy')}</span>
       </summary>
       <div className="fine-tune-panel">
-        <section className="controls" aria-label="Music settings">
+        <section className="controls" aria-label={t('controls.region')}>
           <div className="control">
-            <label htmlFor="mood">Mood</label>
+            <label htmlFor="mood">{t('controls.mood')}</label>
             <select id="mood" value={s.scale} onChange={(e) => s.setScale(e.target.value as never)}>
-              <optgroup label="Western moods">
+              <optgroup label={t('controls.western')}>
                 {SCALE_NAMES.filter((n) => !isRaga(n)).map((n) => (
                   <option key={n} value={n}>
-                    {SCALE_LABELS[n]}
+                    {t(`scale.${n}`)}
                   </option>
                 ))}
               </optgroup>
-              <optgroup label="Indian ragas · tanpura & tabla">
+              <optgroup label={t('controls.ragas')}>
                 {SCALE_NAMES.filter(isRaga).map((n) => (
                   <option key={n} value={n}>
-                    {SCALE_LABELS[n]}
+                    {t(`scale.${n}`)}
                   </option>
                 ))}
               </optgroup>
@@ -70,7 +40,7 @@ export function Controls(): React.JSX.Element {
           </div>
 
           <div className="control">
-            <label htmlFor="key">Key</label>
+            <label htmlFor="key">{t('controls.key')}</label>
             <select id="key" value={s.key} onChange={(e) => s.setKey(e.target.value as never)}>
               {KEY_NAMES.map((k) => (
                 <option key={k} value={k}>
@@ -81,7 +51,7 @@ export function Controls(): React.JSX.Element {
           </div>
 
           <div className="control">
-            <label htmlFor="instrument">Instrument</label>
+            <label htmlFor="instrument">{t('controls.instrument')}</label>
             <select
               id="instrument"
               value={s.instrument}
@@ -89,29 +59,29 @@ export function Controls(): React.JSX.Element {
             >
               {INSTRUMENTS.map((i) => (
                 <option key={i} value={i}>
-                  {INSTRUMENT_LABELS[i]}
+                  {t(`instrument.${i}`)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="control">
-            <label htmlFor="notation">Note names</label>
+            <label htmlFor="notation">{t('controls.notation')}</label>
             <select
               id="notation"
               value={s.notation}
               onChange={(e) => s.setNotation(e.target.value as Notation)}
             >
-              {(Object.keys(NOTATION_LABELS) as Notation[]).map((n) => (
+              {NOTATIONS.map((n) => (
                 <option key={n} value={n}>
-                  {NOTATION_LABELS[n]}
+                  {t(`notation.${n}`)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="control">
-            <label htmlFor="tempo">Tempo · {s.tempo} bpm</label>
+            <label htmlFor="tempo">{t('controls.tempo', { bpm: s.tempo })}</label>
             <input
               id="tempo"
               type="range"
@@ -123,7 +93,7 @@ export function Controls(): React.JSX.Element {
           </div>
 
           <div className="control">
-            <label htmlFor="swing">Swing · {s.swingPercent}%</label>
+            <label htmlFor="swing">{t('controls.swing', { pct: s.swingPercent })}</label>
             <input
               id="swing"
               type="range"
@@ -135,22 +105,22 @@ export function Controls(): React.JSX.Element {
           </div>
 
           <fieldset className="toggles">
-            <legend>Voices</legend>
-            <label title={raga ? 'In a raga: the tanpura drone' : undefined}>
+            <legend>{t('controls.voices')}</legend>
+            <label title={raga ? t('controls.chordsRaga') : undefined}>
               <input
                 type="checkbox"
                 checked={s.chords}
                 onChange={(e) => s.setChords(e.target.checked)}
               />
-              Chords
+              {t('controls.chords')}
             </label>
-            <label title={raga ? 'In a raga: the tabla (Keherwa theka)' : undefined}>
+            <label title={raga ? t('controls.drumsRaga') : undefined}>
               <input
                 type="checkbox"
                 checked={s.drums}
                 onChange={(e) => s.setDrums(e.target.checked)}
               />
-              Drums
+              {t('controls.drums')}
             </label>
             <label>
               <input
@@ -158,15 +128,15 @@ export function Controls(): React.JSX.Element {
                 checked={s.harmony}
                 onChange={(e) => s.setHarmony(e.target.checked)}
               />
-              Harmony
+              {t('controls.harmony')}
             </label>
-            <label title="Intro, build and a resolving ending">
+            <label title={t('controls.structureTitle')}>
               <input
                 type="checkbox"
                 checked={s.structure}
                 onChange={(e) => s.setStructure(e.target.checked)}
               />
-              Structure
+              {t('controls.structure')}
             </label>
             <label>
               <input
@@ -174,15 +144,15 @@ export function Controls(): React.JSX.Element {
                 checked={s.loop}
                 onChange={(e) => s.setLoop(e.target.checked)}
               />
-              Loop
+              {t('controls.loop')}
             </label>
-            <label title="Pulse a light vibration on each note (supported devices)">
+            <label title={t('controls.hapticsTitle')}>
               <input
                 type="checkbox"
                 checked={s.haptics}
                 onChange={(e) => s.setHaptics(e.target.checked)}
               />
-              Haptics
+              {t('controls.haptics')}
             </label>
           </fieldset>
         </section>
