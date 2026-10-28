@@ -7,6 +7,9 @@ import {
   isRaga,
   sargamName,
   sargamLabel,
+  staffNote,
+  TREBLE_BOTTOM_STEP,
+  TREBLE_TOP_STEP,
   type RagaName,
   DEFAULT_KEY,
   DEFAULT_SCALE,
@@ -207,5 +210,21 @@ describe('noteName / octaveOf / noteLabel — boundaries', () => {
     expect(noteLabel(59)).toBe('B3');
     expect(noteLabel(61)).toBe('C#4');
     expect(noteLabel(71)).toBe('B4');
+  });
+});
+
+describe('staffNote (treble staff placement, sharp spelling)', () => {
+  it('places naturals by letter and octave', () => {
+    expect(staffNote(60)).toEqual({ step: 28, sharp: false }); // C4: one ledger below the staff
+    expect(staffNote(64)).toEqual({ step: TREBLE_BOTTOM_STEP, sharp: false }); // E4 bottom line
+    expect(staffNote(71)).toEqual({ step: 34, sharp: false }); // B4 middle line
+    expect(staffNote(77)).toEqual({ step: TREBLE_TOP_STEP, sharp: false }); // F5 top line
+    expect(staffNote(72)).toEqual({ step: 35, sharp: false }); // C5
+  });
+
+  it('spells black keys as the sharp of the letter below', () => {
+    expect(staffNote(61)).toEqual({ step: 28, sharp: true }); // C#4
+    expect(staffNote(70)).toEqual({ step: 33, sharp: true }); // A#4
+    expect(staffNote(66)).toEqual({ step: 31, sharp: true }); // F#4
   });
 });

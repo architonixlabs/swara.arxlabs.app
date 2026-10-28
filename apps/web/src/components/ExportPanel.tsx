@@ -9,7 +9,10 @@ import {
   type RingtoneLength,
 } from '../state/store.js';
 import { recordTuneVideo, videoFormat } from '../video/recordVideo.js';
-import { encodeMidi, occasionTitle } from '@swara/core';
+import { renderKeepsake } from '../viz/keepsake.js';
+import { printImage } from '../io/print.js';
+import { selectShareState } from '../state/store.js';
+import { encodeMidi, occasionTitle, isRaga, encodeTunePath } from '@swara/core';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
 import {
@@ -121,6 +124,41 @@ export function ExportPanel(): React.JSX.Element {
     }
   };
 
+  /** Render the A4 keepsake for the current tune. */
+  const keepsakeBytes = (): Promise<Uint8Array> => {
+    const s = useStore.getState();
+    const display = s.partnerText.trim() ? `${s.text} × ${s.partnerText}` : s.text;
+    const mood = isRaga(s.scale)
+      ? `Raga ${s.scale[0]!.toUpperCase()}${s.scale.slice(1)}`
+      : s.scale.replace('-', ' ');
+    return renderKeepsake({
+      lead: selectSequence(s),
+      headline: s.occasion ? occasionTitle(s.occasion, display) : 'The song of',
+      name: display,
+      message: s.message.trim() || undefined,
+      details: `${mood} · key of ${s.key} · ${s.instrument} · ${s.tempo} bpm`,
+      url: `${window.location.origin}${encodeTunePath(selectShareState(s))}`,
+    });
+  };
+
+  const saveKeepsake = async (print: boolean): Promise<void> => {
+    if (!guard()) return;
+    setBusy('keepsake');
+    try {
+      const bytes = await keepsakeBytes();
+      if (print) {
+        await printImage(bytes, `Swara keepsake for ${text}`);
+      } else {
+        const { where } = await saveAudio(bytes, `${fileStem(text)}-keepsake.png`, 'png');
+        showToast(outcomeMessage(where, 'keepsake'));
+      }
+    } catch (err) {
+      showToast(`Keepsake failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const makeRingtone = async (asRingtone: boolean): Promise<void> => {
     const score = guard();
     if (!score) return;
@@ -190,6 +228,25 @@ export function ExportPanel(): React.JSX.Element {
             onClick={() => void saveVideo()}
           >
             {busy === 'video' ? `Recording… ${Math.round(videoProgress * 100)}%` : '🎬 Save video'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          title="An A4 sheet: your name on a staff with sargam, and a QR code that plays it"
+          onClick={() => void saveKeepsake(false)}
+        >
+          {busy === 'keepsake' ? 'Drawing…' : '📄 Save keepsake'}
+        </button>
+        {platform === 'web' && (
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={busy !== null}
+            onClick={() => void saveKeepsake(true)}
+          >
+            🖨 Print keepsake
           </button>
         )}
         <div className="ringtone-group">

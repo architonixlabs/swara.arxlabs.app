@@ -151,6 +151,24 @@ export function sargamLabel(midi: number, root: number): string {
   return name[0] + mark.repeat(Math.abs(octave)) + name.slice(1);
 }
 
+/** Letter index (C=0 … B=6) and sharp flag per pitch class, in sharp spelling. */
+const PC_LETTER = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6] as const;
+const PC_SHARP = [false, true, false, true, false, false, true, false, true, false, true, false];
+
+/** Diatonic step of the treble staff's bottom line (E4) and top line (F5). */
+export const TREBLE_BOTTOM_STEP = 30;
+export const TREBLE_TOP_STEP = 38;
+
+/**
+ * Staff placement of a MIDI note in sharp spelling: its diatonic step (octave × 7 + letter, so
+ * C4 = 28, E4 = 30) and whether it carries a sharp. Each step is one line-or-space on a staff.
+ */
+export function staffNote(midi: number): { step: number; sharp: boolean } {
+  const m = Math.round(midi);
+  const pc = ((m % 12) + 12) % 12;
+  return { step: octaveOf(m) * 7 + PC_LETTER[pc]!, sharp: PC_SHARP[pc]! };
+}
+
 /** Look up a scale definition by name. */
 export function getScale(name: ScaleName): ScaleDef {
   return SCALES[name];

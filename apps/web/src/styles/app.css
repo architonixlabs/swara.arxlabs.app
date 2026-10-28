@@ -1175,3 +1175,28 @@
     animation: none;
   }
 }
+
+/* ---------- Printing the keepsake ---------- */
+#print-keepsake {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  body.printing > :not(#print-keepsake) {
+    display: none !important;
+  }
+  body.printing {
+    background: #fff !important;
+  }
+  body.printing #print-keepsake {
+    display: block;
+  }
+  #print-keepsake img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}

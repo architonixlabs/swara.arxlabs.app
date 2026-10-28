@@ -5,6 +5,11 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 23 — Printable keepsake
+
+- **📄 Keepsake:** an A4 sheet of your tune — the name, the melody written on a staff with each
+  letter and its sargam beneath, and a QR code that plays it. Save it or print it (ADR-0010).
+
 ### LOOP 22 — Embed player, share target & shortcuts
 
 - **`</>` Copy embed code:** put a playable tune on a wedding site or blog — `/embed/t/…` is a
