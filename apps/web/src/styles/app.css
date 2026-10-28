@@ -98,6 +98,7 @@
 .export,
 .how,
 .fine-tune,
+.my-tunes,
 .keepsake {
   background: var(--bg-raised);
   border: 1px solid var(--border);
@@ -132,8 +133,105 @@
   text-underline-offset: 0.25rem;
   cursor: pointer;
 }
-.gift {
+.gift,
+.compare {
   margin-top: var(--space-4);
+}
+.compare-summary {
+  list-style: none;
+  cursor: pointer;
+}
+.compare-summary::-webkit-details-marker {
+  display: none;
+}
+.compare-panel {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.compare-hint,
+.my-tunes-note {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 0.85rem;
+}
+.compare-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.compare-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.25rem;
+  border-radius: var(--radius-sm);
+}
+.compare-list li.is-playing {
+  outline: 2px solid var(--accent-3);
+}
+.compare-input {
+  font-size: 1rem;
+  padding: 0.6rem 0.9rem;
+}
+.contour {
+  width: 96px;
+  height: 28px;
+}
+.contour polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.compare-count {
+  color: var(--fg-dim);
+  font-size: 0.75rem;
+}
+.compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 560px) {
+  .compare-list li {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .compare-list .contour,
+  .compare-list .compare-count {
+    display: none;
+  }
+}
+.my-tunes {
+  margin-top: var(--space-5);
+}
+.my-tunes ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.my-tunes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.my-tune-name {
+  font-weight: 700;
+}
+.my-tune-meta {
+  color: var(--fg-dim);
+  font-size: 0.8rem;
+}
+.my-tune-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 .gift-summary {
   list-style: none;
@@ -782,6 +880,7 @@
 }
 
 /* ---------- Export ---------- */
+.my-tunes h2,
 .export h2 {
   font-family: var(--font-heading);
   font-size: 1.1rem;

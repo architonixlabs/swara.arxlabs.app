@@ -5,6 +5,7 @@
 
 import { create } from 'zustand';
 import { CURATED, findPreset } from './presets.js';
+import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
 import {
   buildSequence,
   buildArrangement,
@@ -71,6 +72,8 @@ export interface SwaraState {
   occasion: OccasionId | null;
   /** Gift: a short dedication (shared). */
   message: string;
+  /** Device-local library ("My tunes"). */
+  library: SavedTune[];
   ringtoneLength: RingtoneLength;
 
   // Transient UI
@@ -99,6 +102,9 @@ export interface SwaraState {
   /** Choose an occasion (applying its vibe), or clear it with null. */
   setOccasion: (occasion: OccasionId | null) => void;
   setMessage: (message: string) => void;
+  /** Save the current tune to My tunes (moves it to the top if already saved). */
+  saveCurrent: () => void;
+  removeSaved: (path: string) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
@@ -144,6 +150,7 @@ export const useStore = create<SwaraState>((set, get) => ({
   typingSound: false,
   occasion: null,
   message: '',
+  library: loadLibrary(),
   ringtoneLength: 25,
 
   playing: false,
@@ -172,6 +179,8 @@ export const useStore = create<SwaraState>((set, get) => ({
     if (occasion) get().applyPreset(findOccasion(occasion).vibe);
   },
   setMessage: (message) => set({ message }),
+  saveCurrent: () => set((s) => ({ library: addToLibrary(s.library, selectShareState(s)) })),
+  removeSaved: (path) => set((s) => ({ library: removeFromLibrary(s.library, path) })),
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),

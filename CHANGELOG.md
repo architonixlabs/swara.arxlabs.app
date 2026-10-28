@@ -5,6 +5,13 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 21 — My tunes & compare names
+
+- **♡ My tunes:** save tunes on this device (no account) and reopen them later, exactly as they
+  were — vibe, gift and all.
+- **⚖️ Compare names:** hear up to four names side by side in the same vibe, with a contour for
+  each — made for choosing a baby's name.
+
 ### LOOP 20 — Video export
 
 - **🎬 Save video:** a portrait (720×1280) clip of your circuit lighting up in time with the

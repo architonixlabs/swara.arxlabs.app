@@ -9,7 +9,13 @@ import {
   KEY_ROOTS,
   type NoteStep,
 } from '@swara/core';
-import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
+import {
+  useStore,
+  selectSequence,
+  selectPartnerSequence,
+  selectScore,
+  selectShareTarget,
+} from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
@@ -20,6 +26,8 @@ import { ShareBar } from './components/ShareBar.js';
 import { Ribbon } from './components/Ribbon.js';
 import { NoteNames } from './components/NoteNames.js';
 import { GiftPanel } from './components/GiftPanel.js';
+import { MyTunes } from './components/MyTunes.js';
+import { CompareNames } from './components/CompareNames.js';
 import { Toast } from './components/Toast.js';
 import { useShareSync } from './hooks/useShareSync.js';
 import { haptic } from './platform/index.js';
@@ -125,7 +133,34 @@ export function App(): React.JSX.Element {
     resetPlaybackState();
   };
 
+  // Compare-names playback: one pending "listen" at a time, resolved when it ends or is cut off.
+  const compareResolveRef = useRef<((completed: boolean) => void) | null>(null);
+  const endCompare = (completed: boolean): void => {
+    const resolve = compareResolveRef.current;
+    compareResolveRef.current = null;
+    resolve?.(completed);
+  };
+  const listenTo = (text: string): Promise<boolean> => {
+    endCompare(false);
+    stopPlayback();
+    const score = selectScore({ ...useStore.getState(), text, partnerText: '' });
+    return new Promise<boolean>((resolve) => {
+      compareResolveRef.current = resolve;
+      engine
+        .play(score, { onEnded: () => endCompare(true) })
+        .then((started) => {
+          if (!started) endCompare(false);
+        })
+        .catch(() => endCompare(false));
+    });
+  };
+  const stopCompare = (): void => {
+    endCompare(false);
+    engine.stop();
+  };
+
   const startPlayback = async (score: ReturnType<typeof selectScore>): Promise<void> => {
+    endCompare(false);
     const request = ++playbackRequestRef.current;
     startingRef.current = true;
     setStarting(true);
@@ -247,6 +282,8 @@ export function App(): React.JSX.Element {
   }, [settingsKey]);
 
   const noteCount = sequence.steps.filter((s) => s.kind === 'note').length;
+  const shareTarget = selectShareTarget(state);
+  const saved = state.library.some((t) => t.path === shareTarget);
   const romanized = romanizeIndic(state.text);
   const phonetic = romanized !== state.text ? romanized.trim() : '';
   const tuneName = state.text.trim() || 'your words';
@@ -485,6 +522,17 @@ export function App(): React.JSX.Element {
             <button type="button" className="btn ghost" onClick={focusPartner}>
               🎤 Add someone
             </button>
+            <button
+              type="button"
+              className="btn ghost"
+              aria-pressed={saved}
+              onClick={() => {
+                state.saveCurrent();
+                state.showToast('Saved to My tunes ♥');
+              }}
+            >
+              {saved ? '♥ Saved' : '♡ Save to My tunes'}
+            </button>
           </div>
           <div className="keepsake-share">
             <ShareBar />
@@ -493,6 +541,7 @@ export function App(): React.JSX.Element {
       )}
 
       <GiftPanel />
+      <CompareNames listen={listenTo} stop={stopCompare} />
       <Controls />
       {heardTune ? (
         <ExportPanel />
@@ -501,6 +550,7 @@ export function App(): React.JSX.Element {
           Play your melody once to unlock saving and ringtone tools.
         </p>
       )}
+      <MyTunes />
       <HowItWorks />
       <Toast />
 
