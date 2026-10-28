@@ -5,6 +5,11 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-10-29
+
+Swara learns to speak Indian scripts and ragas, becomes a gift, and ships to more places — video,
+print, embeds and a Hindi UI. Live at **[swara.arxlabs.app](https://swara.arxlabs.app)**.
+
 ### LOOP 24 — Hindi UI
 
 - **हिन्दी:** the whole app in Hindi — chosen automatically for Hindi browsers, switchable in the
