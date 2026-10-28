@@ -28,8 +28,13 @@ test.describe('embed, share target & shortcuts (LOOP 22)', () => {
     expect(results.violations).toEqual([]);
   });
 
-  test('works inside a third-party iframe', async ({ page }) => {
+  test('works inside a third-party iframe, even once the service worker is active', async ({
+    page,
+  }) => {
     await page.goto('/');
+    // A returning visitor has the PWA service worker active; it must not serve the embed from the
+    // app shell (whose headers forbid framing) — production regression found while staging v1.1.
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     const origin = new URL(page.url()).origin;
     await page.setContent(
       `<iframe title="Swara: Ram" src="${origin}/embed/t/Ram" width="600" height="380"></iframe>`,

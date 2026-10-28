@@ -12,6 +12,10 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Fixed (deploy verification)
 
+- **Embeds broke once the PWA service worker was active:** it answered `/embed/…` from the cached
+  app shell, whose headers forbid framing. `/embed/` is now excluded from the navigation fallback,
+  and `vite preview` mirrors production's framing headers so the e2e suite catches this class of
+  bug. Found by running the e2e suite against the staged Docker stack.
 - The anonymous analytics log classified the home page, `/embed/…`, `/share` and missed assets as
   `/other`: its route map keyed on `$uri`, which `try_files /index.html` rewrites. It now keys on
   `$request_uri` (never written to the log), found while staging v1.1 on the Docker host.

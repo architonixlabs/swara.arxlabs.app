@@ -30,6 +30,10 @@ share target or shortcuts.
 
 ## Consequences
 
+- The service worker must not serve `/embed/` from the cached app shell (its headers forbid
+  framing): `navigateFallbackDenylist: [/^\/embed\//]`. `vite preview` mirrors the framing
+  headers so e2e exercises this; the suite waits for an active worker before framing.
+
 - The nginx change could not be validated locally (no Docker/nginx on the dev host): run
   `nginx -t` and check `curl -I /embed/t/x` (no `X-Frame-Options`, `frame-ancestors *`) and
   `curl -I /` (unchanged) on the next deploy.
