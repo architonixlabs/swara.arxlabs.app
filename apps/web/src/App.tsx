@@ -9,6 +9,7 @@ import { HowItWorks } from './components/HowItWorks.js';
 import { Presets } from './components/Presets.js';
 import { ShareBar } from './components/ShareBar.js';
 import { Ribbon } from './components/Ribbon.js';
+import { NoteNames } from './components/NoteNames.js';
 import { Toast } from './components/Toast.js';
 import { useShareSync } from './hooks/useShareSync.js';
 import { haptic } from './platform/index.js';
@@ -382,12 +383,20 @@ export function App(): React.JSX.Element {
         {partnerSeq && (
           <Ribbon sequence={partnerSeq} currentStep={state.currentPartnerStep} variant="duet" />
         )}
+        {state.notation !== 'off' && (
+          <NoteNames
+            sequence={sequence}
+            currentStep={state.currentStep}
+            notation={state.notation}
+          />
+        )}
         <PianoRoll
           sequence={sequence}
           currentStep={state.currentStep}
           partner={partnerSeq}
           partnerStep={state.currentPartnerStep}
           onAudition={(stepIndex, note) => void onAudition(stepIndex, note)}
+          sargam={state.notation === 'sargam'}
         />
 
         <div className="actions">

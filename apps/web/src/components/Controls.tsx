@@ -1,7 +1,7 @@
 /** The settings panel: mood, key, instrument, tempo, swing, and voice/loop toggles. */
 
-import { SCALE_NAMES, KEY_NAMES, INSTRUMENTS } from '@swara/core';
-import { useStore } from '../state/store.js';
+import { SCALE_NAMES, KEY_NAMES, INSTRUMENTS, isRaga } from '@swara/core';
+import { useStore, type Notation } from '../state/store.js';
 
 const SCALE_LABELS: Record<string, string> = {
   'pentatonic-major': 'Open & bright (Pentatonic Major)',
@@ -12,6 +12,19 @@ const SCALE_LABELS: Record<string, string> = {
   lydian: 'Airy & wonder-filled (Lydian)',
   hirajoshi: 'Delicate & spacious (Hirajoshi)',
   blues: 'Earthy & expressive (Blues)',
+  bhupali: 'Serene & devotional (Raga Bhupali)',
+  yaman: 'Romantic evening (Raga Yaman)',
+  bhairav: 'Solemn dawn (Raga Bhairav)',
+  bhairavi: 'Tender & yearning (Raga Bhairavi)',
+  kafi: 'Playful spring (Raga Kafi)',
+  malkauns: 'Deep midnight (Raga Malkauns)',
+  hamsadhwani: 'Joyful & auspicious (Raga Hamsadhwani)',
+};
+
+const NOTATION_LABELS: Record<Notation, string> = {
+  off: 'Hidden',
+  western: 'Western (C D E)',
+  sargam: 'Sargam (Sa Re Ga)',
 };
 
 const INSTRUMENT_LABELS: Record<string, string> = {
@@ -20,10 +33,13 @@ const INSTRUMENT_LABELS: Record<string, string> = {
   marimba: 'Marimba',
   bells: 'Bells',
   pad: 'Pad',
+  sitar: 'Sitar',
+  bansuri: 'Bansuri (flute)',
 };
 
 export function Controls(): React.JSX.Element {
   const s = useStore();
+  const raga = isRaga(s.scale);
 
   return (
     <details className="fine-tune">
@@ -36,11 +52,20 @@ export function Controls(): React.JSX.Element {
           <div className="control">
             <label htmlFor="mood">Mood</label>
             <select id="mood" value={s.scale} onChange={(e) => s.setScale(e.target.value as never)}>
-              {SCALE_NAMES.map((n) => (
-                <option key={n} value={n}>
-                  {SCALE_LABELS[n]}
-                </option>
-              ))}
+              <optgroup label="Western moods">
+                {SCALE_NAMES.filter((n) => !isRaga(n)).map((n) => (
+                  <option key={n} value={n}>
+                    {SCALE_LABELS[n]}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Indian ragas · tanpura & tabla">
+                {SCALE_NAMES.filter(isRaga).map((n) => (
+                  <option key={n} value={n}>
+                    {SCALE_LABELS[n]}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </div>
 
@@ -65,6 +90,21 @@ export function Controls(): React.JSX.Element {
               {INSTRUMENTS.map((i) => (
                 <option key={i} value={i}>
                   {INSTRUMENT_LABELS[i]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="control">
+            <label htmlFor="notation">Note names</label>
+            <select
+              id="notation"
+              value={s.notation}
+              onChange={(e) => s.setNotation(e.target.value as Notation)}
+            >
+              {(Object.keys(NOTATION_LABELS) as Notation[]).map((n) => (
+                <option key={n} value={n}>
+                  {NOTATION_LABELS[n]}
                 </option>
               ))}
             </select>
@@ -96,7 +136,7 @@ export function Controls(): React.JSX.Element {
 
           <fieldset className="toggles">
             <legend>Voices</legend>
-            <label>
+            <label title={raga ? 'In a raga: the tanpura drone' : undefined}>
               <input
                 type="checkbox"
                 checked={s.chords}
@@ -104,7 +144,7 @@ export function Controls(): React.JSX.Element {
               />
               Chords
             </label>
-            <label>
+            <label title={raga ? 'In a raga: the tabla (Keherwa theka)' : undefined}>
               <input
                 type="checkbox"
                 checked={s.drums}

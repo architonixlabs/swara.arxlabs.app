@@ -160,7 +160,7 @@ describe('share hash (§4)', () => {
     expect(decodeShareHash(rawWireHash(json))).toBeNull();
   });
 
-  it.each([1e308, 61, -999, Number.POSITIVE_INFINITY])(
+  it.each([1e308, 72, -999, Number.POSITIVE_INFINITY])(
     'normalizes invalid hash root %s to the default key',
     (root) => {
       const hash = Number.isFinite(root)
@@ -239,7 +239,7 @@ describe('share hash (§4)', () => {
     expectSafeArrangement(decoded!);
   });
 
-  it.each(['key=61', 'key=-999', 'key=999999', 'key=Infinity', 'key=1e309'])(
+  it.each(['key=72', 'key=-999', 'key=999999', 'key=Infinity', 'key=1e309'])(
     'tune path normalizes invalid root delta %s to the default key',
     (delta) => {
       const decoded = decodeTunePath(`/t/A/~${delta}`);
@@ -278,5 +278,26 @@ describe('share hash (§4)', () => {
     const b64 = Buffer.from(JSON.stringify(wire)).toString('base64url');
     expect(decodeShareHash(`#s=${b64}`)).toBeNull();
     expect(bad.length).toBeGreaterThan(0);
+  });
+});
+
+describe('LOOP 18 additions round-trip (ADR-0006)', () => {
+  it('carries a raga, a chromatic key and an Indian instrument through both link forms', () => {
+    const state = {
+      ...DEFAULT_SHARE,
+      text: 'Ram',
+      partnerText: '',
+      scale: 'bhairav' as const,
+      root: 61,
+      instrument: 'sitar' as const,
+    };
+    expect(decodeShareHash(encodeShareHash(state))).toEqual(state);
+    const path = encodeTunePath(state);
+    expect(path).toBe('/t/Ram/~scale=bhairav,key=61,inst=sitar');
+    expect(decodeTunePath(path)).toEqual(state);
+  });
+
+  it('never accepts the accompaniment-only tanpura as a melody instrument', () => {
+    expect(decodeTunePath('/t/Ram/~inst=tanpura')!.instrument).toBe(DEFAULT_SHARE.instrument);
   });
 });

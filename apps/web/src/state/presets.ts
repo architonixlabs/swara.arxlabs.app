@@ -99,6 +99,33 @@ export const PRESETS: readonly Preset[] = [
     harmony: false,
     structure: true,
   },
+  // Ragas (LOOP 18): the "Chords" voice becomes a tanpura drone and "Drums" a tabla theka.
+  {
+    name: 'Raga dawn',
+    emoji: '🪔',
+    scale: 'bhairav',
+    key: 'C#',
+    instrument: 'sitar',
+    tempo: 76,
+    swingPercent: 0,
+    chords: true,
+    drums: true,
+    harmony: false,
+    structure: true,
+  },
+  {
+    name: 'Evening flute',
+    emoji: '🌆',
+    scale: 'yaman',
+    key: 'E',
+    instrument: 'bansuri',
+    tempo: 84,
+    swingPercent: 0,
+    chords: true,
+    drums: true,
+    harmony: false,
+    structure: true,
+  },
 ];
 
 /** Surprise pairs a beautiful phrase with the preset that suits it. */
@@ -109,6 +136,8 @@ export const CURATED: ReadonlyArray<{ text: string; preset: string }> = [
   { text: 'Every name becomes a melody', preset: 'Music box' },
   { text: 'Stars fold slowly into the deep', preset: 'Cinematic' },
   { text: 'Dance until the morning light', preset: 'Festival' },
+  { text: 'सुबह की पहली किरण', preset: 'Raga dawn' },
+  { text: 'Lamps glow along the evening river', preset: 'Evening flute' },
 ];
 
 export function findPreset(name: string): Preset | undefined {

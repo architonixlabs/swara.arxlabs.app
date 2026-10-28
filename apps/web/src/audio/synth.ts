@@ -34,6 +34,19 @@ function mulberry32(seed: number): () => number {
 const IMPULSE_SEED = 0x53574152; // "SWAR"
 const NOISE_SEED = 0x4e4f4953; // "NOIS"
 
+/** Sitar: start this many cents sharp and settle onto the note (a hint of meend). */
+const SITAR_SETTLE_CENTS = 30;
+/** Bansuri vibrato rate (Hz) and depth (fraction of the note frequency). */
+const BANSURI_VIBRATO_HZ = 5.2;
+const BANSURI_VIBRATO_DEPTH = 0.006;
+/** Tabla dayan overtones: the drum's near-harmonic partials (ratio, level), summing to ~1. */
+const TABLA_PARTIALS: readonly (readonly [number, number])[] = [
+  [1, 0.5],
+  [2, 0.25],
+  [3, 0.16],
+  [4, 0.08],
+];
+
 export interface MasterChain {
   /** Mix bus — voices connect here (dry). */
   readonly bus: GainNode;
@@ -157,6 +170,8 @@ function playTone(ctx: BaseAudioContext, chain: MasterChain, ev: ToneEvent, at: 
   let cutoff = 8000;
   let attack = 0.005;
   let release = dur;
+  /** Pre-envelope level for voices that stack several bright oscillators (keeps headroom). */
+  let level = 1;
 
   switch (instrument) {
     case 'musicbox':
@@ -189,9 +204,55 @@ function playTone(ctx: BaseAudioContext, chain: MasterChain, ev: ToneEvent, at: 
       attack = Math.min(0.4, dur * 0.5);
       release = dur + 0.5;
       break;
+    case 'sitar': {
+      // Bright buzzing string (jawari) with a sympathetic octave shimmer; the pitch settles
+      // from slightly sharp, like a plucked string under a finger — a hint of meend.
+      const main = osc(ctx, 'sawtooth', f);
+      main.detune.setValueAtTime(SITAR_SETTLE_CENTS, at);
+      main.detune.exponentialRampToValueAtTime(1, at + 0.09);
+      oscs.push(main, osc(ctx, 'square', f * 2, 4), osc(ctx, 'sine', f * 3, -3));
+      level = 0.27;
+      cutoff = Math.min(6200, f * 7);
+      attack = 0.002;
+      release = Math.min(1.6, dur + 0.9);
+      break;
+    }
+    case 'bansuri': {
+      // Breathy bamboo flute: a near-pure tone with a gentle, delayed vibrato.
+      const main = osc(ctx, 'sine', f);
+      const lfo = osc(ctx, 'sine', BANSURI_VIBRATO_HZ);
+      const depth = ctx.createGain();
+      depth.gain.setValueAtTime(0, at);
+      depth.gain.linearRampToValueAtTime(f * BANSURI_VIBRATO_DEPTH, at + Math.min(0.25, dur));
+      lfo.connect(depth);
+      depth.connect(main.frequency);
+      lfo.start(at);
+      lfo.stop(at + dur + 0.6);
+      oscs.push(main, osc(ctx, 'triangle', f * 2, 2));
+      level = 0.34;
+      cutoff = Math.min(5200, f * 4);
+      attack = Math.min(0.07, dur * 0.4);
+      release = dur + 0.25;
+      break;
+    }
+    case 'tanpura':
+      // Long, buzzing drone pluck: rich partials that bloom and decay over the whole cycle.
+      oscs.push(osc(ctx, 'sawtooth', f, -4), osc(ctx, 'sawtooth', f, 4), osc(ctx, 'sine', f * 2));
+      level = 0.35;
+      cutoff = Math.min(2600, f * 6);
+      attack = 0.03;
+      release = dur + 1.2;
+      break;
   }
 
   const voice = makeVoice(ctx, chain, cutoff);
+  let input: AudioNode = voice.amp;
+  if (level !== 1) {
+    const pre = ctx.createGain();
+    pre.gain.value = level;
+    pre.connect(voice.amp);
+    input = pre;
+  }
   const g = voice.amp.gain;
   const start = at;
   const end = start + dur;
@@ -200,6 +261,10 @@ function playTone(ctx: BaseAudioContext, chain: MasterChain, ev: ToneEvent, at: 
   if (instrument === 'pad') {
     g.setValueAtTime(peak, end);
     g.linearRampToValueAtTime(0, end + 0.5);
+  } else if (instrument === 'bansuri') {
+    // Sustained breath, then a soft release.
+    g.setValueAtTime(peak, Math.max(start + attack, end - 0.05));
+    g.linearRampToValueAtTime(0, start + release);
   } else {
     // Percussive exponential decay.
     g.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.02), start + release);
@@ -207,14 +272,82 @@ function playTone(ctx: BaseAudioContext, chain: MasterChain, ev: ToneEvent, at: 
   }
 
   for (const o of oscs) {
-    o.connect(voice.amp);
+    o.connect(input);
     o.start(start);
     o.stop(start + release + 0.1);
   }
 }
 
+/** Short seeded-noise burst through a bandpass — the slap of a tabla stroke. */
+function strokeNoise(
+  ctx: BaseAudioContext,
+  chain: MasterChain,
+  at: number,
+  centre: number,
+  peak: number,
+  length: number,
+): void {
+  const noise = ctx.createBufferSource();
+  noise.buffer = makeNoiseBuffer(ctx, length);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = centre;
+  bp.Q.value = 1.4;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(peak, at);
+  g.gain.exponentialRampToValueAtTime(0.001, at + length);
+  noise.connect(bp);
+  bp.connect(g);
+  g.connect(chain.bus);
+  noise.start(at);
+  noise.stop(at + length);
+}
+
+/** Tabla strokes: bayan `ge` (gliding bass), dayan `na` (rings at Sa), damped `ti`. */
+function playTabla(ctx: BaseAudioContext, chain: MasterChain, ev: DrumEvent, at: number): void {
+  if (ev.drum === 'ge') {
+    // The bayan's signature: a bass tone whose pitch glides down as the palm releases.
+    const o = osc(ctx, 'sine', 140);
+    o.frequency.setValueAtTime(140, at);
+    o.frequency.exponentialRampToValueAtTime(82, at + 0.32);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(ev.accent ? 0.48 : 0.38, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+    o.connect(g);
+    g.connect(chain.bus);
+    o.start(at);
+    o.stop(at + 0.52);
+    return;
+  }
+  if (ev.drum === 'na') {
+    // The dayan is tuned to Sa: a ringing tone with the tabla's harmonic overtones.
+    const f = ev.freq ?? 293.66;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(ev.accent ? 0.36 : 0.28, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
+    g.connect(chain.bus);
+    for (const [ratio, level] of TABLA_PARTIALS) {
+      const o = osc(ctx, 'sine', f * ratio);
+      const pg = ctx.createGain();
+      pg.gain.value = level;
+      o.connect(pg);
+      pg.connect(g);
+      o.start(at);
+      o.stop(at + 0.44);
+    }
+    strokeNoise(ctx, chain, at, 3200, 0.18, 0.03);
+    return;
+  }
+  // ti — a damped, closed stroke.
+  strokeNoise(ctx, chain, at, 2400, 0.22, 0.05);
+}
+
 /** Schedule one drum hit. */
 function playDrum(ctx: BaseAudioContext, chain: MasterChain, ev: DrumEvent, at: number): void {
+  if (ev.drum === 'ge' || ev.drum === 'na' || ev.drum === 'ti') {
+    playTabla(ctx, chain, ev, at);
+    return;
+  }
   if (ev.drum === 'kick') {
     const o = osc(ctx, 'sine', 130);
     const g = ctx.createGain();

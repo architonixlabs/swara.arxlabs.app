@@ -5,6 +5,18 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 18 — Ragas, tanpura & tabla, sargam, twelve keys
+
+- **Seven ragas** (Bhupali, Yaman, Bhairav, Bhairavi, Kafi, Malkauns, Hamsadhwani) in a grouped
+  Mood menu. In a raga, _Chords_ becomes a **tanpura drone** and _Drums_ a **tabla Keherwa
+  theka** with the dayan tuned to Sa; the song resolves on the tanpura (ADR-0006).
+- **Sitar** and **bansuri** melody instruments; two raga vibes — _Raga dawn_ 🪔 and _Evening
+  flute_ 🌆.
+- **Sargam note names** (Sa re Re ga Ga Ma Ma′ Pa …, octave dots) or Western names in a synced
+  note line and on the circuit — a device-local "Note names" setting, switched on by ragas.
+- **All twelve keys** (C … B, with C#/Eb/F#/Ab/Bb); share links carry them.
+- New voices are level-tuned so a full raga mix never clips (locked by an e2e).
+
 ### LOOP 17 — Swara speaks Indic
 
 - **Indian-script names sound like themselves:** Devanagari, Bengali, Gurmukhi, Gujarati, Odia,

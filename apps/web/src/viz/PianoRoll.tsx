@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Sequence, NoteStep } from '@swara/core';
-import { noteLabel } from '@swara/core';
+import { noteLabel, sargamLabel } from '@swara/core';
 
 interface PianoRollProps {
   sequence: Sequence;
@@ -17,6 +17,8 @@ interface PianoRollProps {
   partnerStep?: number | null;
   /** Play a single lead node. The circuit remains useful without this callback. */
   onAudition?: (stepIndex: number, note: NoteStep) => void;
+  /** Label the grid and nodes in sargam (Sa lines) instead of Western octaves (C lines). */
+  sargam?: boolean;
 }
 
 interface Node {
@@ -53,6 +55,7 @@ export function PianoRoll({
   partner,
   partnerStep,
   onAudition,
+  sargam = false,
 }: PianoRollProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stepRef = useRef(currentStep);
@@ -190,13 +193,14 @@ export function PianoRoll({
         return;
       }
 
-      // Pitch grid — octave C lines, labelled in mono.
+      // Pitch grid — octave lines (C, or Sa in sargam), labelled in mono.
       const span = Math.max(1, hi - lo);
       const padTop = h * 0.08;
       const plotH = h * 0.85;
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.lineWidth = 1;
-      for (let m = Math.ceil(lo / 12) * 12; m <= hi; m += 12) {
+      const pc = sargam ? ((sequence.root % 12) + 12) % 12 : 0;
+      for (let m = Math.ceil((lo - pc) / 12) * 12 + pc; m <= hi; m += 12) {
         const y = padTop + ((hi - m) / span) * plotH;
         ctx.strokeStyle = C.gridC;
         ctx.setLineDash([2, 5]);
@@ -206,7 +210,7 @@ export function PianoRoll({
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = C.text;
-        ctx.fillText(noteLabel(m), 4, y - 3);
+        ctx.fillText(sargam ? sargamLabel(m, sequence.root) : noteLabel(m), 4, y - 3);
       }
 
       // Duet voice: a clearly-visible violet line + glowing nodes (the partner melody).
@@ -305,7 +309,7 @@ export function PianoRoll({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       ro.disconnect();
     };
-  }, [sequence, partner]);
+  }, [sequence, partner, sargam]);
 
   const noteN = notesOf(sequence).length + (partner ? notesOf(partner).length : 0);
   return (
@@ -329,7 +333,7 @@ export function PianoRoll({
             className={`circuit-node${stepIndex === currentStep ? ' is-active' : ''}`}
             style={{ left: `${left}%`, top: `${top}%` }}
             tabIndex={index === safeFocusIndex ? 0 : -1}
-            aria-label={`Hear ${note.char}${note.source ? ` (${note.source})` : ''}, ${noteLabel(note.midi)}${note.units >= 2 ? ', long note' : ''}`}
+            aria-label={`Hear ${note.char}${note.source ? ` (${note.source})` : ''}, ${sargam ? sargamLabel(note.midi, sequence.root) : noteLabel(note.midi)}${note.units >= 2 ? ', long note' : ''}`}
             onFocus={() => setFocusIndex(index)}
             onPointerDown={(event) => {
               if (event.button !== 0) return;

@@ -8,6 +8,7 @@ import { CURATED, findPreset } from './presets.js';
 import {
   buildSequence,
   buildArrangement,
+  isRaga,
   encodeTunePath,
   DEFAULT_SHARE,
   KEY_ROOTS,
@@ -38,6 +39,9 @@ const DEFAULT_SETTINGS = {
 
 export type RingtoneLength = 15 | 25 | 30;
 
+/** How note names are shown: hidden, Western letters (C4) or Indian sargam (Sa Re Ga). */
+export type Notation = 'off' | 'western' | 'sargam';
+
 export interface SwaraState {
   // Inputs
   text: string;
@@ -56,6 +60,8 @@ export interface SwaraState {
   loop: boolean;
   /** Device-local: pulse a light haptic on each note (not part of the shared tune). */
   haptics: boolean;
+  /** Device-local: note-name display. Choosing a raga switches it on as sargam when off. */
+  notation: Notation;
   ringtoneLength: RingtoneLength;
 
   // Transient UI
@@ -79,6 +85,7 @@ export interface SwaraState {
   setStructure: (on: boolean) => void;
   setLoop: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
+  setNotation: (notation: Notation) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
@@ -102,6 +109,11 @@ const NAMES: readonly string[] = [
   'Diego Marquez',
 ];
 
+/** A raga reads naturally in sargam: switch note names on (once) when they are hidden. */
+function notationFor(scale: ScaleName, current: Notation): Notation {
+  return current === 'off' && isRaga(scale) ? 'sargam' : current;
+}
+
 /** Pick a deterministic-enough element without Math.random at module load. */
 function pick<T>(arr: readonly T[]): T {
   const i = Math.floor(Math.random() * arr.length) % arr.length;
@@ -115,6 +127,7 @@ export const useStore = create<SwaraState>((set) => ({
   ...DEFAULT_SETTINGS,
   // Sensory output should be explicitly chosen, never sprung on a first-time listener.
   haptics: false,
+  notation: 'off',
   ringtoneLength: 25,
 
   playing: false,
@@ -124,7 +137,7 @@ export const useStore = create<SwaraState>((set) => ({
 
   setText: (text) => set({ text }),
   setPartnerText: (partnerText) => set({ partnerText }),
-  setScale: (scale) => set({ scale }),
+  setScale: (scale) => set((s) => ({ scale, notation: notationFor(scale, s.notation) })),
   setKey: (key) => set({ key }),
   setInstrument: (instrument) => set({ instrument }),
   setTempo: (tempo) => set({ tempo: Math.min(220, Math.max(40, Math.round(tempo))) }),
@@ -136,6 +149,7 @@ export const useStore = create<SwaraState>((set) => ({
   setStructure: (structure) => set({ structure }),
   setLoop: (loop) => set({ loop }),
   setHaptics: (haptics) => set({ haptics }),
+  setNotation: (notation) => set({ notation }),
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),
@@ -165,7 +179,8 @@ export const useStore = create<SwaraState>((set) => ({
   applyPreset: (name) => {
     const p = findPreset(name);
     if (!p) return;
-    set({
+    set((s) => ({
+      notation: notationFor(p.scale, s.notation),
       scale: p.scale,
       key: p.key,
       instrument: p.instrument,
@@ -175,7 +190,7 @@ export const useStore = create<SwaraState>((set) => ({
       drums: p.drums,
       harmony: p.harmony,
       structure: p.structure,
-    });
+    }));
   },
   hydrate: (partial) => set(partial),
 }));

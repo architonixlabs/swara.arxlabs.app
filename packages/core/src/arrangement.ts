@@ -10,9 +10,27 @@
 import { SCALES, midiToFreq } from './theory.js';
 import type { Sequence, NoteStep } from './sequence.js';
 
-export type Instrument = 'musicbox' | 'pluck' | 'marimba' | 'bells' | 'pad';
+export type Instrument =
+  | 'musicbox'
+  | 'pluck'
+  | 'marimba'
+  | 'bells'
+  | 'pad'
+  | 'sitar'
+  | 'bansuri'
+  /** Accompaniment only: the raga drone. Never a selectable melody instrument. */
+  | 'tanpura';
 
-export const INSTRUMENTS: readonly Instrument[] = ['musicbox', 'pluck', 'marimba', 'bells', 'pad'];
+/** Selectable melody instruments (sitar + bansuri added in LOOP 18, ADR-0006). */
+export const INSTRUMENTS: readonly Instrument[] = [
+  'musicbox',
+  'pluck',
+  'marimba',
+  'bells',
+  'pad',
+  'sitar',
+  'bansuri',
+];
 export const DEFAULT_INSTRUMENT: Instrument = 'pluck';
 
 /** Units in one measure (an eighth-note grid), per §4. */
@@ -42,7 +60,32 @@ export const MELODY_GAIN = 1;
 export const HARMONY_GAIN = 0.5;
 export const CHORD_GAIN = 0.18;
 
-export type DrumKind = 'kick' | 'snare' | 'hat';
+/** Kit drums for Western moods; tabla strokes (bayan `ge`, dayan `na`, damped `ti`) for ragas. */
+export type DrumKind = 'kick' | 'snare' | 'hat' | 'ge' | 'na' | 'ti';
+
+/** Tanpura level — a quiet bed under the melody, like the pad chords. */
+export const TANPURA_GAIN = 0.16;
+/** Tanpura cycle within a measure: unit index → string (`drone` = Pa/Ma, `sa`, `low` = kharaj Sa). */
+export const TANPURA_CYCLE: readonly (readonly [number, 'drone' | 'sa' | 'low'])[] = [
+  [0, 'drone'],
+  [2, 'sa'],
+  [4, 'sa'],
+  [6, 'low'],
+];
+/**
+ * Keherwa theka — the 8-beat tabla cycle `dha ge na ti | na ti dhi na`, one stroke per unit.
+ * `dha`/`dhi` are bayan + dayan together (`ge` + `na`).
+ */
+export const KEHERWA: readonly (readonly DrumKind[])[] = [
+  ['ge', 'na'],
+  ['ge'],
+  ['na'],
+  ['ti'],
+  ['na'],
+  ['ti'],
+  ['ge', 'na'],
+  ['na'],
+];
 
 export interface ArrangementSettings {
   /** Beats per minute. */
@@ -101,6 +144,8 @@ export interface DrumEvent extends BaseEvent {
   readonly type: 'drum';
   readonly drum: DrumKind;
   readonly accent: boolean;
+  /** Tuned strokes only (the tabla dayan rings at Sa). */
+  readonly freq?: number;
 }
 
 export type ScoreEvent = ToneEvent | DrumEvent;
@@ -146,6 +191,21 @@ export function buildArrangement(
   const minorish = SCALES[seq.scale].minor;
   const chordSet = minorish ? MINOR_CHORDS : MAJOR_CHORDS;
   const padRoot = seq.root - 12;
+  const raga = SCALES[seq.scale].raga;
+  const tanpuraMidi = (string: 'drone' | 'sa' | 'low'): number =>
+    string === 'sa' ? seq.root : string === 'low' ? padRoot : padRoot + (raga?.drone ?? 7);
+  const pushTanpura = (string: 'drone' | 'sa' | 'low', time: number, gain: number): void => {
+    const midi = tanpuraMidi(string);
+    events.push({
+      type: 'chord',
+      time,
+      duration: 4 * unit,
+      midi,
+      freq: midiToFreq(midi),
+      gain,
+      instrument: 'tanpura',
+    });
+  };
 
   // Dynamic arc: quieter intro that builds to full, easing back on the final measure.
   // Returns 1 when structure is off or there's only one measure — the flat single-pass mix.
@@ -212,8 +272,18 @@ export function buildArrangement(
     });
   }
 
+  // --- Raga drone: the tanpura cycle replaces the chord progression (not swung) ---
+  if (raga && settings.chords && measures > 0) {
+    for (let m = 0; m < measures; m++) {
+      const dyn = measureIntensity(m);
+      for (const [idx, string] of TANPURA_CYCLE) {
+        pushTanpura(string, (m * MEASURE_UNITS + idx) * unit, TANPURA_GAIN * dyn);
+      }
+    }
+  }
+
   // --- Chords (per measure; pad voiced at root-12 + offset; not swung) ---
-  if (settings.chords && measures > 0) {
+  if (!raga && settings.chords && measures > 0) {
     for (let m = 0; m < measures; m++) {
       const chord = chordSet[m % chordSet.length]!;
       const time = m * MEASURE_UNITS * unit;
@@ -234,9 +304,36 @@ export function buildArrangement(
     }
   }
 
+  // --- Tabla (ragas, per measure, swung): the Keherwa theka with the dayan tuned to Sa.
+  // With structure: the intro keeps only the dayan (plus dha on sam) and the outro thins to
+  // dha on sam + one na. ---
+  if (raga && settings.drums && measures > 0) {
+    const sa = midiToFreq(seq.root);
+    for (let m = 0; m < measures; m++) {
+      const intro = structure && m === 0 && measures > 1;
+      const outro = structure && m === lastM && measures > 1;
+      const base = m * MEASURE_UNITS;
+      KEHERWA.forEach((strokes, idx) => {
+        if (outro && idx !== 0 && idx !== 4) return;
+        const ui = base + idx;
+        const time = ui * unit + swingOffset(ui, unit, swing);
+        for (const drum of strokes) {
+          if (intro && drum === 'ge' && idx !== 0) continue;
+          if (outro && idx === 4 && drum !== 'na') continue;
+          const accent = idx === 0;
+          events.push(
+            drum === 'na'
+              ? { type: 'drum', drum, accent, time, freq: sa }
+              : { type: 'drum', drum, accent, time },
+          );
+        }
+      });
+    }
+  }
+
   // --- Drums (per measure, swung): kick 0&4, snare 2&6, hat every idx (accent on even).
   // With structure: the intro drops the snare and the outro thins to a single kick + soft hats. ---
-  if (settings.drums && measures > 0) {
+  if (!raga && settings.drums && measures > 0) {
     for (let m = 0; m < measures; m++) {
       const intro = structure && m === 0 && measures > 1;
       const outro = structure && m === lastM && measures > 1;
@@ -276,7 +373,10 @@ export function buildArrangement(
         gain: MELODY_GAIN,
         instrument: settings.instrument,
       });
-      if (settings.chords) {
+      if (settings.chords && raga) {
+        pushTanpura('low', time, TANPURA_GAIN);
+        pushTanpura('sa', time, TANPURA_GAIN);
+      } else if (settings.chords) {
         const tonicChord = minorish ? MINOR_CHORDS[0]! : MAJOR_CHORDS[0]!;
         for (const offset of tonicChord) {
           const midi = padRoot + offset;

@@ -132,6 +132,18 @@
   text-underline-offset: 0.25rem;
   cursor: pointer;
 }
+.note-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.55rem;
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 0.85rem;
+}
+.note-names .active {
+  color: var(--accent-3);
+  font-weight: 700;
+}
 .phonetic-hint {
   margin: 0;
   color: var(--fg-dim);

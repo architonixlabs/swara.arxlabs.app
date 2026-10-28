@@ -10,6 +10,8 @@ const PRESET_DESCRIPTORS: Readonly<Record<string, string>> = {
   'Music box': 'gentle, simple chimes',
   Cinematic: 'slow, spacious synth',
   Festival: 'fast, bright marimba and drums',
+  'Raga dawn': 'morning raga on sitar and tabla',
+  'Evening flute': 'Yaman on bansuri over a tanpura',
 };
 
 export function Presets(): React.JSX.Element {
