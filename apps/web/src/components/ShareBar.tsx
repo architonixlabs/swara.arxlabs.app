@@ -1,10 +1,12 @@
 /** Copy-link + Share-card controls. The link is the playable seed; the card is the visual hook. */
 
 import { useState } from 'react';
+import { encodeTunePath } from '@swara/core';
 import {
   useStore,
   selectSequence,
   selectPartnerSequence,
+  selectShareState,
   selectShareTarget,
 } from '../state/store.js';
 import { renderShareCard } from '../viz/shareCard.js';
@@ -47,6 +49,18 @@ export function ShareBar(): React.JSX.Element {
     showToast(ok ? 'Link copied — share to reproduce this tune' : 'Copy failed — select the URL');
   };
 
+  const onEmbed = async (): Promise<void> => {
+    const state = useStore.getState();
+    const target = encodeTunePath(selectShareState(state));
+    const name = state.partnerText.trim() ? `${state.text} × ${state.partnerText}` : state.text;
+    const title = `Swara: ${name}`.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+    const html =
+      `<iframe src="${window.location.origin}/embed${target}" title="${title}" ` +
+      `width="100%" height="380" style="border:0;border-radius:16px" loading="lazy"></iframe>`;
+    const ok = await copyText(html);
+    showToast(ok ? 'Embed code copied — paste it into your page' : 'Copy failed');
+  };
+
   const onCard = async (): Promise<void> => {
     const state = useStore.getState();
     const lead = selectSequence(state);
@@ -84,6 +98,9 @@ export function ShareBar(): React.JSX.Element {
       </button>
       <button type="button" className="btn ghost" disabled={busy} onClick={() => void onCard()}>
         {busy ? 'Rendering…' : '🖼 Share card'}
+      </button>
+      <button type="button" className="btn ghost" onClick={() => void onEmbed()}>
+        {'</>'} Copy embed code
       </button>
       <small id="share-link-privacy">Links include the words you typed.</small>
     </div>

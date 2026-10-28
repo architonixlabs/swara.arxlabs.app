@@ -133,6 +133,37 @@
   text-underline-offset: 0.25rem;
   cursor: pointer;
 }
+.embed {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-3);
+}
+.embed-head {
+  display: grid;
+  gap: 0.25rem;
+}
+.embed-wordmark {
+  font: 700 1.1rem var(--font-heading);
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+.embed-title {
+  margin: 0;
+  font: 700 1.4rem var(--font-heading);
+}
+.embed-message {
+  margin: 0;
+  font-style: italic;
+  color: var(--fg-dim);
+}
+.embed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
 .gift,
 .compare {
   margin-top: var(--space-4);

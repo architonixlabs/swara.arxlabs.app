@@ -27,6 +27,17 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         categories: ['music', 'entertainment', 'utilities'],
+        // Share text from any app straight into Swara (Android/ChromeOS installed PWA).
+        share_target: {
+          action: '/share',
+          method: 'GET',
+          params: { title: 'title', text: 'text', url: 'url' },
+        },
+        shortcuts: [
+          { name: 'Surprise me', short_name: 'Surprise', url: '/?surprise=1' },
+          { name: 'Birthday song', short_name: 'Birthday', url: '/?gift=birthday' },
+          { name: 'My tunes', short_name: 'My tunes', url: '/#my-tunes' },
+        ],
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

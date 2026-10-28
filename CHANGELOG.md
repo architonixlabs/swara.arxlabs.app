@@ -5,6 +5,13 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 22 — Embed player, share target & shortcuts
+
+- **`</>` Copy embed code:** put a playable tune on a wedding site or blog — `/embed/t/…` is a
+  compact player, and only that path may be framed (ADR-0009).
+- **Share into Swara:** on Android, share any text from another app to the installed Swara app.
+- **App shortcuts:** Surprise me, Birthday song, My tunes (long-press the app icon).
+
 ### LOOP 21 — My tunes & compare names
 
 - **♡ My tunes:** save tunes on this device (no account) and reopen them later, exactly as they

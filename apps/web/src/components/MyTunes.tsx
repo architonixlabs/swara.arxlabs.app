@@ -1,5 +1,6 @@
 /** My tunes — the device-local library: reopen or forget a saved tune. */
 
+import { useEffect, useRef } from 'react';
 import { findOccasion } from '@swara/core';
 import { applyShareState, useStore } from '../state/store.js';
 
@@ -12,10 +13,20 @@ export function MyTunes(): React.JSX.Element | null {
   const library = useStore((s) => s.library);
   const removeSaved = useStore((s) => s.removeSaved);
   const showToast = useStore((s) => s.showToast);
-  if (library.length === 0) return null;
+  const sectionRef = useRef<HTMLElement>(null);
+  const hasTunes = library.length > 0;
+
+  // The "My tunes" app shortcut (/#my-tunes): the section only exists after render.
+  useEffect(() => {
+    if (hasTunes && window.location.hash === '#my-tunes') {
+      sectionRef.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [hasTunes]);
+
+  if (!hasTunes) return null;
 
   return (
-    <section className="my-tunes" id="my-tunes" aria-labelledby="my-tunes-title">
+    <section ref={sectionRef} className="my-tunes" id="my-tunes" aria-labelledby="my-tunes-title">
       <h2 id="my-tunes-title">My tunes</h2>
       <p className="my-tunes-note">Saved on this device only.</p>
       <ul>
