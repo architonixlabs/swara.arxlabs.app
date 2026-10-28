@@ -14,11 +14,17 @@ fn swara_save_audio(
     bytes: Vec<u8>,
 ) -> Result<Option<String>, String> {
     let ext = filename.rsplit('.').next().unwrap_or("bin").to_string();
+    let kind = match ext.as_str() {
+        "mp4" | "webm" => "Video",
+        "png" => "Image",
+        "mid" => "MIDI",
+        _ => "Audio",
+    };
     let chosen = app
         .dialog()
         .file()
         .set_file_name(&filename)
-        .add_filter("Audio", &[ext.as_str()])
+        .add_filter(kind, &[ext.as_str()])
         .blocking_save_file();
 
     match chosen {

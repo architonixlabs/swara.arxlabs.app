@@ -9,15 +9,18 @@
  */
 
 export * from './theory.js';
+export * from './indic.js';
 export * from './sequence.js';
 export * from './arrangement.js';
 export * from './encode-wav.js';
 export * from './encode-mp3.js';
 export * from './share.js';
+export * from './occasion.js';
+export * from './encode-midi.js';
 
 /** Package identity, used by smoke tests and diagnostics. */
 export const CORE_NAME = '@swara/core' as const;
-export const CORE_VERSION = '0.0.0' as const;
+export const CORE_VERSION = '1.0.0' as const;
 
 export interface CoreInfo {
   readonly name: typeof CORE_NAME;

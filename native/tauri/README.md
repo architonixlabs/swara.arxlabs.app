@@ -1,40 +1,30 @@
-# native/tauri — Windows (and macOS/Linux) desktop shell
+# native/tauri — Windows, macOS, and Linux desktop shell
 
-Tauri 2 wraps the **same built web app** (`apps/web/dist`) into a native desktop app with a
-native save dialog and an MSI/NSIS installer. The web app is the single UI; the platform layer
-([`apps/web/src/platform/index.ts`](../../apps/web/src/platform/index.ts)) detects the Tauri
-runtime (`window.__TAURI__`, enabled by `withGlobalTauri`) and routes saves to the Rust
-`swara_save_audio` command.
+Tauri 2 wraps the shared `apps/web/dist` UI and exposes one capability-scoped Rust command,
+`swara_save_audio`, for the native save dialog.
 
-## Status (LOOP 8)
+## Committed build inputs
 
-Scaffolded and code-complete; **the `tauri build` step is BLOCKED on this host** (no Rust/cargo —
-BLOCKERS #2). Everything that doesn't need the Rust toolchain is in place:
+- `Cargo.toml`, `build.rs`, and `src/main.rs` define one binary target; there is no orphan library
+  target.
+- `tauri.conf.json` uses the supported bundle set for each host (`targets: "all"`) and includes
+  PNG, Windows ICO, and macOS ICNS icons.
+- The production CSP allows only bundled/custom-protocol content, Tauri IPC, local fonts/styles,
+  and the blob/data URLs required by generated audio/cards. Remote scripts and network origins are
+  not allowed.
+- `capabilities/default.json` limits the main window to core and dialog permissions.
 
-- `src-tauri/tauri.conf.json` — `frontendDist → apps/web/dist`, `withGlobalTauri`, window chrome,
-  MSI + NSIS bundle targets, `beforeBuildCommand` builds the web app first.
-- `src-tauri/Cargo.toml`, `build.rs`, `src/main.rs` — the `swara_save_audio` command (native save
-  dialog via `tauri-plugin-dialog` → write bytes → return path).
-- `src-tauri/capabilities/default.json` — `core:default` + `dialog:default` for the main window.
-- `src-tauri/icons/` — seeded from the brand PNGs (run `pnpm icon` to generate the full set incl.
-  `icon.ico`).
-
-## Build (on a machine with Rust)
+## Build and verify
 
 ```bash
-# install Rust: https://rustup.rs  → rustup default stable
-cd native/tauri
 pnpm install
-pnpm icon                 # generate the full icon set (incl. icon.ico) from the brand PNG
-pnpm build                # builds the web app, then produces a Windows MSI/NSIS installer
-# or: pnpm dev            # live desktop dev against the Vite dev server
+pnpm build:core
+pnpm --filter @swara/web build
+pnpm --filter @swara/native-tauri check
+pnpm --filter @swara/native-tauri build
 ```
 
-## Acceptance (LOOP 8) — status
-
-| Criterion | Status |
-|-----------|--------|
-| `tauri build` produces a Windows installer | ⛔ BLOCKED — no Rust/cargo on build host (BLOCKERS #2) |
-| App plays audio on Windows | ✅ shared web engine (runs in the WebView2 webview) |
-| Exports on Windows (native save dialog) | ✅ `swara_save_audio` Rust command + platform-layer wiring (code complete) |
-| Window chrome + icon | ✅ configured; icons seeded (`pnpm icon` finalises `.ico`) |
+The normal CI gate runs `cargo check` on Linux with the required WebKit packages. Tagged native
+releases build the compatible formats on Windows, macOS, and Linux. This Windows workstation does
+not currently have Rust, so the Rust compile and installers remain toolchain-blocked locally rather
+than being claimed as locally verified.

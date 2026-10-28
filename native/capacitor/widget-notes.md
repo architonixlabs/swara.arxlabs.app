@@ -28,9 +28,10 @@ the macOS build host:
 
 This is documented rather than built — no Xcode on the Windows host (BLOCKERS #4).
 
-## Android quick-tile / ringtone — implemented + documented
+## Android quick-tile / ringtone
 
-- "Set as ringtone" is the existing custom Ringtone plugin (`plugins/ringtone`, LOOP 6).
+- "Set as ringtone" is the integrated custom Ringtone plugin (`plugins/ringtone`, LOOP 6); its
+  Android library is compiled by CI, while consent/device behavior still needs real-device testing.
 - An optional **Quick Settings tile** that plays "today's name" is a small `TileService` —
   documented here; build it alongside the Android target (BLOCKERS #3).
 
@@ -39,6 +40,6 @@ This is documented rather than built — no Xcode on the Windows host (BLOCKERS 
 | Criterion | Status |
 |-----------|--------|
 | Haptics on each note (device) | ✅ shipped (Capacitor Haptics + Web Vibration fallback) + toggle |
-| iOS home-screen widget | ⛔ scaffolded/documented — needs macOS + Xcode (BLOCKERS #4) |
-| Ringtone (Android intent / iOS GarageBand) | ✅ from LOOP 6/7 |
+| iOS home-screen widget | 📄 concept only — no WidgetKit target is committed |
+| Ringtone (Android default / iOS GarageBand) | ⚠️ code/guide shipped; Android device verification pending |
 | Android quick-tile | 📄 documented — build with the Android target (BLOCKERS #3) |

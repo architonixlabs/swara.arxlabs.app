@@ -36,13 +36,16 @@ export function singlePassDuration(score: Score): number {
   return score.durationSec + RENDER_TAIL;
 }
 
-/** Render one pass (+ tail) to interleaved channel data. */
-export async function renderScorePcm(score: Score): Promise<Float32Array[]> {
-  const total = singlePassDuration(score);
-  const buffer = await render(total, (ctx) => {
+/** Render one pass (+ tail) to an AudioBuffer — the soundtrack shared by WAV/MP3/video. */
+export async function renderScoreBuffer(score: Score): Promise<AudioBuffer> {
+  return render(singlePassDuration(score), (ctx) => {
     scheduleScore(ctx, score, ctx.destination, 0);
   });
-  return channelsOf(buffer);
+}
+
+/** Render one pass (+ tail) to interleaved channel data. */
+export async function renderScorePcm(score: Score): Promise<Float32Array[]> {
+  return channelsOf(await renderScoreBuffer(score));
 }
 
 /** Render one pass to a WAV byte buffer. */

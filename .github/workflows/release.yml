@@ -45,6 +45,7 @@ jobs:
   tauri:
     name: tauri · ${{ matrix.os }}
     if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
+    needs: web
     strategy:
       fail-fast: false
       matrix:
@@ -63,24 +64,32 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: pnpm install --frozen-lockfile
-      - name: Install Tauri shell deps
-        working-directory: native/tauri
-        run: pnpm install
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: native/tauri
           tagName: ${{ github.ref_name }}
           releaseName: 'Swara ${{ github.ref_name }}'
-          releaseDraft: true
-          # Windows code-signing + macOS notarization secrets are documented in RELEASING.md.
+          releaseDraft: false
 
   # ---- Android APK (Capacitor) ----
   android:
     name: android · APK
     if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
+    needs: web
     runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      SWARA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      SWARA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      SWARA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -92,23 +101,49 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Capacitor sync + assemble
-        working-directory: native/capacitor
+      - run: pnpm --filter @swara/capacitor-ringtone build
+      - name: Validate Android signing secrets
+        shell: bash
         run: |
-          pnpm install
-          pnpm exec cap add android || true
+          for name in ANDROID_KEYSTORE SWARA_KEYSTORE_PASSWORD SWARA_KEY_ALIAS SWARA_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required Android signing secret: $name" >&2
+              exit 1
+            fi
+          done
+      - name: Decode Android keystore
+        shell: bash
+        run: |
+          echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/swara-release.jks"
+          echo "SWARA_KEYSTORE_PATH=$RUNNER_TEMP/swara-release.jks" >> "$GITHUB_ENV"
+      - name: Capacitor sync + signed assemble
+        working-directory: native/capacitor
+        env:
+          SWARA_VERSION: ${{ github.ref_name }}
+          SWARA_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          pnpm exec cap add android
           pnpm exec cap sync android
+          SWARA_VERSION="${SWARA_VERSION#v}" pnpm configure:android-release
           cd android && ./gradlew assembleRelease
       - uses: softprops/action-gh-release@v2
         with:
           files: native/capacitor/android/app/build/outputs/apk/release/*.apk
-          draft: true
+          fail_on_unmatched_files: true
 
-  # ---- iOS archive (Capacitor) — requires Apple signing secrets (see RELEASING.md) ----
+  # ---- iOS archive (Capacitor) — separately gated because it requires App Store credentials ----
   ios:
     name: ios · archive
-    if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
+    if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' && vars.ENABLE_IOS_RELEASE == 'true' }}
+    needs: web
     runs-on: macos-latest
+    env:
+      IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_DISTRIBUTION_CERTIFICATE }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_SIGNING_IDENTITY: ${{ secrets.IOS_SIGNING_IDENTITY }}
+      IOS_BUNDLE_ID: com.architonixlabs.swara
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -117,10 +152,98 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Capacitor sync (iOS)
+      - run: pnpm --filter @swara/capacitor-ringtone build
+      - name: Validate iOS signing secrets
+        shell: bash
+        run: |
+          for name in IOS_CERTIFICATE_BASE64 IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE_BASE64 IOS_TEAM_ID IOS_SIGNING_IDENTITY; do
+            if [ -z "${!name}" ]; then
+              echo "Missing required iOS signing secret: $name" >&2
+              exit 1
+            fi
+          done
+      - name: Install iOS signing identity and provisioning profile
+        shell: bash
+        run: |
+          CERTIFICATE_PATH="$RUNNER_TEMP/distribution.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          PROFILE_PLIST="$RUNNER_TEMP/profile.plist"
+          KEYCHAIN_PATH="$RUNNER_TEMP/swara-signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+
+          echo "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$CERTIFICATE_PATH"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERTIFICATE_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+
+          echo "IOS_KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+          echo "IOS_PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+      - name: Generate and configure the iOS app
         working-directory: native/capacitor
         run: |
-          pnpm install
-          pnpm exec cap add ios || true
+          pnpm exec cap add ios
           pnpm exec cap sync ios
-      - run: echo "iOS archive requires Apple signing secrets — see RELEASING.md"
+          pnpm configure:ios-audio
+      - name: Archive and export signed iOS app
+        shell: bash
+        working-directory: native/capacitor
+        env:
+          SWARA_VERSION: ${{ github.ref_name }}
+          SWARA_BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          VERSION="${SWARA_VERSION#v}"
+          ARCHIVE_PATH="$RUNNER_TEMP/Swara.xcarchive"
+          EXPORT_PATH="$RUNNER_TEMP/Swara-export"
+          EXPORT_OPTIONS="$RUNNER_TEMP/ExportOptions.plist"
+
+          /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' "$EXPORT_OPTIONS"
+          /usr/libexec/PlistBuddy -c 'Add :signingStyle string manual' "$EXPORT_OPTIONS"
+          /usr/libexec/PlistBuddy -c "Add :teamID string $IOS_TEAM_ID" "$EXPORT_OPTIONS"
+          /usr/libexec/PlistBuddy -c "Add :signingCertificate string $IOS_SIGNING_IDENTITY" "$EXPORT_OPTIONS"
+          /usr/libexec/PlistBuddy -c 'Add :provisioningProfiles dict' "$EXPORT_OPTIONS"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$IOS_BUNDLE_ID string $IOS_PROFILE_NAME" "$EXPORT_OPTIONS"
+
+          xcodebuild archive \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE_PATH" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            CODE_SIGN_IDENTITY="$IOS_SIGNING_IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_NAME" \
+            PRODUCT_BUNDLE_IDENTIFIER="$IOS_BUNDLE_ID" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$SWARA_BUILD_NUMBER"
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_PATH" \
+            -exportOptionsPlist "$EXPORT_OPTIONS"
+
+          ditto -c -k --sequesterRsrc --keepParent "$ARCHIVE_PATH" "$RUNNER_TEMP/swara-ios-${SWARA_VERSION}.xcarchive.zip"
+          cp "$EXPORT_PATH"/*.ipa "$RUNNER_TEMP/swara-ios-${SWARA_VERSION}.ipa"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ runner.temp }}/swara-ios-${{ github.ref_name }}.ipa
+            ${{ runner.temp }}/swara-ios-${{ github.ref_name }}.xcarchive.zip
+          fail_on_unmatched_files: true
+      - name: Remove temporary signing keychain
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if [ -n "${IOS_KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$IOS_KEYCHAIN_PATH" || true
+          fi

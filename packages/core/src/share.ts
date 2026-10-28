@@ -7,6 +7,7 @@
 import type { ScaleName, Instrument } from './index.js';
 import { SCALE_NAMES, KEY_ROOTS, DEFAULT_KEY, DEFAULT_SCALE } from './theory.js';
 import { INSTRUMENTS, DEFAULT_INSTRUMENT } from './arrangement.js';
+import { isOccasionId, MAX_GIFT_MESSAGE_LENGTH, type OccasionId } from './occasion.js';
 
 /** The shareable tune state (UI-facing values: root MIDI + swing percent). */
 export interface ShareState {
@@ -26,6 +27,10 @@ export interface ShareState {
   swingPercent: number;
   /** Song structure (intro→build→resolve). */
   structure: boolean;
+  /** Gift: the occasion it celebrates (presentation only — never changes the notes). */
+  occasion?: OccasionId;
+  /** Gift: a short dedication shown with the tune (≤ 80 characters). */
+  message?: string;
 }
 
 /** Wire shape, per §4: short keys to keep links compact. `x` is optional for back-compat. */
@@ -42,6 +47,58 @@ interface Wire {
   s: number;
   x?: boolean | undefined;
   t2?: string | undefined;
+  /** Gift occasion id (unknown ids are ignored, so newer links still play). */
+  o?: string | undefined;
+  /** Gift message. */
+  g?: string | undefined;
+}
+
+/** Public tune-setting bounds, matching the web controls/store contract. */
+export const MIN_TEMPO = 40;
+export const MAX_TEMPO = 220;
+export const MIN_SWING_PERCENT = 0;
+export const MAX_SWING_PERCENT = 36;
+export const MAX_SHARE_TEXT_LENGTH = 120;
+
+const VALID_ROOTS: readonly number[] = Object.values(KEY_ROOTS);
+
+function clampRounded(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function finiteNumber(value: string): number | null {
+  if (value.trim() === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeTempo(value: number): number {
+  return clampRounded(value, MIN_TEMPO, MAX_TEMPO);
+}
+
+function normalizeSwingPercent(value: number): number {
+  return clampRounded(value, MIN_SWING_PERCENT, MAX_SWING_PERCENT);
+}
+
+function normalizeRoot(value: number): number {
+  return Number.isFinite(value) && VALID_ROOTS.includes(value) ? value : KEY_ROOTS[DEFAULT_KEY];
+}
+
+function normalizeText(value: string): string {
+  return value.slice(0, MAX_SHARE_TEXT_LENGTH);
+}
+
+function normalizeMessage(value: string): string {
+  return value.slice(0, MAX_GIFT_MESSAGE_LENGTH).trim();
+}
+
+/** The optional gift keys, present only when set (so plain tunes keep their exact shape). */
+function giftOf(occasion: unknown, message: unknown): Pick<ShareState, 'occasion' | 'message'> {
+  const msg = typeof message === 'string' ? normalizeMessage(message) : '';
+  return {
+    ...(isOccasionId(occasion) ? { occasion } : {}),
+    ...(msg ? { message: msg } : {}),
+  };
 }
 
 // Manual UTF-8 ↔ bytes so `core` stays lib-free (no `dom`/`node` types for TextEncoder).
@@ -130,6 +187,8 @@ export function encodeShareHash(state: ShareState): string {
     s: state.swingPercent,
     x: state.structure,
     t2: state.partnerText || undefined,
+    o: state.occasion,
+    g: state.message || undefined,
   };
   const json = JSON.stringify(wire);
   return `?s=${bytesToBase64Url(utf8Encode(json))}`;
@@ -144,7 +203,8 @@ function isInstrument(v: unknown): v is Instrument {
 
 /**
  * Decode a `?s=…` query (or a full URL, or a legacy `#s=` link) back into a ShareState.
- * Returns `null` if absent or malformed. Validates enums and clamps nothing (caller clamps).
+ * Returns `null` if absent or malformed. Validates enums/numeric finiteness and normalizes public
+ * numeric settings to the same integer bounds enforced by the UI store.
  */
 export function decodeShareHash(hashOrUrl: string): ShareState | null {
   const match = /[?#&]s=([A-Za-z0-9\-_]+)/.exec(hashOrUrl);
@@ -157,31 +217,35 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       !isScaleName(wire.m) ||
       typeof wire.k !== 'number' ||
       typeof wire.b !== 'number' ||
+      !Number.isFinite(wire.b) ||
       !isInstrument(wire.i) ||
       typeof wire.c !== 'boolean' ||
       typeof wire.d !== 'boolean' ||
       typeof wire.h !== 'boolean' ||
       typeof wire.l !== 'boolean' ||
       typeof wire.s !== 'number' ||
+      !Number.isFinite(wire.s) ||
       (wire.x !== undefined && typeof wire.x !== 'boolean') ||
-      (wire.t2 !== undefined && typeof wire.t2 !== 'string')
+      (wire.t2 !== undefined && typeof wire.t2 !== 'string') ||
+      (wire.g !== undefined && typeof wire.g !== 'string')
     ) {
       return null;
     }
     return {
-      text: wire.t,
-      partnerText: wire.t2 ?? '',
+      text: normalizeText(wire.t),
+      partnerText: normalizeText(wire.t2 ?? ''),
       scale: wire.m,
-      root: wire.k,
-      tempo: wire.b,
+      root: normalizeRoot(wire.k),
+      tempo: normalizeTempo(wire.b),
       instrument: wire.i,
       chords: wire.c,
       drums: wire.d,
       harmony: wire.h,
       loop: wire.l,
-      swingPercent: wire.s,
+      swingPercent: normalizeSwingPercent(wire.s),
       // Back-compat: links predating song structure default it on.
       structure: wire.x ?? true,
+      ...giftOf(wire.o, wire.g),
     };
   } catch {
     return null;
@@ -233,6 +297,8 @@ export function encodeTunePath(s: ShareState): string {
   if (s.harmony !== DEFAULT_SHARE.harmony) d.push(`harmony=${b01(s.harmony)}`);
   if (s.structure !== DEFAULT_SHARE.structure) d.push(`struct=${b01(s.structure)}`);
   if (s.loop !== DEFAULT_SHARE.loop) d.push(`loop=${b01(s.loop)}`);
+  if (s.occasion) d.push(`for=${s.occasion}`);
+  if (s.message) d.push(`msg=${encodeURIComponent(s.message)}`);
   if (d.length > 0) path += `/~${d.join(',')}`;
 
   return path;
@@ -244,17 +310,22 @@ function applyDelta(out: ShareState, token: string): void {
     if (eq < 0) continue;
     const k = pair.slice(0, eq);
     const v = safeDecode(pair.slice(eq + 1));
-    const n = Number.parseInt(v, 10);
+    const n = finiteNumber(v);
+    const integer = Number.parseInt(v, 10);
     if (k === 'scale' && isScaleName(v)) out.scale = v;
     else if (k === 'inst' && isInstrument(v)) out.instrument = v;
-    else if (k === 'key' && Number.isFinite(n)) out.root = n;
-    else if (k === 'bpm' && Number.isFinite(n)) out.tempo = n;
-    else if (k === 'swing' && Number.isFinite(n)) out.swingPercent = n;
+    else if (k === 'key' && Number.isFinite(integer)) out.root = normalizeRoot(integer);
+    else if (k === 'bpm' && n !== null) out.tempo = normalizeTempo(n);
+    else if (k === 'swing' && n !== null) out.swingPercent = normalizeSwingPercent(n);
     else if (k === 'chords') out.chords = v === '1';
     else if (k === 'drums') out.drums = v === '1';
     else if (k === 'harmony') out.harmony = v === '1';
     else if (k === 'struct') out.structure = v === '1';
     else if (k === 'loop') out.loop = v === '1';
+    else if (k === 'for' || k === 'msg') {
+      const gift = k === 'for' ? giftOf(v, undefined) : giftOf(undefined, v);
+      Object.assign(out, gift);
+    }
   }
 }
 
@@ -268,13 +339,13 @@ export function decodeTunePath(hashOrUrl: string): ShareState | null {
   if (!m) return null;
   const segs = m[1]!.split('/').filter((seg) => seg.length > 0);
   if (segs.length === 0) return null;
-  const text = safeDecode(segs[0]!);
+  const text = normalizeText(safeDecode(segs[0]!));
   if (text.trim() === '') return null;
 
   const out: ShareState = { ...DEFAULT_SHARE, text, partnerText: '' };
   for (const seg of segs.slice(1)) {
     if (seg.startsWith('~')) applyDelta(out, seg.slice(1));
-    else out.partnerText = safeDecode(seg);
+    else out.partnerText = normalizeText(safeDecode(seg));
   }
   return out;
 }

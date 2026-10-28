@@ -15,7 +15,15 @@ test('load → type → play → settings change (LOOP 3 smoke)', async ({ page 
   await expect(input).toHaveValue('Ada Lovelace');
 
   // The melodic-circuit visualization renders for the input.
-  await expect(page.getByRole('img', { name: /Melodic circuit/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: /Melodic circuit/ })).toBeVisible();
+
+  // The circuit is an instrument: one tab stop enters it, arrows move, and Space auditions.
+  const nodes = page.locator('.circuit-node');
+  await nodes.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(nodes.nth(1)).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.glyph.active')).toHaveCount(1);
 
   // Play (user gesture unlocks audio).
   const play = page.getByRole('button', { name: 'Play' });
@@ -23,12 +31,13 @@ test('load → type → play → settings change (LOOP 3 smoke)', async ({ page 
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
 
   // Change a setting mid-play — must not crash and must restart cleanly.
+  await page.getByText('Fine-tune', { exact: true }).click();
   await page.getByLabel('Mood').selectOption('lydian');
   await page.getByLabel('Key').selectOption('A');
 
   // Stop.
   await page.getByRole('button', { name: 'Stop' }).click();
-  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 
   expect(errors, `page errors: ${errors.join('\n')}`).toEqual([]);
 });

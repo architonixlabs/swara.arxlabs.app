@@ -1,8 +1,8 @@
 # Architecture
 
-Swara is a **local-first, offline** app with no runtime backend. The engine is Web Audio +
-Canvas, so the **web build is the engine for every platform**; native targets wrap the same
-compiled `dist/`.
+Swara is a **local-first, offline-capable** app. The engine is Web Audio + Canvas, so the **web
+build is the engine for every platform**; native targets wrap the same compiled `dist/`. Hosted web
+deployments also run a small Open-Graph/counter service; core music generation never depends on it.
 
 ```
                        ┌──────────────────────────┐
@@ -31,8 +31,9 @@ compiled `dist/`.
    `core` output, so the UI never re-implements music theory.
 2. **Determinism is sacred.** Identical input + settings ⇒ identical audio bytes. Guarded by
    golden tests from LOOP 2 onward.
-3. **Offline / local-first / no telemetry.** No CDN runtime dependency for core function
-   (`lamejs` is vendored). PWA caches the engine + encoder.
+3. **Offline / local-first / data minimisation.** No CDN or backend is required for core function
+   (`lamejs` is vendored). The PWA caches the engine + encoder. Hosted counters store only two
+   aggregate integers; the coarse operations log excludes client identifiers and tune content.
 4. **One UI, four shells.** Capacitor and Tauri wrap the exact `apps/web` build.
 
 ## Package boundaries
@@ -46,7 +47,8 @@ compiled `dist/`.
 ## Build flow
 
 `pnpm build` → `tsc` emits `packages/core` to `dist/` (with `.d.ts`) → `apps/web` typechecks
-and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`.
+and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells consume
+`apps/web/dist`.
 
 ## Determinism & testing strategy
 
@@ -59,13 +61,17 @@ and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`
 
 **`packages/core` (pure, Node-tested):**
 
-- `theory.ts` — scales, key roots, `midiToFreq`, note labelling.
+- `theory.ts` — 8 scales + 7 ragas (with tanpura tuning), 12 key roots, `midiToFreq`, note
+  labelling, sargam (`sargamName`/`sargamLabel`) and treble-staff placement (`staffNote`).
+- `indic.ts` — code-point-level romanizer for nine Indic scripts (ISCII offsets, schwa deletion),
+  so Indic text plays its phonetic spelling (ADR-0005).
 - `sequence.ts` — `buildSequence(text, scale, root)`: text → note/rest model (smoothing, clamp,
   diatonic-third harmony, vowel/consonant/rest rhythm units). Tempo-free; golden-tested.
 - `arrangement.ts` — `buildArrangement(sequence, settings)` → `Score`: time-ordered melody /
   harmony / chord / drum events (8-unit measures, swing, mood-driven chord set).
 - `encode-wav.ts` / `encode-mp3.ts` — pure 16-bit WAV and 128 kbps MP3 (vendored
-  `@breezystack/lamejs`, ADR-0003).
+  `@breezystack/lamejs`, ADR-0003). `encode-midi.ts` — format-1 Standard MIDI File (ADR-0007).
+- `occasion.ts` — gift occasions (presentation only; never changes the notes).
 - `share.ts` — portable `?s=…` deep-link codec (clean query, no `#`; hand-rolled UTF-8 + base64url; also decodes legacy `#s=` links).
 
 **`apps/web` (Web-Audio + React):**
@@ -75,7 +81,12 @@ and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`
 - `audio/LiveEngine.ts` — `AudioContext` ownership, unlock-on-gesture, play/stop/loop, ribbon
   highlight. `audio/offlineRender.ts` — `OfflineAudioContext` WAV/MP3 + ringtone loop & fade.
 - `state/store.ts` (Zustand) derives the `Score`; `viz/PianoRoll.tsx` canvas; `components/*`;
-  `hooks/useShareSync.ts`; `platform/index.ts` (web/Android/iOS/Tauri save dispatch); `io/download.ts`.
+  `hooks/useShareSync.ts` (deep links, PWA share target, shortcuts); `platform/index.ts`
+  (web/Android/iOS/Tauri save dispatch); `io/download.ts`, `io/print.ts`.
+- `video/recordVideo.ts` — portrait MP4/WebM via `MediaRecorder` over the offline render
+  (ADR-0008). `viz/keepsake.ts` — A4 keepsake with staff, sargam and QR (ADR-0010).
+- `state/library.ts` — device-local "My tunes". `components/Embed.tsx` — `/embed/t/…` player
+  (ADR-0009). `i18n/` — typed English/Hindi dictionary (ADR-0011).
 
 **`native/*`:** Capacitor (Android + iOS, custom Ringtone plugin) and Tauri 2 (Windows desktop,
 `swara_save_audio`) — each wraps `apps/web/dist`. See `docs/adr/` for boundary decisions
@@ -83,17 +94,18 @@ and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`
 
 ## Testing (as built)
 
-- **Unit** (Vitest): theory + pure helpers, all of `core` logic (63 tests).
+- **Unit/service**: 190 Vitest core tests plus 8 dependency-free Node tests for the OG service.
 - **Golden** (Vitest): fixed input/settings → exact MIDI/duration arrays; byte-exact encoders.
 - **E2E** (Playwright): smoke, export (≤1-LSB render determinism, WAV duration, MP3 sync,
   ringtone length), share deep-link, ringtone guide, and an axe a11y + perf scan.
-- **CI** runs typecheck + lint + test + web build + e2e on every push; tags cut all artifacts.
+- **CI** runs audit + format + typecheck + lint + test + web/OG build + e2e, Android debug compile,
+  and Tauri `cargo check` on every push; tags cut credential-enabled artifacts.
 
 ## Performance budgets (LOOP 10)
 
-| Budget                                                      | Target   | Result                                                                                |
-| ----------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
-| First interaction (mid-range mobile)                        | < 2.5 s  | ✅ `domInteractive` + FCP asserted < 2.5 s in e2e; web bundle ≈ 208 KB (≈ 66 KB gzip) |
-| No audio glitching at 120-char input + drums/harmony/chords | hold     | ✅ events pre-scheduled on the audio clock (no per-frame work)                        |
-| Piano-roll                                                  | 60 fps   | ✅ canvas redraws only on state change; DPR-aware, no layout thrash                   |
-| Offline / no telemetry                                      | required | ✅ PWA precache; no network at runtime; no analytics                                  |
+| Budget                                                      | Target   | Result                                                                              |
+| ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| First interaction (mid-range mobile)                        | < 2.5 s  | ✅ `domInteractive` + FCP asserted < 2.5 s in e2e; main JS ≈ 403 KB (≈ 134 KB gzip) |
+| No audio glitching at 120-char input + drums/harmony/chords | hold     | ✅ events pre-scheduled on the audio clock (no per-frame work)                      |
+| Piano-roll                                                  | 60 fps   | ✅ canvas redraws only on state change; DPR-aware, no layout thrash                 |
+| Offline core function / minimised hosted operations data    | required | ✅ PWA precache; aggregate counters + anonymous coarse routes only                  |

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import './styles/fonts.js';
 import './styles/tokens.css';
 import { App } from './App.js';
+import { Embed } from './components/Embed.js';
+import './styles/app.css';
 import './testApi.js';
 
 const rootEl = document.getElementById('root');
@@ -11,7 +13,5 @@ if (!rootEl) {
 }
 
 createRoot(rootEl).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+  <StrictMode>{window.location.pathname.startsWith('/embed/') ? <Embed /> : <App />}</StrictMode>,
 );

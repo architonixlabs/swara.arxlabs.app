@@ -5,9 +5,14 @@
 
 import { create } from 'zustand';
 import { CURATED, findPreset } from './presets.js';
+import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
+import { initialLang, rememberLang, type Lang } from '../i18n/lang.js';
 import {
   buildSequence,
   buildArrangement,
+  isRaga,
+  findOccasion,
+  type OccasionId,
   encodeTunePath,
   DEFAULT_SHARE,
   KEY_ROOTS,
@@ -36,7 +41,11 @@ const DEFAULT_SETTINGS = {
   loop: DEFAULT_SHARE.loop,
 } as const;
 
-export type RingtoneLength = 15 | 25 | 30;
+/** Ringtone lengths in seconds; 5 is a short alert/notification tone. */
+export type RingtoneLength = 5 | 15 | 25 | 30;
+
+/** How note names are shown: hidden, Western letters (C4) or Indian sargam (Sa Re Ga). */
+export type Notation = 'off' | 'western' | 'sargam';
 
 export interface SwaraState {
   // Inputs
@@ -56,6 +65,18 @@ export interface SwaraState {
   loop: boolean;
   /** Device-local: pulse a light haptic on each note (not part of the shared tune). */
   haptics: boolean;
+  /** Device-local: note-name display. Choosing a raga switches it on as sargam when off. */
+  notation: Notation;
+  /** Device-local: sound each new note while typing. */
+  typingSound: boolean;
+  /** Gift: the occasion this tune celebrates (shared; presentation only). */
+  occasion: OccasionId | null;
+  /** Gift: a short dedication (shared). */
+  message: string;
+  /** Device-local library ("My tunes"). */
+  library: SavedTune[];
+  /** Device-local UI language. */
+  lang: Lang;
   ringtoneLength: RingtoneLength;
 
   // Transient UI
@@ -79,6 +100,15 @@ export interface SwaraState {
   setStructure: (on: boolean) => void;
   setLoop: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
+  setNotation: (notation: Notation) => void;
+  setTypingSound: (on: boolean) => void;
+  /** Choose an occasion (applying its vibe), or clear it with null. */
+  setOccasion: (occasion: OccasionId | null) => void;
+  setMessage: (message: string) => void;
+  /** Save the current tune to My tunes (moves it to the top if already saved). */
+  saveCurrent: () => void;
+  removeSaved: (path: string) => void;
+  setLang: (lang: Lang) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
@@ -102,18 +132,33 @@ const NAMES: readonly string[] = [
   'Diego Marquez',
 ];
 
+const INITIAL_LANG = initialLang();
+if (typeof document !== 'undefined') document.documentElement.lang = INITIAL_LANG;
+
+/** A raga reads naturally in sargam: switch note names on (once) when they are hidden. */
+function notationFor(scale: ScaleName, current: Notation): Notation {
+  return current === 'off' && isRaga(scale) ? 'sargam' : current;
+}
+
 /** Pick a deterministic-enough element without Math.random at module load. */
 function pick<T>(arr: readonly T[]): T {
   const i = Math.floor(Math.random() * arr.length) % arr.length;
   return arr[i]!;
 }
 
-export const useStore = create<SwaraState>((set) => ({
-  // Default chosen by scripts/pick-melody.mjs — resolves to the tonic with a singable arc.
-  text: 'Moonlight spills across the quiet sea',
+export const useStore = create<SwaraState>((set, get) => ({
+  // Begin with a real invitation, not a house-authored tune masquerading as the user's work.
+  text: '',
   partnerText: '',
   ...DEFAULT_SETTINGS,
-  haptics: true,
+  // Sensory output should be explicitly chosen, never sprung on a first-time listener.
+  haptics: false,
+  notation: 'off',
+  typingSound: false,
+  occasion: null,
+  message: '',
+  library: loadLibrary(),
+  lang: INITIAL_LANG,
   ringtoneLength: 25,
 
   playing: false,
@@ -123,7 +168,7 @@ export const useStore = create<SwaraState>((set) => ({
 
   setText: (text) => set({ text }),
   setPartnerText: (partnerText) => set({ partnerText }),
-  setScale: (scale) => set({ scale }),
+  setScale: (scale) => set((s) => ({ scale, notation: notationFor(scale, s.notation) })),
   setKey: (key) => set({ key }),
   setInstrument: (instrument) => set({ instrument }),
   setTempo: (tempo) => set({ tempo: Math.min(220, Math.max(40, Math.round(tempo))) }),
@@ -135,6 +180,19 @@ export const useStore = create<SwaraState>((set) => ({
   setStructure: (structure) => set({ structure }),
   setLoop: (loop) => set({ loop }),
   setHaptics: (haptics) => set({ haptics }),
+  setNotation: (notation) => set({ notation }),
+  setTypingSound: (typingSound) => set({ typingSound }),
+  setOccasion: (occasion) => {
+    set({ occasion });
+    if (occasion) get().applyPreset(findOccasion(occasion).vibe);
+  },
+  setMessage: (message) => set({ message }),
+  saveCurrent: () => set((s) => ({ library: addToLibrary(s.library, selectShareState(s)) })),
+  removeSaved: (path) => set((s) => ({ library: removeFromLibrary(s.library, path) })),
+  setLang: (lang) => {
+    rememberLang(lang);
+    set({ lang });
+  },
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),
@@ -164,7 +222,8 @@ export const useStore = create<SwaraState>((set) => ({
   applyPreset: (name) => {
     const p = findPreset(name);
     if (!p) return;
-    set({
+    set((s) => ({
+      notation: notationFor(p.scale, s.notation),
       scale: p.scale,
       key: p.key,
       instrument: p.instrument,
@@ -174,7 +233,7 @@ export const useStore = create<SwaraState>((set) => ({
       drums: p.drums,
       harmony: p.harmony,
       structure: p.structure,
-    });
+    }));
   },
   hydrate: (partial) => set(partial),
 }));
@@ -211,6 +270,8 @@ export function selectShareState(state: SwaraState): ShareState {
     loop: state.loop,
     swingPercent: state.swingPercent,
     structure: state.structure,
+    ...(state.occasion ? { occasion: state.occasion } : {}),
+    ...(state.message.trim() ? { message: state.message.trim() } : {}),
   };
 }
 
@@ -238,6 +299,8 @@ export function applyShareState(s: ShareState): void {
     loop: s.loop,
     swingPercent: s.swingPercent,
     structure: s.structure,
+    occasion: s.occasion ?? null,
+    message: s.message ?? '',
   });
 }
 

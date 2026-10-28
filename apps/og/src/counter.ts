@@ -4,13 +4,9 @@
  * so it survives restarts. This is a global counter, not user tracking.
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readCounts, writeCountsAtomic, type Counts } from './counter-store.js';
 
-export interface Counts {
-  visits: number;
-  plays: number;
-}
+export type { Counts } from './counter-store.js';
 
 const FILE = process.env.COUNTER_FILE ?? '/data/counter.json';
 
@@ -19,20 +15,16 @@ let dirty = false;
 
 function load(): void {
   try {
-    if (existsSync(FILE)) {
-      const parsed = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Counts>;
-      counts = { visits: Number(parsed.visits) || 0, plays: Number(parsed.plays) || 0 };
-    }
+    counts = readCounts(FILE);
   } catch (err) {
     console.warn('[counter] could not load, starting at zero:', err);
   }
 }
 
-function flush(): void {
+export function flushCounts(): void {
   if (!dirty) return;
   try {
-    mkdirSync(dirname(FILE), { recursive: true });
-    writeFileSync(FILE, JSON.stringify(counts));
+    writeCountsAtomic(FILE, counts);
     dirty = false;
   } catch (err) {
     console.error('[counter] flush failed:', err);
@@ -40,10 +32,14 @@ function flush(): void {
 }
 
 load();
-const timer = setInterval(flush, 5000);
+const timer = setInterval(flushCounts, 5000);
 timer.unref();
-process.on('SIGTERM', flush);
-process.on('SIGINT', flush);
+
+/** Stop periodic work and synchronously persist the last accepted mutation. */
+export function stopCounterPersistence(): void {
+  clearInterval(timer);
+  flushCounts();
+}
 
 export function getCounts(): Counts {
   return { ...counts };

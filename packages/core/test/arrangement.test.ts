@@ -224,3 +224,71 @@ describe('duet (second interweaving voice)', () => {
     expect(tones(score).some((e) => e.voice === 2)).toBe(false);
   });
 });
+
+describe('raga accompaniment (ADR-0006)', () => {
+  // "Ada Lovelace" = 18 units → 3 measures. Bhairav on D (Sa = 62); tempo 120 → unit 0.25 s.
+  const raga = buildSequence('Ada Lovelace', 'bhairav', 62);
+  const tanpura = (s: ReturnType<typeof buildArrangement>) =>
+    s.events.filter((e): e is ToneEvent => e.type === 'chord');
+
+  it('replaces the chord progression with the tanpura cycle Pa · Sa · Sa · low Sa', () => {
+    const score = buildArrangement(raga, settings({ chords: true }));
+    const t = tanpura(score);
+    expect(t).toHaveLength(12); // 4 plucks × 3 measures
+    expect(t.every((e) => e.instrument === 'tanpura')).toBe(true);
+    // Measure 0: Pa below Sa (62 - 12 + 7 = 57), Sa (62), Sa (62), kharaj Sa (50).
+    expect(t.slice(0, 4).map((e) => [e.time, e.midi])).toEqual([
+      [0, 57],
+      [0.5, 62],
+      [1, 62],
+      [1.5, 50],
+    ]);
+    expect(t[0]!.duration).toBeCloseTo(1, 12); // each string rings for 4 units
+  });
+
+  it('tunes the first string to Ma for a raga without Pa (Malkauns)', () => {
+    const score = buildArrangement(
+      buildSequence('Ada', 'malkauns', 62),
+      settings({ chords: true }),
+    );
+    expect(tanpura(score)[0]!.midi).toBe(55); // 50 + 5
+  });
+
+  it('plays the Keherwa theka on tabla instead of the kit', () => {
+    const score = buildArrangement(raga, settings({ drums: true }));
+    const d = drums(score);
+    expect(d.some((e) => e.drum === 'kick' || e.drum === 'snare' || e.drum === 'hat')).toBe(false);
+    // Per measure: ge on 0,1,6 · na on 0,2,4,6,7 · ti on 3,5.
+    expect(d.filter((e) => e.drum === 'ge')).toHaveLength(9);
+    expect(d.filter((e) => e.drum === 'na')).toHaveLength(15);
+    expect(d.filter((e) => e.drum === 'ti')).toHaveLength(6);
+    // The dayan rings at Sa.
+    const na = d.find((e) => e.drum === 'na')!;
+    expect(na.freq).toBeCloseTo(midiToFreq(62), 12);
+    expect(d.filter((e) => e.time === 0).map((e) => e.drum)).toEqual(['ge', 'na']); // dha on sam
+  });
+
+  it('shapes the theka with structure: sparse intro, thinned outro', () => {
+    const d = drums(buildArrangement(raga, settings({ drums: true, structure: true })));
+    // intro: ge only on sam (1) · middle: 3 · outro: dha on sam (1) → 5 ge.
+    expect(d.filter((e) => e.drum === 'ge')).toHaveLength(5);
+    // intro 5 + middle 5 + outro (sam + beat 4) 2 → 12 na; ti only outside the outro → 4.
+    expect(d.filter((e) => e.drum === 'na')).toHaveLength(12);
+    expect(d.filter((e) => e.drum === 'ti')).toHaveLength(4);
+  });
+
+  it('resolves on the tanpura (kharaj Sa + Sa), not a tonic chord', () => {
+    const score = buildArrangement(raga, settings({ chords: true, structure: true }));
+    const end = score.measures * 8 * score.unit;
+    expect(
+      tanpura(score)
+        .filter((e) => e.time === end)
+        .map((e) => e.midi),
+    ).toEqual([50, 62]);
+  });
+
+  it('is deterministic', () => {
+    const s = settings({ chords: true, drums: true, structure: true, harmony: true });
+    expect(buildArrangement(raga, s)).toEqual(buildArrangement(raga, s));
+  });
+});

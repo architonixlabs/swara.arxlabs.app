@@ -5,6 +5,112 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 24 — Hindi UI
+
+- **हिन्दी:** the whole app in Hindi — chosen automatically for Hindi browsers, switchable in the
+  footer and remembered. Gift greetings appear in the recipient's language (ADR-0011).
+
+### Fixed (deploy verification)
+
+- **Embeds broke once the PWA service worker was active:** it answered `/embed/…` from the cached
+  app shell, whose headers forbid framing. `/embed/` is now excluded from the navigation fallback,
+  and `vite preview` mirrors production's framing headers so the e2e suite catches this class of
+  bug. Found by running the e2e suite against the staged Docker stack.
+- The anonymous analytics log classified the home page, `/embed/…`, `/share` and missed assets as
+  `/other`: its route map keyed on `$uri`, which `try_files /index.html` rewrites. It now keys on
+  `$request_uri` (never written to the log), found while staging v1.1 on the Docker host.
+
+### Security
+
+- Bumped `@capacitor/android`, `@capacitor/ios`, `@capacitor/core` and `@capacitor/cli` to 8.5.3
+  for GHSA-rvm3-566m-v7fv (critical: remote content loadable at the app origin via the internal
+  HTTP proxy path), which affected the pinned 8.5.0.
+
+### LOOP 23 — Printable keepsake
+
+- **📄 Keepsake:** an A4 sheet of your tune — the name, the melody written on a staff with each
+  letter and its sargam beneath, and a QR code that plays it. Save it or print it (ADR-0010).
+
+### LOOP 22 — Embed player, share target & shortcuts
+
+- **`</>` Copy embed code:** put a playable tune on a wedding site or blog — `/embed/t/…` is a
+  compact player, and only that path may be framed (ADR-0009).
+- **Share into Swara:** on Android, share any text from another app to the installed Swara app.
+- **App shortcuts:** Surprise me, Birthday song, My tunes (long-press the app icon).
+
+### LOOP 21 — My tunes & compare names
+
+- **♡ My tunes:** save tunes on this device (no account) and reopen them later, exactly as they
+  were — vibe, gift and all.
+- **⚖️ Compare names:** hear up to four names side by side in the same vibe, with a contour for
+  each — made for choosing a baby's name.
+
+### LOOP 20 — Video export
+
+- **🎬 Save video:** a portrait (720×1280) clip of your circuit lighting up in time with the
+  tune — MP4 where supported (else WebM), recorded on-device with the exact exported soundtrack.
+  On phones it opens the share sheet, straight to WhatsApp Status or Reels (ADR-0008).
+
+### LOOP 19 — Gifts, typing sounds, MIDI, alert tone
+
+- **🎁 Make it a gift:** pick an occasion (birthday, wedding, anniversary, new baby, love, thank
+  you, Diwali, Eid, Christmas) and add a message. Both travel inside the share link; the recipient
+  is greeted with "🎂 A birthday song for Priya" and your words, and the preview card shows them
+  too. The occasion suggests a fitting vibe (ADR-0007).
+- **Save MIDI:** a Standard MIDI File with a track per voice — open it in GarageBand, FL Studio
+  or MuseScore.
+- **🎹 Typing sounds:** hear each new note as you type.
+- **5-second alert tone** alongside the 15/25/30 s ringtones; Indic names now give real filenames
+  (`ram.mid`, not `swara.mid`).
+
+### LOOP 18 — Ragas, tanpura & tabla, sargam, twelve keys
+
+- **Seven ragas** (Bhupali, Yaman, Bhairav, Bhairavi, Kafi, Malkauns, Hamsadhwani) in a grouped
+  Mood menu. In a raga, _Chords_ becomes a **tanpura drone** and _Drums_ a **tabla Keherwa
+  theka** with the dayan tuned to Sa; the song resolves on the tanpura (ADR-0006).
+- **Sitar** and **bansuri** melody instruments; two raga vibes — _Raga dawn_ 🪔 and _Evening
+  flute_ 🌆.
+- **Sargam note names** (Sa re Re ga Ga Ma Ma′ Pa …, octave dots) or Western names in a synced
+  note line and on the circuit — a device-local "Note names" setting, switched on by ragas.
+- **All twelve keys** (C … B, with C#/Eb/F#/Ab/Bb); share links carry them.
+- New voices are level-tuned so a full raga mix never clips (locked by an e2e).
+
+### LOOP 17 — Swara speaks Indic
+
+- **Indian-script names sound like themselves:** Devanagari, Bengali, Gurmukhi, Gujarati, Odia,
+  Tamil, Telugu, Kannada and Malayalam are romanized phonetically (with Hindi-style schwa
+  deletion), so `राम` plays note-for-note like `ram`, long vowels keep their long beat, and
+  conjuncts no longer collapse into one note. A "Plays as …" hint shows the spelling; the ribbon
+  lights the original glyph while its letters play (ADR-0005).
+- Indic tunes are now identical on every browser — previously they depended on the engine's
+  Unicode-version grapheme rules.
+- **Share cards render Indic names** (nine Noto Sans families bundled in the OG image) instead of
+  tofu boxes. The danda (`।` `॥`) now rests like a full stop.
+
+### Fixed
+
+- Hardened shared-link decoding against non-finite/out-of-range timing, invalid keys, and oversized
+  lead/partner text; expanded the deterministic core suite to 102 tests.
+- Made live audio startup/restarts latest-request-wins with accessible failure recovery, and made
+  the ringtone guide a focus-contained native dialog with reliable focus restoration.
+- Repaired Tauri bundle inputs and integrated the Android ringtone bridge as a buildable Capacitor
+  workspace plugin with permission-aware MediaStore assignment.
+
+### Security and privacy
+
+- Replaced identifying access logs with anonymous route classes, added counter rate limits,
+  security headers/CSP, atomic counter persistence, graceful shutdown, and an explicit privacy
+  policy plus historical-log migration instructions.
+- Added strict HTTP method contracts for counter routes and a repeatable production dependency
+  audit using the operating-system CA store.
+
+### CI and release
+
+- Added formatting, OG build/tests, production audit, Android debug compile, and Tauri Cargo checks;
+  capped Playwright concurrency for a stable 20-test browser gate.
+- Replaced the placeholder iOS release with a credential-gated signed archive/export flow and kept
+  all package, native, runtime, and Sonar versions in lockstep.
+
 ## [1.0.0] — 2026-06-30
 
 First public release. Swara is live at **[swara.arxlabs.app](https://swara.arxlabs.app)** — the

@@ -68,18 +68,21 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 ### Build order (easy to miss)
 
 - `apps/web` consumes `@swara/core` from its **built `dist/`** (package `exports` → `./dist`). After editing `packages/core`, run **`pnpm build:core`** or web typecheck/build/dev fails on stale or missing exports. The Vite dev server does NOT rebuild core.
-- Canonical green gate (Husky pre-commit runs lint + typecheck + test): `pnpm i && pnpm build && pnpm test && pnpm lint` (also `pnpm format:check`, and e2e).
+- Canonical local green gate: `pnpm i && pnpm audit:prod && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm test:e2e`. Husky runs format + lint + typecheck + unit/service tests; CI also compiles generated Android and checks Tauri/Rust.
 
 ### Testing
 
 - **Unit/golden:** Vitest in `packages/core/test/*.test.ts` (node env, no globals). Cover all `core` logic; assert exact MIDI/duration/byte arrays for golden cases (fixture: `"Ram Chandra Samal" @ D / pentatonic-major`). Never weaken a golden assertion to make it pass — fix the code.
 - **E2E:** Playwright in `apps/web/e2e/*.spec.ts`. The `webServer` runs `pnpm build && pnpm preview` (always tests current source); run `pnpm --filter @swara/web exec playwright install chromium` once. Browser-only checks (OfflineAudioContext render, axe a11y) live here, exposed via `window.__swara` (`src/testApi.ts`).
-- **Preserve accessible names** — e2e + axe assert them: heading "Swara", label "Name or sentence", buttons (Play/Stop, Surprise, Random name, Copy link, Ringtone guide, Download WAV/MP3, Make ringtone), "Mood"/"Key"/"Instrument" labels, voice checkboxes, and the canvas `role="img"` label "Melodic circuit …". The axe scan must stay at **0 serious/critical**. Respect `prefers-reduced-motion`.
+- **Preserve accessible names** — e2e + axe assert them: heading "Swara", label "Name or sentence", buttons (Play/Stop, Surprise, Random name, Copy link, Ringtone guide, Download WAV/MP3, Make ringtone), "Mood"/"Key"/"Instrument" labels, voice checkboxes, and the canvas `role="img"` label "Melodic circuit …". The tagged WCAG 2.1 A/AA axe scan must stay at **zero violations at every impact level**. Respect `prefers-reduced-motion`.
 
 ### Code quality & style
 
 - ESLint flat config (`eslint.config.js`) + Prettier (single quotes, semicolons, `trailingComma: all`, `printWidth: 100`, LF). Run `pnpm format` before committing.
-- **`native/**`, `reference/**`, `.remember/**`, and build output are excluded** from ESLint/Prettier/tsconfig — native scaffolds must never gate the JS build (they import native-only packages not installed at root).
+- Generated native platform trees remain excluded from ESLint/Prettier. Committed Capacitor config
+  and the ringtone plugin are pnpm workspace packages and participate in TypeScript/CI checks;
+  Android Gradle and Tauri/Rust compile in dedicated CI jobs. `reference/**`, `.remember/**`, and
+  build output stay excluded.
 - Layout: `core/src/<domain>.ts` (pure modules, re-exported from `index.ts`); `web/src/{audio,components,viz,state,hooks,io,platform,styles}`. PascalCase components; tests `test/<name>.test.ts`.
 - Match surrounding comment density/idiom. SonarQube/markdownlint IDE warnings are informational — only ESLint/Prettier/tsc are gating.
 
@@ -93,8 +96,26 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Work on `loop/<n>-<slug>` (or `fix/…`, `feat/…`) branches; `main` is always releasable + green. Squash/merge `--no-ff`.
 - **Conventional commits**, and every commit message ends with the trailer: `Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>`.
 - Per LOOP: update `CHANGELOG.md` under `## [Unreleased]`, write a `loops/LOOP-<n>.md` journal, add a `docs/adr/ADR-####` for any real decision, and tag `loop-<n>-done`.
-- Versioning: `pnpm version:set X.Y.Z` bumps all targets + `Cargo.toml` in lockstep; tagging `vX.Y.Z` triggers `release.yml` (web → GitHub Pages at `swara.arxlabs.app`, Tauri/Android/iOS artifacts).
+- Versioning: `pnpm version:set X.Y.Z` bumps all packages, runtime/Sonar metadata, native configs,
+  and `Cargo.toml` in lockstep. Tagging `vX.Y.Z` publishes web/native artifacts; the live web site
+  remains the separately deployed Docker stack behind a Cloudflare Tunnel.
 - Don't pin invented versions — verify against the npm registry before adding a dependency.
+
+### Features added in v1.1 (LOOPs 17–24)
+
+- **Indic text** is romanized in `core/indic.ts` at the code-point level, never via
+  `Intl.Segmenter` (its conjunct rules vary by engine). Latin steps carry no `source`/`cluster`;
+  keep it that way so golden shapes stay stable (ADR-0005).
+- **Ragas** live in `SCALES` with `raga.drone`; in a raga the Chords/Drums toggles mean tanpura and
+  tabla. Never change a §4 scale/chord/drum constant to suit a raga (ADR-0006). New synth voices
+  need headroom: the raga e2e asserts **zero samples ≥ 0.99 full scale**.
+- **UI copy goes through `i18n/`** (`useT`). English values in `en.ts` are the exact accessible
+  names the e2e/axe suites assert; `hi.ts` must cover every key (the type enforces it). Don't put
+  letter-spacing on text that may be Devanagari.
+- **Device-local storage** (`swara.library.v1`, `swara.lang`) is always wrapped in try/catch and
+  re-validated on read; nothing else is persisted. Gift data lives only in share links.
+- **Framing** is allowed only for `/embed/` via nginx `$request_uri` maps — never add a
+  location-level `add_header` (inheritance drops the security headers).
 
 ### Critical don't-miss rules
 
@@ -118,4 +139,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2026-06-28._
+_Last updated: 2026-10-29 (v1.1 feature LOOPs)._

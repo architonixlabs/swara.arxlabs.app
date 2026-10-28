@@ -4,6 +4,13 @@ import {
   SCALE_NAMES,
   KEY_ROOTS,
   KEY_NAMES,
+  isRaga,
+  sargamName,
+  sargamLabel,
+  staffNote,
+  TREBLE_BOTTOM_STEP,
+  TREBLE_TOP_STEP,
+  type RagaName,
   DEFAULT_KEY,
   DEFAULT_SCALE,
   midiToFreq,
@@ -35,7 +42,7 @@ describe('SCALES — semitone tables (§4, exact)', () => {
     });
   }
 
-  it('exposes all eight scales in declaration order', () => {
+  it('exposes the eight §4 scales first, then the seven ragas, in declaration order', () => {
     expect(SCALE_NAMES).toEqual([
       'pentatonic-major',
       'pentatonic-minor',
@@ -45,11 +52,18 @@ describe('SCALES — semitone tables (§4, exact)', () => {
       'lydian',
       'hirajoshi',
       'blues',
+      'bhupali',
+      'yaman',
+      'bhairav',
+      'bhairavi',
+      'kafi',
+      'malkauns',
+      'hamsadhwani',
     ]);
   });
 
-  it('minor-ish set is exactly the five §4 scales', () => {
-    const minorish = SCALE_NAMES.filter((n) => SCALES[n].minor);
+  it('minor-ish set is exactly the five §4 scales among the Western moods', () => {
+    const minorish = SCALE_NAMES.filter((n) => !isRaga(n) && SCALES[n].minor);
     expect(new Set(minorish)).toEqual(
       new Set(['pentatonic-minor', 'minor', 'dorian', 'hirajoshi', 'blues']),
     );
@@ -67,15 +81,77 @@ describe('SCALES — semitone tables (§4, exact)', () => {
   });
 });
 
-describe('KEY_ROOTS (§4)', () => {
-  it('maps keys to exact root MIDI', () => {
-    expect(KEY_ROOTS).toEqual({ C: 60, D: 62, E: 64, F: 65, G: 67, A: 69 });
+describe('KEY_ROOTS (§4 + ADR-0006)', () => {
+  it('keeps the six §4 roots exactly', () => {
+    expect(KEY_ROOTS).toMatchObject({ C: 60, D: 62, E: 64, F: 65, G: 67, A: 69 });
   });
 
-  it('exposes key names and lookup helper', () => {
-    expect(KEY_NAMES).toEqual(['C', 'D', 'E', 'F', 'G', 'A']);
+  it('covers all twelve chromatic roots from middle C, in order', () => {
+    expect(KEY_NAMES).toEqual(['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']);
+    expect(KEY_NAMES.map((k) => KEY_ROOTS[k])).toEqual([
+      60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
+    ]);
     expect(rootForKey('D')).toBe(62);
     expect(rootForKey('A')).toBe(69);
+  });
+});
+
+describe('ragas (ADR-0006)', () => {
+  const expected: Record<RagaName, { semitones: number[]; minor: boolean; drone: number }> = {
+    bhupali: { semitones: [0, 2, 4, 7, 9], minor: false, drone: 7 },
+    yaman: { semitones: [0, 2, 4, 6, 7, 9, 11], minor: false, drone: 7 },
+    bhairav: { semitones: [0, 1, 4, 5, 7, 8, 11], minor: false, drone: 7 },
+    bhairavi: { semitones: [0, 1, 3, 5, 7, 8, 10], minor: true, drone: 7 },
+    kafi: { semitones: [0, 2, 3, 5, 7, 9, 10], minor: true, drone: 7 },
+    malkauns: { semitones: [0, 3, 5, 8, 10], minor: true, drone: 5 },
+    hamsadhwani: { semitones: [0, 2, 4, 7, 11], minor: false, drone: 7 },
+  };
+
+  for (const name of Object.keys(expected) as RagaName[]) {
+    it(`${name}: exact swaras, minor flag and tanpura tuning`, () => {
+      expect(isRaga(name)).toBe(true);
+      expect(SCALES[name].semitones).toEqual(expected[name].semitones);
+      expect(SCALES[name].minor).toBe(expected[name].minor);
+      expect(SCALES[name].raga).toEqual({ drone: expected[name].drone });
+    });
+  }
+
+  it('Western moods are not ragas', () => {
+    expect(isRaga('major')).toBe(false);
+    expect(SCALES.lydian.raga).toBeUndefined();
+  });
+});
+
+describe('sargam', () => {
+  it('names every semitone above Sa (komal lower-case, tivra Ma primed)', () => {
+    const names = Array.from({ length: 12 }, (_, i) => sargamName(62 + i, 62));
+    expect(names).toEqual([
+      'Sa',
+      're',
+      'Re',
+      'ga',
+      'Ga',
+      'Ma',
+      'Ma′',
+      'Pa',
+      'dha',
+      'Dha',
+      'ni',
+      'Ni',
+    ]);
+  });
+
+  it('is relative to the key, not to C', () => {
+    expect(sargamName(67, 67)).toBe('Sa'); // G as Sa
+    expect(sargamName(62, 67)).toBe('Pa'); // D below G is Pa
+  });
+
+  it('marks the lower octave with a dot below and the upper octave with a dot above', () => {
+    expect(sargamLabel(62, 62)).toBe('Sa');
+    expect(sargamLabel(74, 62)).toBe('S\u0307a');
+    expect(sargamLabel(61, 62)).toBe('N\u0323i'); // C# below D is Ni
+    expect(sargamLabel(59, 62)).toBe('D\u0323ha'); // B below D is Dha
+    expect(sargamLabel(86, 62)).toBe('S\u0307\u0307a');
   });
 });
 
@@ -134,5 +210,21 @@ describe('noteName / octaveOf / noteLabel — boundaries', () => {
     expect(noteLabel(59)).toBe('B3');
     expect(noteLabel(61)).toBe('C#4');
     expect(noteLabel(71)).toBe('B4');
+  });
+});
+
+describe('staffNote (treble staff placement, sharp spelling)', () => {
+  it('places naturals by letter and octave', () => {
+    expect(staffNote(60)).toEqual({ step: 28, sharp: false }); // C4: one ledger below the staff
+    expect(staffNote(64)).toEqual({ step: TREBLE_BOTTOM_STEP, sharp: false }); // E4 bottom line
+    expect(staffNote(71)).toEqual({ step: 34, sharp: false }); // B4 middle line
+    expect(staffNote(77)).toEqual({ step: TREBLE_TOP_STEP, sharp: false }); // F5 top line
+    expect(staffNote(72)).toEqual({ step: 35, sharp: false }); // C5
+  });
+
+  it('spells black keys as the sharp of the letter below', () => {
+    expect(staffNote(61)).toEqual({ step: 28, sharp: true }); // C#4
+    expect(staffNote(70)).toEqual({ step: 33, sharp: true }); // A#4
+    expect(staffNote(66)).toEqual({ step: 31, sharp: true }); // F#4
   });
 });

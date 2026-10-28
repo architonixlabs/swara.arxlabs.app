@@ -1,20 +1,50 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
-  test('no serious/critical axe violations on the main view', async ({ page }) => {
-    await page.goto('/');
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
+const WCAG_AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-    const serious = results.violations.filter(
-      (v) => v.impact === 'serious' || v.impact === 'critical',
-    );
-    expect(
-      serious,
-      `axe violations:\n${serious.map((v) => `- ${v.id}: ${v.help}`).join('\n')}`,
-    ).toEqual([]);
+async function expectNoWcagViolations(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_AA_TAGS).analyze();
+  const detail = results.violations
+    .map(
+      (violation) =>
+        `- ${violation.id} (${violation.impact ?? 'unknown'}): ${violation.help}\n${violation.nodes
+          .map((node) => `  ${node.target.join(' ')}`)
+          .join('\n')}`,
+    )
+    .join('\n');
+  expect(results.violations, `WCAG A/AA axe violations:\n${detail}`).toEqual([]);
+}
+
+test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
+  test('has no WCAG A/AA axe violations on the main view', async ({ page }) => {
+    await page.goto('/');
+    await expectNoWcagViolations(page);
+  });
+
+  test('has no WCAG A/AA axe violations on mobile or with the guide open', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    await expectNoWcagViolations(page);
+
+    await page.getByText('Fine-tune', { exact: true }).click();
+    await expect(page.getByRole('region', { name: 'Music settings' })).toBeVisible();
+    await expectNoWcagViolations(page);
+
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: 'Ringtone guide' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+    await expectNoWcagViolations(page);
   });
 
   test('share landing: greets a deep link with an accessible one-tap Play', async ({ page }) => {
@@ -45,17 +75,7 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
     const playIt = landing.getByRole('button', { name: 'Play it' });
     await expect(playIt).toBeFocused();
 
-    // No serious/critical axe violations while the landing is present.
-    const results = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-      .analyze();
-    const serious = results.violations.filter(
-      (v) => v.impact === 'serious' || v.impact === 'critical',
-    );
-    expect(
-      serious,
-      `axe violations:\n${serious.map((v) => `- ${v.id}: ${v.help}`).join('\n')}`,
-    ).toEqual([]);
+    await expectNoWcagViolations(page);
 
     // One tap plays and dismisses the landing.
     await playIt.click();
@@ -63,14 +83,78 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
     await expect(landing).toBeHidden();
   });
 
-  test('keyboard: can reach and trigger Play, and focus is visible', async ({ page }) => {
+  test('keyboard: follows the real tab order and shows focus before triggering Play', async ({
+    page,
+  }) => {
     await page.goto('/');
-    // Tab into the document and walk to the Play button.
+    const input = page.getByRole('textbox', { name: 'Name or sentence' });
     const play = page.getByRole('button', { name: 'Play' });
-    await play.focus();
+
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
+    await input.fill('Ada');
+    const inputShadow = await input.evaluate((element) => getComputedStyle(element).boxShadow);
+    expect(inputShadow).not.toBe('none');
+
+    await page.keyboard.press('Tab');
     await expect(play).toBeFocused();
+    const focusRing = await play.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { style: style.outlineStyle, width: style.outlineWidth };
+    });
+    expect(focusRing.style).toBe('solid');
+    expect(Number.parseFloat(focusRing.width)).toBeGreaterThanOrEqual(3);
+
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+  });
+
+  test('playback failure is announced, resets cleanly, and can be retried', async ({ page }) => {
+    await page.addInitScript(() => {
+      const RealAudioContext = window.AudioContext;
+      let failNextConstruction = true;
+      Object.defineProperty(window, 'AudioContext', {
+        configurable: true,
+        get: () => {
+          if (!failNextConstruction) return RealAudioContext;
+          failNextConstruction = false;
+          return class FailingAudioContext {
+            constructor() {
+              throw new Error('Forced audio startup failure');
+            }
+          };
+        },
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('textbox', { name: 'Name or sentence' }).fill('Ada');
+
+    await page.getByRole('button', { name: 'Play' }).click();
+    const error = page.getByRole('alert');
+    await expect(error).toContainText('Check that this tab is allowed to play sound');
+    await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+    await expect(page.locator('.glyph.active')).toHaveCount(0);
+    await expectNoWcagViolations(page);
+
+    await page.getByRole('button', { name: 'Play' }).click();
+    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await expect(error).toHaveCount(0);
+  });
+
+  test('reduced motion removes the wordmark reveal delay', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    const letters = page.locator('.wordmark span');
+    await expect(letters).toHaveCount(5);
+    const styles = await letters.evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        return { delay: style.animationDelay, opacity: style.opacity };
+      }),
+    );
+    expect(styles.every(({ delay, opacity }) => delay === '0s' && opacity === '1')).toBe(true);
   });
 
   test('perf: first paint and interactivity well under budget', async ({ page }) => {

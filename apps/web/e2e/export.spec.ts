@@ -86,4 +86,19 @@ test.describe('export (offline render)', () => {
     expect(result.ringDurationSec).toBeGreaterThan(13.5);
     expect(result.ringDurationSec).toBeLessThanOrEqual(15.5);
   });
+
+  test('reports a cancelled desktop save dialog without claiming success', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __TAURI__: unknown }).__TAURI__ = {
+        core: { invoke: () => Promise.resolve(null) },
+      };
+    });
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: 'Save WAV' }).click();
+
+    await expect(page.getByRole('status')).toHaveText('WAV save cancelled', { timeout: 15_000 });
+  });
 });

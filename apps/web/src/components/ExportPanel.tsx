@@ -1,20 +1,39 @@
 /** Export panel — WAV / MP3 / ringtone, saved via the active platform (web/Android/iOS/Tauri). */
 
 import { useState } from 'react';
-import { selectScore, useStore, type RingtoneLength } from '../state/store.js';
+import {
+  selectScore,
+  selectSequence,
+  selectPartnerSequence,
+  useStore,
+  type RingtoneLength,
+} from '../state/store.js';
+import { recordTuneVideo, videoFormat } from '../video/recordVideo.js';
+import { renderKeepsake } from '../viz/keepsake.js';
+import { printImage } from '../io/print.js';
+import { selectShareState } from '../state/store.js';
+import { useT, type Translate } from '../i18n/index.js';
+
+/** A save outcome as a toast, e.g. "Saved MIDI" / "MIDI save cancelled". */
+function outcomeMessage(t: Translate, where: SaveResult['where'], label: string): string {
+  if (where === 'shared') return t('export.shared', { label });
+  if (where === 'downloaded') return t('export.downloaded', { label });
+  if (where === 'saved') return t('export.saved', { label });
+  return t('export.cancelled', { label });
+}
+import { encodeMidi, encodeTunePath } from '@swara/core';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
-import { getPlatform, saveAudio, canSetRingtone, setAsRingtone } from '../platform/index.js';
+import {
+  getPlatform,
+  saveAudio,
+  canSetRingtone,
+  setAsRingtone,
+  type SaveResult,
+} from '../platform/index.js';
 import { RingtoneGuide } from './RingtoneGuide.js';
 
-const RINGTONE_LENGTHS: readonly RingtoneLength[] = [15, 25, 30];
-
-const PLATFORM_HINT: Record<string, string> = {
-  web: 'Save the file, then set it as a ringtone in your OS settings.',
-  tauri: 'Choose where to save, then set it as a ringtone in Windows settings.',
-  android: 'Save, then tap “Set as ringtone”. We request WRITE_SETTINGS only when you opt in.',
-  ios: 'Apple blocks programmatic ringtones. Save the MP3, import it into GarageBand, then Share → Ringtone.',
-};
+const RINGTONE_LENGTHS: readonly RingtoneLength[] = [5, 15, 25, 30];
 
 export function ExportPanel(): React.JSX.Element {
   const text = useStore((s) => s.text);
@@ -22,12 +41,15 @@ export function ExportPanel(): React.JSX.Element {
   const setRingtoneLength = useStore((s) => s.setRingtoneLength);
   const showToast = useStore((s) => s.showToast);
   const [busy, setBusy] = useState<string | null>(null);
+  const [videoProgress, setVideoProgress] = useState(0);
   const platform = getPlatform();
+  const canRecordVideo = videoFormat() !== null;
+  const t = useT();
 
   const guard = (): ReturnType<typeof selectScore> | null => {
     const score = selectScore(useStore.getState());
     if (score.events.length === 0) {
-      showToast('Type a name first, then I can make this! 🎤');
+      showToast(t('export.empty'));
       return null;
     }
     return score;
@@ -41,9 +63,100 @@ export function ExportPanel(): React.JSX.Element {
       const stem = fileStem(text);
       const bytes = kind === 'wav' ? await exportWav(score) : await exportMp3(score);
       const { where } = await saveAudio(bytes, `${stem}.${kind}`, kind);
-      showToast(`${where === 'shared' ? 'Shared' : 'Saved'} ${kind.toUpperCase()}`);
+      showToast(outcomeMessage(t, where, kind.toUpperCase()));
     } catch (err) {
-      showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+      showToast(t('export.failed', { error: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveMidi = async (): Promise<void> => {
+    const score = guard();
+    if (!score) return;
+    setBusy('mid');
+    try {
+      const { where } = await saveAudio(
+        encodeMidi(score, text.trim() || 'Swara'),
+        `${fileStem(text)}.mid`,
+        'mid',
+      );
+      showToast(outcomeMessage(t, where, 'MIDI'));
+    } catch (err) {
+      showToast(t('export.failed', { error: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveVideo = async (): Promise<void> => {
+    const score = guard();
+    if (!score) return;
+    setBusy('video');
+    setVideoProgress(0);
+    try {
+      const s = useStore.getState();
+      const display = s.partnerText.trim() ? `${s.text} × ${s.partnerText}` : s.text;
+      const { bytes, format } = await recordTuneVideo(
+        score,
+        selectSequence(s),
+        selectPartnerSequence(s),
+        {
+          headline: s.occasion
+            ? t(`occasionTitle.${s.occasion}`, { name: display })
+            : t('media.tagline'),
+          name: display,
+          message: s.message.trim() || undefined,
+        },
+        setVideoProgress,
+      );
+      const { where } = await saveAudio(bytes, `${fileStem(text)}.${format.ext}`, format.ext);
+      showToast(outcomeMessage(t, where, t('export.label.video')));
+    } catch (err) {
+      showToast(
+        t('export.videoFailed', { error: err instanceof Error ? err.message : String(err) }),
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Render the A4 keepsake for the current tune. */
+  const keepsakeBytes = (): Promise<Uint8Array> => {
+    const s = useStore.getState();
+    const display = s.partnerText.trim() ? `${s.text} × ${s.partnerText}` : s.text;
+    return renderKeepsake({
+      lead: selectSequence(s),
+      headline: s.occasion
+        ? t(`occasionTitle.${s.occasion}`, { name: display })
+        : t('media.songOf'),
+      name: display,
+      message: s.message.trim() || undefined,
+      details: t('media.details', {
+        mood: t(`mood.${s.scale}`),
+        key: s.key,
+        instrument: t(`instrument.${s.instrument}`),
+        bpm: s.tempo,
+      }),
+      url: `${window.location.origin}${encodeTunePath(selectShareState(s))}`,
+    });
+  };
+
+  const saveKeepsake = async (print: boolean): Promise<void> => {
+    if (!guard()) return;
+    setBusy('keepsake');
+    try {
+      const bytes = await keepsakeBytes();
+      if (print) {
+        await printImage(bytes, t('media.keepsakeAlt', { name: text }));
+      } else {
+        const { where } = await saveAudio(bytes, `${fileStem(text)}-keepsake.png`, 'png');
+        showToast(outcomeMessage(t, where, t('export.label.keepsake')));
+      }
+    } catch (err) {
+      showToast(
+        t('export.keepsakeFailed', { error: err instanceof Error ? err.message : String(err) }),
+      );
     } finally {
       setBusy(null);
     }
@@ -56,25 +169,35 @@ export function ExportPanel(): React.JSX.Element {
     try {
       const stem = fileStem(text);
       const bytes = await exportRingtone(score, ringtoneLength);
-      const filename = `${stem}-ringtone.mp3`;
+      const filename = `${stem}-${ringtoneLength === 5 ? 'alert' : 'ringtone'}.mp3`;
       if (asRingtone && canSetRingtone()) {
         const ok = await setAsRingtone(bytes, filename);
-        showToast(ok ? 'Opening ringtone picker…' : 'Could not set ringtone — saved instead');
-        if (!ok) await saveAudio(bytes, filename, 'mp3');
+        if (ok) {
+          showToast(t('export.ringtoneSet'));
+        } else {
+          const { where } = await saveAudio(bytes, filename, 'mp3');
+          showToast(
+            where === 'cancelled'
+              ? t('export.ringtoneCancelled')
+              : t('export.ringtoneFallback', {
+                  outcome: outcomeMessage(t, where, t('export.label.ringtone')).toLowerCase(),
+                }),
+          );
+        }
       } else {
         const { where } = await saveAudio(bytes, filename, 'mp3');
-        showToast(`${where === 'shared' ? 'Shared' : 'Saved'} ringtone`);
+        showToast(outcomeMessage(t, where, t('export.label.ringtone')));
       }
     } catch (err) {
-      showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+      showToast(t('export.failed', { error: err instanceof Error ? err.message : String(err) }));
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <section className="export" aria-label="Export">
-      <h2>Export</h2>
+    <section className="export" aria-label={t('export.region')}>
+      <h2>{t('export.title')}</h2>
       <div className="export-row">
         <button
           type="button"
@@ -82,7 +205,7 @@ export function ExportPanel(): React.JSX.Element {
           disabled={busy !== null}
           onClick={() => void run('wav')}
         >
-          {busy === 'wav' ? 'Rendering…' : 'Download WAV'}
+          {busy === 'wav' ? t('export.rendering') : t('export.wav')}
         </button>
         <button
           type="button"
@@ -90,10 +213,51 @@ export function ExportPanel(): React.JSX.Element {
           disabled={busy !== null}
           onClick={() => void run('mp3')}
         >
-          {busy === 'mp3' ? 'Rendering…' : 'Download MP3'}
+          {busy === 'mp3' ? t('export.rendering') : t('export.mp3')}
         </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          title={t('export.midiTitle')}
+          onClick={() => void saveMidi()}
+        >
+          {busy === 'mid' ? t('export.writing') : t('export.midi')}
+        </button>
+        {canRecordVideo && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy !== null}
+            title={t('export.videoTitle')}
+            onClick={() => void saveVideo()}
+          >
+            {busy === 'video'
+              ? t('export.recording', { pct: Math.round(videoProgress * 100) })
+              : t('export.video')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          title={t('export.keepsakeTitle')}
+          onClick={() => void saveKeepsake(false)}
+        >
+          {busy === 'keepsake' ? t('export.drawing') : t('export.keepsake')}
+        </button>
+        {platform === 'web' && (
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={busy !== null}
+            onClick={() => void saveKeepsake(true)}
+          >
+            {t('export.print')}
+          </button>
+        )}
         <div className="ringtone-group">
-          <label htmlFor="ringlen">Ringtone</label>
+          <label htmlFor="ringlen">{t('export.ringtone')}</label>
           <select
             id="ringlen"
             value={ringtoneLength}
@@ -101,7 +265,7 @@ export function ExportPanel(): React.JSX.Element {
           >
             {RINGTONE_LENGTHS.map((l) => (
               <option key={l} value={l}>
-                {l}s
+                {l === 5 ? t('export.alert') : t('export.seconds', { n: l })}
               </option>
             ))}
           </select>
@@ -111,7 +275,7 @@ export function ExportPanel(): React.JSX.Element {
             disabled={busy !== null}
             onClick={() => void makeRingtone(false)}
           >
-            {busy === 'ringtone' ? 'Rendering…' : 'Make ringtone'}
+            {busy === 'ringtone' ? t('export.rendering') : t('export.saveRingtone')}
           </button>
           {canSetRingtone() && (
             <button
@@ -120,14 +284,14 @@ export function ExportPanel(): React.JSX.Element {
               disabled={busy !== null}
               onClick={() => void makeRingtone(true)}
             >
-              Set as ringtone
+              {t('export.setRingtone')}
             </button>
           )}
         </div>
       </div>
-      <p className="export-hint" data-testid="ringtone-hint">
-        {PLATFORM_HINT[platform] ?? PLATFORM_HINT.web} <RingtoneGuide />
-      </p>
+      <div className="export-hint" data-testid="ringtone-hint">
+        {t(`export.hint.${platform}`)} <RingtoneGuide />
+      </div>
     </section>
   );
 }

@@ -13,12 +13,16 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build:core && pnpm --filter @swara/og build
 
-# Collect the brand fonts (woff2) the card renderer registers at startup.
+# Collect the brand fonts (woff2) the card renderer registers at startup, plus the nine Noto
+# Indic families so names typed in their own script render on cards (ADR-0005).
 RUN mkdir -p /app/apps/og/fonts && \
     cp apps/web/node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2 /app/apps/og/fonts/ && \
     cp apps/web/node_modules/@fontsource/nunito/files/nunito-latin-600-normal.woff2 /app/apps/og/fonts/ && \
     cp apps/web/node_modules/@fontsource/nunito/files/nunito-latin-700-normal.woff2 /app/apps/og/fonts/ && \
-    cp apps/web/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2 /app/apps/og/fonts/
+    cp apps/web/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2 /app/apps/og/fonts/ && \
+    for script in devanagari bengali gurmukhi gujarati oriya tamil telugu kannada malayalam; do \
+      cp "apps/og/node_modules/@fontsource/noto-sans-$script/files/noto-sans-$script-$script-700-normal.woff2" /app/apps/og/fonts/; \
+    done
 
 # ---- runtime ----
 FROM node:24-alpine AS runtime
