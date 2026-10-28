@@ -15,6 +15,7 @@ import {
 import { selectScore, selectSequence, selectPartnerSequence, useStore } from './state/store.js';
 import { exportWav, exportMp3, exportRingtone, singlePassDuration } from './audio/offlineRender.js';
 import { renderShareCard } from './viz/shareCard.js';
+import { videoFormat } from './video/recordVideo.js';
 
 export const __swara = {
   currentScore: (): Score => selectScore(useStore.getState()),
@@ -28,6 +29,7 @@ export const __swara = {
   encodeTunePath,
   decodeTunePath,
   encodeMidi,
+  videoFormat,
   renderCard: (): Promise<Uint8Array> => {
     const s = useStore.getState();
     return renderShareCard(selectSequence(s), selectPartnerSequence(s));

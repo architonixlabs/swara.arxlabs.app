@@ -5,7 +5,7 @@
 
 import { romanizeIndic } from '@swara/core';
 
-export type ExportFormat = 'wav' | 'mp3' | 'png' | 'mid';
+export type ExportFormat = 'wav' | 'mp3' | 'png' | 'mid' | 'mp4' | 'webm';
 export type ShareOrDownloadResult = 'shared' | 'downloaded' | 'cancelled';
 
 const MIME: Record<ExportFormat, string> = {
@@ -13,6 +13,8 @@ const MIME: Record<ExportFormat, string> = {
   mp3: 'audio/mpeg',
   png: 'image/png',
   mid: 'audio/midi',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
 };
 
 /** Sanitise free text into a safe filename stem (Indic names use their phonetic spelling). */

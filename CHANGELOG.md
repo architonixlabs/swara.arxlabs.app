@@ -5,6 +5,12 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 20 — Video export
+
+- **🎬 Save video:** a portrait (720×1280) clip of your circuit lighting up in time with the
+  tune — MP4 where supported (else WebM), recorded on-device with the exact exported soundtrack.
+  On phones it opens the share sheet, straight to WhatsApp Status or Reels (ADR-0008).
+
 ### LOOP 19 — Gifts, typing sounds, MIDI, alert tone
 
 - **🎁 Make it a gift:** pick an occasion (birthday, wedding, anniversary, new baby, love, thank

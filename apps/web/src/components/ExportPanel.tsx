@@ -1,8 +1,15 @@
 /** Export panel — WAV / MP3 / ringtone, saved via the active platform (web/Android/iOS/Tauri). */
 
 import { useState } from 'react';
-import { selectScore, useStore, type RingtoneLength } from '../state/store.js';
-import { encodeMidi } from '@swara/core';
+import {
+  selectScore,
+  selectSequence,
+  selectPartnerSequence,
+  useStore,
+  type RingtoneLength,
+} from '../state/store.js';
+import { recordTuneVideo, videoFormat } from '../video/recordVideo.js';
+import { encodeMidi, occasionTitle } from '@swara/core';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
 import {
@@ -39,7 +46,9 @@ export function ExportPanel(): React.JSX.Element {
   const setRingtoneLength = useStore((s) => s.setRingtoneLength);
   const showToast = useStore((s) => s.showToast);
   const [busy, setBusy] = useState<string | null>(null);
+  const [videoProgress, setVideoProgress] = useState(0);
   const platform = getPlatform();
+  const canRecordVideo = videoFormat() !== null;
 
   const guard = (): ReturnType<typeof selectScore> | null => {
     const score = selectScore(useStore.getState());
@@ -79,6 +88,34 @@ export function ExportPanel(): React.JSX.Element {
       showToast(outcomeMessage(where, 'MIDI'));
     } catch (err) {
       showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveVideo = async (): Promise<void> => {
+    const score = guard();
+    if (!score) return;
+    setBusy('video');
+    setVideoProgress(0);
+    try {
+      const s = useStore.getState();
+      const display = s.partnerText.trim() ? `${s.text} × ${s.partnerText}` : s.text;
+      const { bytes, format } = await recordTuneVideo(
+        score,
+        selectSequence(s),
+        selectPartnerSequence(s),
+        {
+          headline: s.occasion ? occasionTitle(s.occasion, display) : 'hear your name as music',
+          name: display,
+          message: s.message.trim() || undefined,
+        },
+        setVideoProgress,
+      );
+      const { where } = await saveAudio(bytes, `${fileStem(text)}.${format.ext}`, format.ext);
+      showToast(outcomeMessage(where, 'video'));
+    } catch (err) {
+      showToast(`Video failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setBusy(null);
     }
@@ -144,6 +181,17 @@ export function ExportPanel(): React.JSX.Element {
         >
           {busy === 'mid' ? 'Writing…' : 'Save MIDI'}
         </button>
+        {canRecordVideo && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy !== null}
+            title="A portrait video of the circuit playing — for WhatsApp Status, Reels and Shorts"
+            onClick={() => void saveVideo()}
+          >
+            {busy === 'video' ? `Recording… ${Math.round(videoProgress * 100)}%` : '🎬 Save video'}
+          </button>
+        )}
         <div className="ringtone-group">
           <label htmlFor="ringlen">Ringtone</label>
           <select
