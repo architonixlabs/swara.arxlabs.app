@@ -1,18 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** Production's CSP, read from deploy/nginx.conf — the single source of truth. */
+function productionCsp(frameAncestors: string): string {
+  const conf = readFileSync(
+    fileURLToPath(new URL('../../deploy/nginx.conf', import.meta.url)),
+    'utf8',
+  );
+  const csp = /add_header Content-Security-Policy "([^"]+)"/.exec(conf)?.[1];
+  if (!csp) throw new Error('deploy/nginx.conf: Content-Security-Policy header not found');
+  return csp.replace('$swara_frame_ancestors', frameAncestors);
+}
+
 /**
- * Mirror production's framing headers (deploy/nginx.conf) on `vite preview`, so the e2e suite
- * sees what browsers see in production: only `/embed/` may be framed (ADR-0009).
+ * Serve `vite preview` with production's security headers (deploy/nginx.conf), so the e2e suite
+ * runs under the real CSP and framing rules: only `/embed/` may be framed (ADR-0009).
  */
-function productionFramingHeaders(): Plugin {
+function productionSecurityHeaders(): Plugin {
   return {
-    name: 'swara-production-framing-headers',
+    name: 'swara-production-security-headers',
     configurePreviewServer(server) {
+      const page = productionCsp("'none'");
+      const embedPage = productionCsp('*');
       server.middlewares.use((req, res, next) => {
         const embed = req.url?.startsWith('/embed/') ?? false;
-        res.setHeader('Content-Security-Policy', `frame-ancestors ${embed ? '*' : "'none'"}`);
+        res.setHeader('Content-Security-Policy', embed ? embedPage : page);
         if (!embed) res.setHeader('X-Frame-Options', 'DENY');
         next();
       });
@@ -24,7 +39,7 @@ function productionFramingHeaders(): Plugin {
 export default defineConfig({
   plugins: [
     react(),
-    productionFramingHeaders(),
+    productionSecurityHeaders(),
     // Installable, offline-first PWA. The engine + vendored lamejs are part of the JS bundle,
     // so precaching the build assets caches them too (works fully offline).
     VitePWA({
@@ -79,5 +94,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // Never inline fonts as data: URIs — production's CSP allows fonts from 'self' only, so small
+    // inlined subsets (e.g. Fredoka latin-ext) were blocked. Other small assets inline as usual.
+    assetsInlineLimit: (filePath) => (/\.(?:woff2?|ttf|otf)$/i.test(filePath) ? false : undefined),
   },
 });

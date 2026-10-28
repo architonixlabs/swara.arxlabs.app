@@ -5,6 +5,24 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+## [1.1.1] — 2026-10-29
+
+### Fixed
+
+- **Fonts blocked by the production CSP:** Vite inlined 7 small font subsets (e.g. Fredoka's
+  extended Latin for ā, ś, ł) as `data:` URIs, which `font-src 'self'` rejects, so those letters
+  fell back to a system font. Fonts are now never inlined. Found by a console check of the live
+  v1.1.0 site.
+- **E2E now runs under production's CSP:** `vite preview` serves the exact CSP from
+  `deploy/nginx.conf` (single source of truth), and a new suite fails on any CSP violation.
+
+### Note
+
+- The live console also showed Cloudflare's edge-injected Web Analytics beacon
+  (`static.cloudflareinsights.com`) being blocked by the CSP. Swara does not include it; it was
+  running unblocked on v1.0. Disable Web Analytics' automatic setup for the zone in Cloudflare to
+  stop the injection — the CSP is deliberately not loosened for it (see `docs/PRIVACY.md`).
+
 ## [1.1.0] — 2026-10-29
 
 Swara learns to speak Indian scripts and ragas, becomes a gift, and ships to more places — video,
