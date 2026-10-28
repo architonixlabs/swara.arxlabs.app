@@ -5,6 +5,18 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 19 — Gifts, typing sounds, MIDI, alert tone
+
+- **🎁 Make it a gift:** pick an occasion (birthday, wedding, anniversary, new baby, love, thank
+  you, Diwali, Eid, Christmas) and add a message. Both travel inside the share link; the recipient
+  is greeted with "🎂 A birthday song for Priya" and your words, and the preview card shows them
+  too. The occasion suggests a fitting vibe (ADR-0007).
+- **Save MIDI:** a Standard MIDI File with a track per voice — open it in GarageBand, FL Studio
+  or MuseScore.
+- **🎹 Typing sounds:** hear each new note as you type.
+- **5-second alert tone** alongside the 15/25/30 s ringtones; Indic names now give real filenames
+  (`ram.mid`, not `swara.mid`).
+
 ### LOOP 18 — Ragas, tanpura & tabla, sargam, twelve keys
 
 - **Seven ragas** (Bhupali, Yaman, Bhairav, Bhairavi, Kafi, Malkauns, Hamsadhwani) in a grouped

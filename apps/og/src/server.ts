@@ -14,10 +14,11 @@ import {
   decodeTunePath,
   buildSequence,
   encodeTunePath,
+  occasionTitle,
   type ShareState,
   type Sequence,
 } from '@swara/core';
-import { renderCardPng } from './render.js';
+import { renderCardPng, type CardGift } from './render.js';
 import { metaHtml } from './html.js';
 import { bump, getCounts, stopCounterPersistence } from './counter.js';
 import { resolveCounterRequest } from './counter-http.js';
@@ -63,6 +64,12 @@ function registerFonts(): void {
 const DEFAULT_DEMO_TEXT = 'Moonlight spills across the quiet sea';
 const DEFAULT_DEMO = (): Sequence => buildSequence(DEFAULT_DEMO_TEXT, 'pentatonic-major', 62);
 
+/** Gift dressing for a decoded tune, when it carries an occasion. */
+function giftFor(state: ShareState, display: string): { gift?: CardGift } {
+  if (!state.occasion) return {};
+  return { gift: { title: occasionTitle(state.occasion, display), message: state.message } };
+}
+
 function sequencesFor(state: ShareState): { lead: Sequence; partner?: Sequence } {
   const lead = buildSequence(state.text, state.scale, state.root);
   if (state.partnerText.trim()) {
@@ -75,6 +82,7 @@ interface ResolvedCard {
   lead: Sequence;
   partner?: Sequence;
   display: string;
+  gift?: CardGift;
   appUrl: string;
   imgUrl: string;
 }
@@ -94,6 +102,7 @@ function resolveCard(rawUrl: string): ResolvedCard {
       lead,
       ...(partner ? { partner } : {}),
       display,
+      ...giftFor(state, display),
       appUrl: `${BASE_URL}/?s=${sParam}`,
       imgUrl: `${BASE_URL}/og?s=${sParam}`,
     };
@@ -108,6 +117,7 @@ function resolveCard(rawUrl: string): ResolvedCard {
       lead,
       ...(partner ? { partner } : {}),
       display,
+      ...giftFor(tune, display),
       appUrl: `${BASE_URL}${path}`,
       imgUrl: `${BASE_URL}/og${path}`,
     };
@@ -164,7 +174,7 @@ const server = createServer((req, res) => {
   // Dynamic card image: /og (default), /og.png, or the text variant /og/t/<text>[/<partner>].
   if (url.pathname === '/og' || url.pathname === '/og.png' || url.pathname.startsWith('/og/')) {
     try {
-      const png = renderCardPng(card.lead, card.partner);
+      const png = renderCardPng(card.lead, card.partner, card.gift);
       res.writeHead(200, {
         'Content-Type': 'image/png',
         'Cache-Control': 'public, max-age=86400',
@@ -186,6 +196,7 @@ const server = createServer((req, res) => {
   res.end(
     metaHtml({
       display: card.display,
+      gift: card.gift,
       appUrl: card.appUrl,
       imgUrl: card.imgUrl,
       baseUrl: BASE_URL,

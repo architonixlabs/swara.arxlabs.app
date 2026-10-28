@@ -129,8 +129,17 @@ function drawPlayBadge(ctx: SKRSContext2D, cx: number, cy: number, r: number): v
   ctx.restore();
 }
 
+/** Gift dressing for a card: the occasion title replaces the tagline; the message sits under it. */
+export interface CardGift {
+  readonly title: string;
+  readonly message?: string | undefined;
+}
+
+const clip = (text: string, max: number): string =>
+  text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
 /** Render the share card to PNG bytes (1200×630). Fonts must be registered before calling. */
-export function renderCardPng(lead: Sequence, partner?: Sequence): Buffer {
+export function renderCardPng(lead: Sequence, partner?: Sequence, gift?: CardGift): Buffer {
   const W = 1200;
   const H = 630;
   const canvas = createCanvas(W, H);
@@ -159,16 +168,22 @@ export function renderCardPng(lead: Sequence, partner?: Sequence): Buffer {
   ctx.font = '700 76px Fredoka, sans-serif';
   ctx.fillText('SWARA', 64, 52);
 
-  ctx.fillStyle = '#25d6b0';
-  ctx.font = '600 22px Nunito, sans-serif';
-  ctx.fillText('hear your name as music', 66, 142);
+  ctx.fillStyle = gift ? '#ff7a9c' : '#25d6b0';
+  ctx.font = `600 22px Nunito, ${INDIC_FONT_FAMILIES.map((f) => `"${f}"`).join(', ')}, sans-serif`;
+  ctx.fillText(gift ? clip(gift.title, 70) : 'hear your name as music', 66, 142);
 
-  // Title (name, or duet).
+  // Title (name, or duet), with the gift message beside the wordmark when there is one.
   const title = partner?.text ? `${lead.text}  ×  ${partner.text}` : lead.text;
   ctx.fillStyle = '#f4f7fb';
   ctx.font = NAME_FONT;
-  const clipped = title.length > 46 ? `${title.slice(0, 45)}…` : title;
-  ctx.fillText(clipped, 64, 196);
+  ctx.fillText(clip(title, 46), 64, 196);
+  if (gift?.message) {
+    ctx.fillStyle = '#aebed2';
+    ctx.font = `italic 600 24px Nunito, ${INDIC_FONT_FAMILIES.map((f) => `"${f}"`).join(', ')}, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`“${clip(gift.message, 40)}”`, W - 64, 84);
+    ctx.textAlign = 'left';
+  }
 
   drawCircuit(ctx, lead, partner, { x: 64, y: 270, w: W - 128, h: 268 });
   drawPlayBadge(ctx, 64 + (W - 128) / 2, 270 + 268 / 2, 52);

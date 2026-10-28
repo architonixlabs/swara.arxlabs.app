@@ -5,7 +5,13 @@
  */
 
 import type { Score } from '@swara/core';
-import { encodeShareHash, decodeShareHash, encodeTunePath, decodeTunePath } from '@swara/core';
+import {
+  encodeShareHash,
+  decodeShareHash,
+  encodeTunePath,
+  decodeTunePath,
+  encodeMidi,
+} from '@swara/core';
 import { selectScore, selectSequence, selectPartnerSequence, useStore } from './state/store.js';
 import { exportWav, exportMp3, exportRingtone, singlePassDuration } from './audio/offlineRender.js';
 import { renderShareCard } from './viz/shareCard.js';
@@ -21,6 +27,7 @@ export const __swara = {
   decodeShareHash,
   encodeTunePath,
   decodeTunePath,
+  encodeMidi,
   renderCard: (): Promise<Uint8Array> => {
     const s = useStore.getState();
     return renderShareCard(selectSequence(s), selectPartnerSequence(s));

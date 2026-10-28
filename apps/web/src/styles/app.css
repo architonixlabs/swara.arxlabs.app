@@ -132,6 +132,36 @@
   text-underline-offset: 0.25rem;
   cursor: pointer;
 }
+.gift {
+  margin-top: var(--space-4);
+}
+.gift-summary {
+  list-style: none;
+  cursor: pointer;
+}
+.gift-summary::-webkit-details-marker {
+  display: none;
+}
+.gift-panel {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.gift-label {
+  font-weight: 700;
+}
+.gift-input {
+  font-size: 1rem;
+}
+.gift-hint {
+  margin: 0;
+  color: var(--fg-dim);
+  font-size: 0.8rem;
+}
+.share-landing-message {
+  margin: 0.25rem 0;
+  font-style: italic;
+}
 .note-names {
   display: flex;
   flex-wrap: wrap;
@@ -144,6 +174,9 @@
   color: var(--accent-3);
   font-weight: 700;
 }
+.quick-start .example-button {
+  white-space: nowrap;
+}
 .phonetic-hint {
   margin: 0;
   color: var(--fg-dim);
@@ -154,6 +187,8 @@
 }
 .quick-start {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: calc(var(--space-2) * -1);

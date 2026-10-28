@@ -301,3 +301,39 @@ describe('LOOP 18 additions round-trip (ADR-0006)', () => {
     expect(decodeTunePath('/t/Ram/~inst=tanpura')!.instrument).toBe(DEFAULT_SHARE.instrument);
   });
 });
+
+describe('gift links (LOOP 19)', () => {
+  const gift = {
+    ...DEFAULT_SHARE,
+    text: 'Priya',
+    partnerText: '',
+    occasion: 'birthday' as const,
+    message: 'With love, Ram & Sita / 2026?',
+  };
+
+  it('round-trips occasion and message through ?s= and the clean path', () => {
+    expect(decodeShareHash(encodeShareHash(gift))).toEqual(gift);
+    const path = encodeTunePath(gift);
+    expect(path).toBe(
+      '/t/Priya/~for=birthday,msg=With%20love%2C%20Ram%20%26%20Sita%20%2F%202026%3F',
+    );
+    expect(decodeTunePath(path)).toEqual(gift);
+  });
+
+  it('keeps plain tunes free of gift keys', () => {
+    const plain = decodeTunePath('/t/Priya')!;
+    expect('occasion' in plain).toBe(false);
+    expect('message' in plain).toBe(false);
+  });
+
+  it('ignores unknown occasions but still plays the tune', () => {
+    const tune = decodeTunePath('/t/Priya/~for=graduation,inst=bells')!;
+    expect(tune.instrument).toBe('bells');
+    expect('occasion' in tune).toBe(false);
+  });
+
+  it('caps and trims the message', () => {
+    const long = decodeTunePath(`/t/Priya/~msg=${encodeURIComponent(` ${'x'.repeat(200)}`)}`)!;
+    expect(long.message).toBe('x'.repeat(79));
+  });
+});

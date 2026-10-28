@@ -40,13 +40,21 @@ export interface MetaInput {
   imgUrl: string;
   /** Absolute site origin, e.g. https://swara.arxlabs.app */
   baseUrl: string;
+  /** Gift title ("A birthday song for Priya") and optional dedication. */
+  gift?: { title: string; message?: string | undefined } | undefined;
 }
 
-export function metaHtml({ display, appUrl, imgUrl, baseUrl }: MetaInput): string {
-  const title = display ? `${display} — as music on Swara` : 'Swara — hear your name as music';
-  const desc = display
-    ? `Hear “${display}” turned into a melody on Swara. Type any name or sentence and play it as music — free, offline, no sign-up.`
-    : 'Type any name or sentence and hear it become music. Free, offline, installable, no sign-up. By Architonix Labs LLP.';
+export function metaHtml({ display, appUrl, imgUrl, baseUrl, gift }: MetaInput): string {
+  const title = gift
+    ? `${gift.title} — on Swara`
+    : display
+      ? `${display} — as music on Swara`
+      : 'Swara — hear your name as music';
+  const desc = gift
+    ? `${gift.message ? `“${gift.message}” — ` : ''}tap to hear “${display}” turned into a melody on Swara.`
+    : display
+      ? `Hear “${display}” turned into a melody on Swara. Type any name or sentence and play it as music — free, offline, no sign-up.`
+      : 'Type any name or sentence and hear it become music. Free, offline, installable, no sign-up. By Architonix Labs LLP.';
 
   const T = esc(title);
   const D = esc(desc);

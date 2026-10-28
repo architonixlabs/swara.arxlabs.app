@@ -7,6 +7,7 @@
 import type { ScaleName, Instrument } from './index.js';
 import { SCALE_NAMES, KEY_ROOTS, DEFAULT_KEY, DEFAULT_SCALE } from './theory.js';
 import { INSTRUMENTS, DEFAULT_INSTRUMENT } from './arrangement.js';
+import { isOccasionId, MAX_GIFT_MESSAGE_LENGTH, type OccasionId } from './occasion.js';
 
 /** The shareable tune state (UI-facing values: root MIDI + swing percent). */
 export interface ShareState {
@@ -26,6 +27,10 @@ export interface ShareState {
   swingPercent: number;
   /** Song structure (intro→build→resolve). */
   structure: boolean;
+  /** Gift: the occasion it celebrates (presentation only — never changes the notes). */
+  occasion?: OccasionId;
+  /** Gift: a short dedication shown with the tune (≤ 80 characters). */
+  message?: string;
 }
 
 /** Wire shape, per §4: short keys to keep links compact. `x` is optional for back-compat. */
@@ -42,6 +47,10 @@ interface Wire {
   s: number;
   x?: boolean | undefined;
   t2?: string | undefined;
+  /** Gift occasion id (unknown ids are ignored, so newer links still play). */
+  o?: string | undefined;
+  /** Gift message. */
+  g?: string | undefined;
 }
 
 /** Public tune-setting bounds, matching the web controls/store contract. */
@@ -77,6 +86,19 @@ function normalizeRoot(value: number): number {
 
 function normalizeText(value: string): string {
   return value.slice(0, MAX_SHARE_TEXT_LENGTH);
+}
+
+function normalizeMessage(value: string): string {
+  return value.slice(0, MAX_GIFT_MESSAGE_LENGTH).trim();
+}
+
+/** The optional gift keys, present only when set (so plain tunes keep their exact shape). */
+function giftOf(occasion: unknown, message: unknown): Pick<ShareState, 'occasion' | 'message'> {
+  const msg = typeof message === 'string' ? normalizeMessage(message) : '';
+  return {
+    ...(isOccasionId(occasion) ? { occasion } : {}),
+    ...(msg ? { message: msg } : {}),
+  };
 }
 
 // Manual UTF-8 ↔ bytes so `core` stays lib-free (no `dom`/`node` types for TextEncoder).
@@ -165,6 +187,8 @@ export function encodeShareHash(state: ShareState): string {
     s: state.swingPercent,
     x: state.structure,
     t2: state.partnerText || undefined,
+    o: state.occasion,
+    g: state.message || undefined,
   };
   const json = JSON.stringify(wire);
   return `?s=${bytesToBase64Url(utf8Encode(json))}`;
@@ -202,7 +226,8 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       typeof wire.s !== 'number' ||
       !Number.isFinite(wire.s) ||
       (wire.x !== undefined && typeof wire.x !== 'boolean') ||
-      (wire.t2 !== undefined && typeof wire.t2 !== 'string')
+      (wire.t2 !== undefined && typeof wire.t2 !== 'string') ||
+      (wire.g !== undefined && typeof wire.g !== 'string')
     ) {
       return null;
     }
@@ -220,6 +245,7 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       swingPercent: normalizeSwingPercent(wire.s),
       // Back-compat: links predating song structure default it on.
       structure: wire.x ?? true,
+      ...giftOf(wire.o, wire.g),
     };
   } catch {
     return null;
@@ -271,6 +297,8 @@ export function encodeTunePath(s: ShareState): string {
   if (s.harmony !== DEFAULT_SHARE.harmony) d.push(`harmony=${b01(s.harmony)}`);
   if (s.structure !== DEFAULT_SHARE.structure) d.push(`struct=${b01(s.structure)}`);
   if (s.loop !== DEFAULT_SHARE.loop) d.push(`loop=${b01(s.loop)}`);
+  if (s.occasion) d.push(`for=${s.occasion}`);
+  if (s.message) d.push(`msg=${encodeURIComponent(s.message)}`);
   if (d.length > 0) path += `/~${d.join(',')}`;
 
   return path;
@@ -294,6 +322,10 @@ function applyDelta(out: ShareState, token: string): void {
     else if (k === 'harmony') out.harmony = v === '1';
     else if (k === 'struct') out.structure = v === '1';
     else if (k === 'loop') out.loop = v === '1';
+    else if (k === 'for' || k === 'msg') {
+      const gift = k === 'for' ? giftOf(v, undefined) : giftOf(undefined, v);
+      Object.assign(out, gift);
+    }
   }
 }
 

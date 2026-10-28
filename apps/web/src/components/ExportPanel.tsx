@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { selectScore, useStore, type RingtoneLength } from '../state/store.js';
+import { encodeMidi } from '@swara/core';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
 import {
@@ -13,7 +14,9 @@ import {
 } from '../platform/index.js';
 import { RingtoneGuide } from './RingtoneGuide.js';
 
-const RINGTONE_LENGTHS: readonly RingtoneLength[] = [15, 25, 30];
+const RINGTONE_LENGTHS: readonly RingtoneLength[] = [5, 15, 25, 30];
+
+const lengthLabel = (l: RingtoneLength): string => (l === 5 ? '5s · alert' : `${l}s`);
 
 const PLATFORM_HINT: Record<string, string> = {
   web: 'Save the file, then set it as a ringtone in your OS settings.',
@@ -63,6 +66,24 @@ export function ExportPanel(): React.JSX.Element {
     }
   };
 
+  const saveMidi = async (): Promise<void> => {
+    const score = guard();
+    if (!score) return;
+    setBusy('mid');
+    try {
+      const { where } = await saveAudio(
+        encodeMidi(score, text.trim() || 'Swara'),
+        `${fileStem(text)}.mid`,
+        'mid',
+      );
+      showToast(outcomeMessage(where, 'MIDI'));
+    } catch (err) {
+      showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const makeRingtone = async (asRingtone: boolean): Promise<void> => {
     const score = guard();
     if (!score) return;
@@ -70,7 +91,7 @@ export function ExportPanel(): React.JSX.Element {
     try {
       const stem = fileStem(text);
       const bytes = await exportRingtone(score, ringtoneLength);
-      const filename = `${stem}-ringtone.mp3`;
+      const filename = `${stem}-${ringtoneLength === 5 ? 'alert' : 'ringtone'}.mp3`;
       if (asRingtone && canSetRingtone()) {
         const ok = await setAsRingtone(bytes, filename);
         if (ok) {
@@ -114,6 +135,15 @@ export function ExportPanel(): React.JSX.Element {
         >
           {busy === 'mp3' ? 'Rendering…' : 'Save MP3'}
         </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          title="Notes for GarageBand, FL Studio, MuseScore or any DAW"
+          onClick={() => void saveMidi()}
+        >
+          {busy === 'mid' ? 'Writing…' : 'Save MIDI'}
+        </button>
         <div className="ringtone-group">
           <label htmlFor="ringlen">Ringtone</label>
           <select
@@ -123,7 +153,7 @@ export function ExportPanel(): React.JSX.Element {
           >
             {RINGTONE_LENGTHS.map((l) => (
               <option key={l} value={l}>
-                {l}s
+                {lengthLabel(l)}
               </option>
             ))}
           </select>

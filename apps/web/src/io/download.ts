@@ -3,18 +3,21 @@
  * Native shells (Capacitor/Tauri) override saving via their own plugins in later LOOPS.
  */
 
-export type ExportFormat = 'wav' | 'mp3' | 'png';
+import { romanizeIndic } from '@swara/core';
+
+export type ExportFormat = 'wav' | 'mp3' | 'png' | 'mid';
 export type ShareOrDownloadResult = 'shared' | 'downloaded' | 'cancelled';
 
 const MIME: Record<ExportFormat, string> = {
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
   png: 'image/png',
+  mid: 'audio/midi',
 };
 
-/** Sanitise free text into a safe filename stem. */
+/** Sanitise free text into a safe filename stem (Indic names use their phonetic spelling). */
 export function fileStem(text: string): string {
-  const cleaned = text
+  const cleaned = romanizeIndic(text)
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')

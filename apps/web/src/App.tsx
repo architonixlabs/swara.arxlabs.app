@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeShareHash, decodeTunePath, romanizeIndic, type NoteStep } from '@swara/core';
+import {
+  decodeShareHash,
+  decodeTunePath,
+  romanizeIndic,
+  findOccasion,
+  occasionTitle,
+  buildSequence,
+  KEY_ROOTS,
+  type NoteStep,
+} from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
@@ -10,6 +19,7 @@ import { Presets } from './components/Presets.js';
 import { ShareBar } from './components/ShareBar.js';
 import { Ribbon } from './components/Ribbon.js';
 import { NoteNames } from './components/NoteNames.js';
+import { GiftPanel } from './components/GiftPanel.js';
 import { Toast } from './components/Toast.js';
 import { useShareSync } from './hooks/useShareSync.js';
 import { haptic } from './platform/index.js';
@@ -196,6 +206,19 @@ export function App(): React.JSX.Element {
     }
   };
 
+  /** Play-as-you-type: sound the newest note when the text grows by a keystroke. */
+  const soundTyped = (prev: string, next: string): void => {
+    if (!next.startsWith(prev) || next.length === prev.length) return;
+    const { scale, key, instrument, haptics } = useStore.getState();
+    const before = buildSequence(prev, scale, KEY_ROOTS[key]).steps.length;
+    const steps = buildSequence(next, scale, KEY_ROOTS[key]).steps;
+    const added = steps.slice(before);
+    const note = [...added].reverse().find((s): s is NoteStep => s.kind === 'note');
+    if (!note) return;
+    if (haptics) haptic();
+    void engine.audition(note.midi, instrument, 0.22).catch(() => {});
+  };
+
   const focusPartner = (): void => {
     setShowShareLanding(false);
     requestAnimationFrame(() => {
@@ -233,9 +256,21 @@ export function App(): React.JSX.Element {
       {showShareLanding && state.text.trim() && (
         <div className="share-landing" role="region" aria-label="Shared tune">
           <div className="share-landing-copy">
-            <p className="share-landing-title">
-              🎶 <strong>{shareDisplay}</strong> was shared with you
-            </p>
+            {state.occasion ? (
+              <p className="share-landing-title" data-testid="gift-title">
+                <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
+                <strong>{occasionTitle(state.occasion, shareDisplay)}</strong>
+              </p>
+            ) : (
+              <p className="share-landing-title">
+                🎶 <strong>{shareDisplay}</strong> was shared with you
+              </p>
+            )}
+            {state.message && (
+              <p className="share-landing-message" data-testid="gift-message">
+                “{state.message}”
+              </p>
+            )}
             <p className="share-landing-sub">Tap play to hear it become music.</p>
           </div>
           <div className="share-landing-actions">
@@ -304,7 +339,9 @@ export function App(): React.JSX.Element {
             autoComplete="off"
             spellCheck={false}
             onChange={(e) => {
-              state.setText(e.target.value);
+              const next = e.target.value;
+              if (state.typingSound && !state.playing) soundTyped(state.text, next);
+              state.setText(next);
               setHeardTune(false);
               setCompletedTune(false);
             }}
@@ -329,6 +366,15 @@ export function App(): React.JSX.Element {
           </p>
         )}
         <div className="quick-start">
+          <button
+            type="button"
+            className="example-button"
+            aria-pressed={state.typingSound}
+            title="Hear each new note as you type"
+            onClick={() => state.setTypingSound(!state.typingSound)}
+          >
+            🎹 Typing sounds{state.typingSound ? ' · on' : ''}
+          </button>
           <span>Need a spark?</span>
           <button
             type="button"
@@ -446,6 +492,7 @@ export function App(): React.JSX.Element {
         </section>
       )}
 
+      <GiftPanel />
       <Controls />
       {heardTune ? (
         <ExportPanel />

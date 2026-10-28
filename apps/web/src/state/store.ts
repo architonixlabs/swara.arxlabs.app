@@ -9,6 +9,8 @@ import {
   buildSequence,
   buildArrangement,
   isRaga,
+  findOccasion,
+  type OccasionId,
   encodeTunePath,
   DEFAULT_SHARE,
   KEY_ROOTS,
@@ -37,7 +39,8 @@ const DEFAULT_SETTINGS = {
   loop: DEFAULT_SHARE.loop,
 } as const;
 
-export type RingtoneLength = 15 | 25 | 30;
+/** Ringtone lengths in seconds; 5 is a short alert/notification tone. */
+export type RingtoneLength = 5 | 15 | 25 | 30;
 
 /** How note names are shown: hidden, Western letters (C4) or Indian sargam (Sa Re Ga). */
 export type Notation = 'off' | 'western' | 'sargam';
@@ -62,6 +65,12 @@ export interface SwaraState {
   haptics: boolean;
   /** Device-local: note-name display. Choosing a raga switches it on as sargam when off. */
   notation: Notation;
+  /** Device-local: sound each new note while typing. */
+  typingSound: boolean;
+  /** Gift: the occasion this tune celebrates (shared; presentation only). */
+  occasion: OccasionId | null;
+  /** Gift: a short dedication (shared). */
+  message: string;
   ringtoneLength: RingtoneLength;
 
   // Transient UI
@@ -86,6 +95,10 @@ export interface SwaraState {
   setLoop: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
   setNotation: (notation: Notation) => void;
+  setTypingSound: (on: boolean) => void;
+  /** Choose an occasion (applying its vibe), or clear it with null. */
+  setOccasion: (occasion: OccasionId | null) => void;
+  setMessage: (message: string) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentStep: (step: number | null) => void;
@@ -120,7 +133,7 @@ function pick<T>(arr: readonly T[]): T {
   return arr[i]!;
 }
 
-export const useStore = create<SwaraState>((set) => ({
+export const useStore = create<SwaraState>((set, get) => ({
   // Begin with a real invitation, not a house-authored tune masquerading as the user's work.
   text: '',
   partnerText: '',
@@ -128,6 +141,9 @@ export const useStore = create<SwaraState>((set) => ({
   // Sensory output should be explicitly chosen, never sprung on a first-time listener.
   haptics: false,
   notation: 'off',
+  typingSound: false,
+  occasion: null,
+  message: '',
   ringtoneLength: 25,
 
   playing: false,
@@ -150,6 +166,12 @@ export const useStore = create<SwaraState>((set) => ({
   setLoop: (loop) => set({ loop }),
   setHaptics: (haptics) => set({ haptics }),
   setNotation: (notation) => set({ notation }),
+  setTypingSound: (typingSound) => set({ typingSound }),
+  setOccasion: (occasion) => {
+    set({ occasion });
+    if (occasion) get().applyPreset(findOccasion(occasion).vibe);
+  },
+  setMessage: (message) => set({ message }),
   setRingtoneLength: (ringtoneLength) => set({ ringtoneLength }),
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),
@@ -227,6 +249,8 @@ export function selectShareState(state: SwaraState): ShareState {
     loop: state.loop,
     swingPercent: state.swingPercent,
     structure: state.structure,
+    ...(state.occasion ? { occasion: state.occasion } : {}),
+    ...(state.message.trim() ? { message: state.message.trim() } : {}),
   };
 }
 
@@ -254,6 +278,8 @@ export function applyShareState(s: ShareState): void {
     loop: s.loop,
     swingPercent: s.swingPercent,
     structure: s.structure,
+    occasion: s.occasion ?? null,
+    message: s.message ?? '',
   });
 }
 
