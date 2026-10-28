@@ -30,6 +30,15 @@ const FONT_FAMILY: Record<string, string> = {
   fredoka: 'Fredoka',
   nunito: 'Nunito',
   'jetbrains-mono': 'JetBrains Mono',
+  'noto-sans-devanagari': 'Noto Sans Devanagari',
+  'noto-sans-bengali': 'Noto Sans Bengali',
+  'noto-sans-gurmukhi': 'Noto Sans Gurmukhi',
+  'noto-sans-gujarati': 'Noto Sans Gujarati',
+  'noto-sans-oriya': 'Noto Sans Oriya',
+  'noto-sans-tamil': 'Noto Sans Tamil',
+  'noto-sans-telugu': 'Noto Sans Telugu',
+  'noto-sans-kannada': 'Noto Sans Kannada',
+  'noto-sans-malayalam': 'Noto Sans Malayalam',
 };
 
 function registerFonts(): void {

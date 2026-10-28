@@ -9,6 +9,7 @@
  */
 
 export * from './theory.js';
+export * from './indic.js';
 export * from './sequence.js';
 export * from './arrangement.js';
 export * from './encode-wav.js';

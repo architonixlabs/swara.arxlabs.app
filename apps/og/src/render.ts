@@ -7,6 +7,21 @@
 import { createCanvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { Sequence, NoteStep } from '@swara/core';
 
+/** Indic families (bundled by the Docker image) so names in their own script never render as tofu. */
+export const INDIC_FONT_FAMILIES: readonly string[] = [
+  'Noto Sans Devanagari',
+  'Noto Sans Bengali',
+  'Noto Sans Gurmukhi',
+  'Noto Sans Gujarati',
+  'Noto Sans Oriya',
+  'Noto Sans Tamil',
+  'Noto Sans Telugu',
+  'Noto Sans Kannada',
+  'Noto Sans Malayalam',
+];
+
+const NAME_FONT = `700 38px Nunito, ${INDIC_FONT_FAMILIES.map((f) => `"${f}"`).join(', ')}, sans-serif`;
+
 const notesOf = (seq: Sequence): NoteStep[] =>
   seq.steps.filter((s): s is NoteStep => s.kind === 'note');
 
@@ -151,7 +166,7 @@ export function renderCardPng(lead: Sequence, partner?: Sequence): Buffer {
   // Title (name, or duet).
   const title = partner?.text ? `${lead.text}  ×  ${partner.text}` : lead.text;
   ctx.fillStyle = '#f4f7fb';
-  ctx.font = '700 38px Nunito, sans-serif';
+  ctx.font = NAME_FONT;
   const clipped = title.length > 46 ? `${title.slice(0, 45)}…` : title;
   ctx.fillText(clipped, 64, 196);
 

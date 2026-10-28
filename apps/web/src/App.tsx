@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeShareHash, decodeTunePath, type NoteStep } from '@swara/core';
+import { decodeShareHash, decodeTunePath, romanizeIndic, type NoteStep } from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
@@ -223,6 +223,8 @@ export function App(): React.JSX.Element {
   }, [settingsKey]);
 
   const noteCount = sequence.steps.filter((s) => s.kind === 'note').length;
+  const romanized = romanizeIndic(state.text);
+  const phonetic = romanized !== state.text ? romanized.trim() : '';
   const tuneName = state.text.trim() || 'your words';
 
   return (
@@ -320,6 +322,11 @@ export function App(): React.JSX.Element {
             {state.playing ? 'Stop' : starting ? 'Starting…' : 'Play'}
           </button>
         </div>
+        {phonetic && (
+          <p className="phonetic-hint" data-testid="phonetic-hint">
+            🗣️ Plays as <span className="mono">“{phonetic}”</span> — every sound finds its note.
+          </p>
+        )}
         <div className="quick-start">
           <span>Need a spark?</span>
           <button

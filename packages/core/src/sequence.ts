@@ -7,12 +7,22 @@
  */
 
 import { SCALES, type ScaleName } from './theory.js';
+import { indicScriptOf, romanizeIndicWord } from './indic.js';
 
 /** Letters treated as vowels for rhythm (note: `y` is a vowel here), per §4. */
 export const VOWELS: ReadonlySet<string> = new Set(['a', 'e', 'i', 'o', 'u', 'y']);
 
-/** Punctuation that produces a 2-unit rest, per §4. */
-export const LONG_REST_PUNCTUATION: ReadonlySet<string> = new Set(['.', ',', '!', '?', ';', ':']);
+/** Punctuation that produces a 2-unit rest, per §4 (plus the Indic danda । and ॥, ADR-0005). */
+export const LONG_REST_PUNCTUATION: ReadonlySet<string> = new Set([
+  '.',
+  ',',
+  '!',
+  '?',
+  ';',
+  ':',
+  '।',
+  '॥',
+]);
 
 /** Range clamp around the root, per §4: `[root - 2, root + 19]`. */
 export const RANGE_LOW_OFFSET = -2;
@@ -37,6 +47,10 @@ export interface NoteStep {
   readonly units: number;
   /** Cumulative unit index at which this step starts. */
   readonly startUnit: number;
+  /** Transliterated scripts only: the source syllable this step sounds (see {@link cluster}). */
+  readonly source?: string;
+  /** Transliterated scripts only: index of the source syllable; steps sharing it are one glyph. */
+  readonly cluster?: number;
 }
 
 export interface RestStep {
@@ -45,6 +59,8 @@ export interface RestStep {
   /** Duration in units: 1 for space/other, 2 for sentence punctuation. */
   readonly units: number;
   readonly startUnit: number;
+  readonly source?: string;
+  readonly cluster?: number;
 }
 
 export type Step = NoteStep | RestStep;
@@ -101,9 +117,10 @@ function restUnits(lowerChar: string): number {
 /**
  * Build the deterministic note/rest model for `text` on `scale` rooted at MIDI `root`.
  *
- * ASCII `a-z` keeps its original mapping. Other Unicode letter graphemes map deterministically
- * into the same 0..25 index space; non-letter graphemes remain rests. Each note is folded toward
- * the previous note (smoothing) then clamped to `[root-2, root+19]`.
+ * ASCII `a-z` keeps its original mapping. Indic scripts are romanized phonetically (ADR-0005), so
+ * `राम` plays exactly like `ram`. Other Unicode letter graphemes map deterministically into the
+ * same 0..25 index space; non-letter graphemes remain rests. Each note is folded toward the
+ * previous note (smoothing) then clamped to `[root-2, root+19]`.
  */
 export function buildSequence(text: string, scale: ScaleName, root: number): Sequence {
   const semis = SCALES[scale].semitones;
@@ -113,41 +130,68 @@ export function buildSequence(text: string, scale: ScaleName, root: number): Seq
 
   let prev = root;
   let startUnit = 0;
+  let cluster = 0;
   const steps: Step[] = [];
 
-  for (const { segment: rawChar } of GRAPHEME_SEGMENTER.segment(text)) {
-    const c = rawChar.toLowerCase();
-    const letter = letterIndex(rawChar);
+  const pushNote = (
+    char: string,
+    letter: { index: number; rhythmLetter?: string },
+    group?: { source: string; cluster: number },
+  ): void => {
+    const i = letter.index;
+    const deg = i % len;
+    const oct = Math.floor(i / len);
+    let midi = root + semis[deg]! + 12 * oct;
 
-    if (letter) {
-      const i = letter.index;
-      const deg = i % len;
-      const oct = Math.floor(i / len);
-      let midi = root + semis[deg]! + 12 * oct;
+    // Smooth toward the previous note.
+    while (midi - prev > SMOOTHING_INTERVAL) midi -= 12;
+    while (prev - midi > SMOOTHING_INTERVAL) midi += 12;
 
-      // Smooth toward the previous note.
-      while (midi - prev > SMOOTHING_INTERVAL) midi -= 12;
-      while (prev - midi > SMOOTHING_INTERVAL) midi += 12;
+    // Clamp into the playable range.
+    while (midi < lo) midi += 12;
+    while (midi > hi) midi -= 12;
 
-      // Clamp into the playable range.
-      while (midi < lo) midi += 12;
-      while (midi > hi) midi -= 12;
+    prev = midi;
 
-      prev = midi;
+    // Diatonic third above for the harmony voice.
+    const hdeg = deg + 2;
+    const hsemi = semis[hdeg % len]! + 12 * Math.floor(hdeg / len) - semis[deg]!;
+    const harmonyMidi = midi + hsemi;
 
-      // Diatonic third above for the harmony voice.
-      const hdeg = deg + 2;
-      const hsemi = semis[hdeg % len]! + 12 * Math.floor(hdeg / len) - semis[deg]!;
-      const harmonyMidi = midi + hsemi;
+    const units = letter.rhythmLetter && VOWELS.has(letter.rhythmLetter) ? 2 : 1;
+    steps.push({ kind: 'note', char, midi, harmonyMidi, units, startUnit, ...group });
+    startUnit += units;
+  };
 
-      const units = letter.rhythmLetter && VOWELS.has(letter.rhythmLetter) ? 2 : 1;
-      steps.push({ kind: 'note', char: rawChar, midi, harmonyMidi, units, startUnit });
-      startUnit += units;
-    } else {
-      const units = restUnits(c);
-      steps.push({ kind: 'rest', char: rawChar, units, startUnit });
-      startUnit += units;
+  const pushRest = (char: string, units: number, group?: { source: string; cluster: number }) => {
+    steps.push({ kind: 'rest', char, units, startUnit, ...group });
+    startUnit += units;
+  };
+
+  const graphemes = Array.from(GRAPHEME_SEGMENTER.segment(text), (s) => s.segment);
+  for (let g = 0; g < graphemes.length;) {
+    const rawChar = graphemes[g]!;
+    const script = indicScriptOf(rawChar);
+
+    if (script) {
+      // Gather the whole same-script word, then sound its phonetic spelling letter by letter.
+      let word = '';
+      while (g < graphemes.length && indicScriptOf(graphemes[g]!) === script)
+        word += graphemes[g++];
+      for (const syllable of romanizeIndicWord(word)) {
+        const group = { source: syllable.source, cluster: cluster++ };
+        if (syllable.roman === '') pushRest(syllable.source, 1, group);
+        for (const latin of syllable.roman) {
+          pushNote(latin, { index: latin.charCodeAt(0) - 97, rhythmLetter: latin }, group);
+        }
+      }
+      continue;
     }
+
+    g++;
+    const letter = letterIndex(rawChar);
+    if (letter) pushNote(rawChar, letter);
+    else pushRest(rawChar, restUnits(rawChar.toLowerCase()));
   }
 
   return { text, scale, root, steps, totalUnits: startUnit };

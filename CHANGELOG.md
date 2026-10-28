@@ -5,6 +5,18 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### LOOP 17 — Swara speaks Indic
+
+- **Indian-script names sound like themselves:** Devanagari, Bengali, Gurmukhi, Gujarati, Odia,
+  Tamil, Telugu, Kannada and Malayalam are romanized phonetically (with Hindi-style schwa
+  deletion), so `राम` plays note-for-note like `ram`, long vowels keep their long beat, and
+  conjuncts no longer collapse into one note. A "Plays as …" hint shows the spelling; the ribbon
+  lights the original glyph while its letters play (ADR-0005).
+- Indic tunes are now identical on every browser — previously they depended on the engine's
+  Unicode-version grapheme rules.
+- **Share cards render Indic names** (nine Noto Sans families bundled in the OG image) instead of
+  tofu boxes. The danda (`।` `॥`) now rests like a full stop.
+
 ### Fixed
 
 - Hardened shared-link decoding against non-finite/out-of-range timing, invalid keys, and oversized

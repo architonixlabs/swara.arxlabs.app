@@ -133,28 +133,46 @@ describe('Unicode grapheme → note mapping', () => {
     expect(decomposed.steps.map((s) => s.units)).toEqual([1, 2, 1, 2]);
   });
 
-  it.each([
-    ['Devanagari', 'नमस्ते', ['न', 'म', 'स्ते'], [59, 67, 67]],
-    ['Tamil', 'தமிழ்', ['த', 'மி', 'ழ்'], [67, 69, 72]],
-    ['Arabic', 'مرحبا', ['م', 'ر', 'ح', 'ب', 'ا'], [67, 71, 74, 71, 64]],
-  ])('turns every %s letter grapheme into a deterministic note', (_script, text, chars, midi) => {
-    const first = buildSequence(text, 'major', 60);
-    const second = buildSequence(text, 'major', 60);
+  it('turns every Arabic letter grapheme into a deterministic note', () => {
+    const first = buildSequence('مرحبا', 'major', 60);
+    const second = buildSequence('مرحبا', 'major', 60);
 
-    expect(first.steps.map((s) => s.char)).toEqual(chars);
+    expect(first.steps.map((s) => s.char)).toEqual(['م', 'ر', 'ح', 'ب', 'ا']);
     expect(first.steps.every((s) => s.kind === 'note')).toBe(true);
-    expect(melodyNotes(first)).toEqual(midi);
+    expect(melodyNotes(first)).toEqual([67, 71, 74, 71, 64]);
     expect(second.steps).toEqual(first.steps);
+  });
+
+  it.each([
+    ['Devanagari', 'नमस्ते', 'namaste'],
+    ['Tamil', 'தமிழ்', 'tamizh'],
+  ])('sounds %s through its phonetic spelling (ADR-0005)', (_script, text, latin) => {
+    const indic = buildSequence(text, 'major', 60);
+    const roman = buildSequence(latin, 'major', 60);
+
+    expect(indic.steps.map((s) => s.char).join('')).toBe(latin);
+    expect(melodyNotes(indic)).toEqual(melodyNotes(roman));
+    expect(indic.steps.map((s) => s.units)).toEqual(roman.steps.map((s) => s.units));
   });
 
   it('handles mixed scripts while retaining punctuation and other-rest semantics', () => {
     const seq = buildSequence('Aनதب!', 'major', 60);
 
-    expect(seq.steps.map((s) => s.char)).toEqual(['A', 'न', 'த', 'ب', '!']);
-    expect(seq.steps.map((s) => s.kind)).toEqual(['note', 'note', 'note', 'note', 'rest']);
-    expect(seq.steps.map((s) => s.units)).toEqual([2, 1, 1, 1, 2]);
-    expect(melodyNotes(seq)).toEqual([60, 59, 67, 71]);
-    expect(seq.totalUnits).toBe(7);
+    expect(seq.steps.map((s) => s.char)).toEqual(['A', 'n', 'a', 't', 'a', 'ب', '!']);
+    expect(seq.steps.map((s) => s.kind)).toEqual([
+      'note',
+      'note',
+      'note',
+      'note',
+      'note',
+      'note',
+      'rest',
+    ]);
+    expect(seq.steps.map((s) => s.units)).toEqual([2, 1, 2, 1, 2, 1, 2]);
+    // A=60; n: 83 → smoothed 59; a=60; t: 93 → smoothed 57 → clamped 69; a: 60 → 72.
+    expect(melodyNotes(seq).slice(0, 5)).toEqual([60, 59, 60, 69, 72]);
+    expect(melodyNotes(seq)).toEqual(melodyNotes(buildSequence('Anataب!', 'major', 60)));
+    expect(seq.totalUnits).toBe(11);
   });
 });
 

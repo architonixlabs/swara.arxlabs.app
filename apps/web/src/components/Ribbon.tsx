@@ -1,6 +1,6 @@
 /** Character ribbon — shows the text with the currently-playing step highlighted. */
 
-import type { Sequence } from '@swara/core';
+import type { Sequence, Step } from '@swara/core';
 
 interface RibbonProps {
   sequence: Sequence;
@@ -17,15 +17,39 @@ export function Ribbon({
   return (
     <p className={`ribbon${variant === 'duet' ? ' duet' : ''}`} aria-hidden="true">
       {variant === 'duet' && <span className="ribbon-tag">🎤 </span>}
-      {sequence.steps.map((step, i) => {
-        const active = i === currentStep;
-        const isNote = step.kind === 'note';
+      {glyphsOf(sequence.steps).map(({ text, first, last, isNote }) => {
+        const active = currentStep !== null && currentStep >= first && currentStep <= last;
         return (
-          <span key={i} className={`glyph${active ? ' active' : ''}${isNote ? '' : ' rest'}`}>
-            {step.char === ' ' ? ' ' : step.char}
+          <span key={first} className={`glyph${active ? ' active' : ''}${isNote ? '' : ' rest'}`}>
+            {text === ' ' ? ' ' : text}
           </span>
         );
       })}
     </p>
   );
+}
+
+interface Glyph {
+  text: string;
+  first: number;
+  last: number;
+  isNote: boolean;
+}
+
+/**
+ * One glyph per written character: transliterated syllables (e.g. रा → r, a) collapse back into
+ * the source glyph, which stays lit while any of its Latin letters plays.
+ */
+function glyphsOf(steps: readonly Step[]): Glyph[] {
+  const out: Glyph[] = [];
+  steps.forEach((step, i) => {
+    const prev = out[out.length - 1];
+    if (step.cluster !== undefined && prev && steps[prev.first]?.cluster === step.cluster) {
+      prev.last = i;
+      prev.isNote ||= step.kind === 'note';
+      return;
+    }
+    out.push({ text: step.source ?? step.char, first: i, last: i, isNote: step.kind === 'note' });
+  });
+  return out;
 }

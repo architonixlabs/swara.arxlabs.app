@@ -329,7 +329,7 @@ export function PianoRoll({
             className={`circuit-node${stepIndex === currentStep ? ' is-active' : ''}`}
             style={{ left: `${left}%`, top: `${top}%` }}
             tabIndex={index === safeFocusIndex ? 0 : -1}
-            aria-label={`Hear ${note.char}, ${noteLabel(note.midi)}${note.units >= 2 ? ', long note' : ''}`}
+            aria-label={`Hear ${note.char}${note.source ? ` (${note.source})` : ''}, ${noteLabel(note.midi)}${note.units >= 2 ? ', long note' : ''}`}
             onFocus={() => setFocusIndex(index)}
             onPointerDown={(event) => {
               if (event.button !== 0) return;
