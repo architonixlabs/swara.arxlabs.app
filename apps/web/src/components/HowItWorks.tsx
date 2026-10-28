@@ -4,7 +4,7 @@ const STEPS = [
   {
     n: '01',
     title: 'Letters become notes',
-    body: 'Every a–z hops onto the scale you pick and snuggles up to the note before it — so your text turns into a melody you can actually hum.',
+    body: 'Letters from writing systems around the world hop onto the scale you pick and settle near the note before them — so the result feels melodic, not random.',
     tag: 'a → b → c  ●─●─●',
   },
   {
@@ -23,11 +23,18 @@ const STEPS = [
 
 export function HowItWorks(): React.JSX.Element {
   return (
-    <section className="how" aria-labelledby="how-title">
-      <p className="eyebrow">how it works</p>
-      <h2 id="how-title" className="section-head">
-        Words in, music out. ✨
-      </h2>
+    <details className="how">
+      <summary className="how-summary">
+        <span>
+          <span className="eyebrow">behind the melody</span>
+          <strong id="how-title" className="section-head">
+            How does Swara hear words?
+          </strong>
+        </span>
+        <span className="how-summary-action" aria-hidden="true">
+          Open the music box
+        </span>
+      </summary>
       <div className="how-grid">
         {STEPS.map((s) => (
           <article className="how-step" key={s.n}>
@@ -40,6 +47,6 @@ export function HowItWorks(): React.JSX.Element {
           </article>
         ))}
       </div>
-    </section>
+    </details>
   );
 }

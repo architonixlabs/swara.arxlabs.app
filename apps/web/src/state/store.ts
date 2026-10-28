@@ -109,11 +109,12 @@ function pick<T>(arr: readonly T[]): T {
 }
 
 export const useStore = create<SwaraState>((set) => ({
-  // Default chosen by scripts/pick-melody.mjs — resolves to the tonic with a singable arc.
-  text: 'Moonlight spills across the quiet sea',
+  // Begin with a real invitation, not a house-authored tune masquerading as the user's work.
+  text: '',
   partnerText: '',
   ...DEFAULT_SETTINGS,
-  haptics: true,
+  // Sensory output should be explicitly chosen, never sprung on a first-time listener.
+  haptics: false,
   ringtoneLength: 25,
 
   playing: false,

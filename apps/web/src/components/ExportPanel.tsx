@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { selectScore, useStore, type RingtoneLength } from '../state/store.js';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
-import { getPlatform, saveAudio, canSetRingtone, setAsRingtone } from '../platform/index.js';
+import {
+  getPlatform,
+  saveAudio,
+  canSetRingtone,
+  setAsRingtone,
+  type SaveResult,
+} from '../platform/index.js';
 import { RingtoneGuide } from './RingtoneGuide.js';
 
 const RINGTONE_LENGTHS: readonly RingtoneLength[] = [15, 25, 30];
@@ -12,9 +18,17 @@ const RINGTONE_LENGTHS: readonly RingtoneLength[] = [15, 25, 30];
 const PLATFORM_HINT: Record<string, string> = {
   web: 'Save the file, then set it as a ringtone in your OS settings.',
   tauri: 'Choose where to save, then set it as a ringtone in Windows settings.',
-  android: 'Save, then tap “Set as ringtone”. We request WRITE_SETTINGS only when you opt in.',
-  ios: 'Apple blocks programmatic ringtones. Save the MP3, import it into GarageBand, then Share → Ringtone.',
+  android:
+    'Save or share the tone, or tap “Set as ringtone”; Android asks for permission only when needed.',
+  ios: 'Apple blocks programmatic ringtones. Save or share the MP3, import it into GarageBand, then Share → Ringtone.',
 };
+
+function outcomeMessage(where: SaveResult['where'], label: string): string {
+  if (where === 'shared') return `Shared ${label}`;
+  if (where === 'downloaded') return `Downloaded ${label}`;
+  if (where === 'saved') return `Saved ${label}`;
+  return `${label} save cancelled`;
+}
 
 export function ExportPanel(): React.JSX.Element {
   const text = useStore((s) => s.text);
@@ -41,7 +55,7 @@ export function ExportPanel(): React.JSX.Element {
       const stem = fileStem(text);
       const bytes = kind === 'wav' ? await exportWav(score) : await exportMp3(score);
       const { where } = await saveAudio(bytes, `${stem}.${kind}`, kind);
-      showToast(`${where === 'shared' ? 'Shared' : 'Saved'} ${kind.toUpperCase()}`);
+      showToast(outcomeMessage(where, kind.toUpperCase()));
     } catch (err) {
       showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -59,11 +73,19 @@ export function ExportPanel(): React.JSX.Element {
       const filename = `${stem}-ringtone.mp3`;
       if (asRingtone && canSetRingtone()) {
         const ok = await setAsRingtone(bytes, filename);
-        showToast(ok ? 'Opening ringtone picker…' : 'Could not set ringtone — saved instead');
-        if (!ok) await saveAudio(bytes, filename, 'mp3');
+        if (ok) {
+          showToast('Ringtone set as default');
+        } else {
+          const { where } = await saveAudio(bytes, filename, 'mp3');
+          showToast(
+            where === 'cancelled'
+              ? 'Ringtone was not set; save cancelled'
+              : `Could not set ringtone — ${outcomeMessage(where, 'ringtone').toLowerCase()} instead`,
+          );
+        }
       } else {
         const { where } = await saveAudio(bytes, filename, 'mp3');
-        showToast(`${where === 'shared' ? 'Shared' : 'Saved'} ringtone`);
+        showToast(outcomeMessage(where, 'ringtone'));
       }
     } catch (err) {
       showToast(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -82,7 +104,7 @@ export function ExportPanel(): React.JSX.Element {
           disabled={busy !== null}
           onClick={() => void run('wav')}
         >
-          {busy === 'wav' ? 'Rendering…' : 'Download WAV'}
+          {busy === 'wav' ? 'Rendering…' : 'Save WAV'}
         </button>
         <button
           type="button"
@@ -90,7 +112,7 @@ export function ExportPanel(): React.JSX.Element {
           disabled={busy !== null}
           onClick={() => void run('mp3')}
         >
-          {busy === 'mp3' ? 'Rendering…' : 'Download MP3'}
+          {busy === 'mp3' ? 'Rendering…' : 'Save MP3'}
         </button>
         <div className="ringtone-group">
           <label htmlFor="ringlen">Ringtone</label>
@@ -111,7 +133,7 @@ export function ExportPanel(): React.JSX.Element {
             disabled={busy !== null}
             onClick={() => void makeRingtone(false)}
           >
-            {busy === 'ringtone' ? 'Rendering…' : 'Make ringtone'}
+            {busy === 'ringtone' ? 'Rendering…' : 'Save ringtone'}
           </button>
           {canSetRingtone() && (
             <button
@@ -125,9 +147,9 @@ export function ExportPanel(): React.JSX.Element {
           )}
         </div>
       </div>
-      <p className="export-hint" data-testid="ringtone-hint">
+      <div className="export-hint" data-testid="ringtone-hint">
         {PLATFORM_HINT[platform] ?? PLATFORM_HINT.web} <RingtoneGuide />
-      </p>
+      </div>
     </section>
   );
 }

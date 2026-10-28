@@ -4,6 +4,7 @@
  */
 
 export type ExportFormat = 'wav' | 'mp3' | 'png';
+export type ShareOrDownloadResult = 'shared' | 'downloaded' | 'cancelled';
 
 const MIME: Record<ExportFormat, string> = {
   wav: 'audio/wav',
@@ -50,15 +51,27 @@ export function canShareFiles(): boolean {
   );
 }
 
+/** Normalize browser/native share cancellation without hiding unrelated failures. */
+export function isUserCancellation(error: unknown): boolean {
+  if (typeof error === 'string') return /\b(?:cancelled|canceled|cancel)\b/i.test(error);
+  if (typeof error !== 'object' || error === null) return false;
+  const candidate = error as { name?: unknown; message?: unknown };
+  if (candidate.name === 'AbortError') return true;
+  return (
+    typeof candidate.message === 'string' &&
+    /\b(?:cancelled|canceled|cancel)\b/i.test(candidate.message)
+  );
+}
+
 /**
  * Share a file via the native share sheet when supported, else fall back to a download.
- * Returns 'shared' or 'downloaded'.
+ * Returns the completed action, or `cancelled` when the user dismisses the share sheet.
  */
 export async function shareOrDownload(
   bytes: Uint8Array,
   filename: string,
   format: ExportFormat,
-): Promise<'shared' | 'downloaded'> {
+): Promise<ShareOrDownloadResult> {
   const blob = toBlob(bytes, format);
   if (canShareFiles()) {
     const file = new File([blob], filename, { type: MIME[format] });
@@ -66,8 +79,10 @@ export async function shareOrDownload(
       try {
         await navigator.share({ files: [file], title: 'Swara', text: filename });
         return 'shared';
-      } catch {
-        // user cancelled or share failed → fall through to download
+      } catch (error) {
+        // Cancelling a share sheet must not cause an unsolicited download.
+        if (isUserCancellation(error)) return 'cancelled';
+        // A capability/runtime failure may still use the documented download fallback.
       }
     }
   }

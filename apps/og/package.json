@@ -1,12 +1,13 @@
 {
   "name": "@swara/og",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Dynamic Open Graph card service — renders a per-tune image + meta for Swara share links so Facebook/WhatsApp previews show the actual melody.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm --filter @swara/core build && pnpm build && node --test test/*.test.mjs",
     "start": "node dist/server.js",
     "dev": "node --watch dist/server.js"
   },

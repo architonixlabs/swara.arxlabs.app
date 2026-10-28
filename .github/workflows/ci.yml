@@ -34,6 +34,9 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Production dependency audit
+        run: pnpm audit:prod
+
       - name: Build core (consumed by typecheck/build)
         run: pnpm build:core
 
@@ -43,11 +46,14 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Format check
+        run: pnpm format:check
+
       - name: Test (unit + golden)
         run: pnpm test
 
-      - name: Build web
-        run: pnpm --filter @swara/web build
+      - name: Build web + OG service
+        run: pnpm --filter @swara/web build && pnpm --filter @swara/og build
 
   e2e:
     name: web e2e (Playwright)
@@ -71,6 +77,49 @@ jobs:
         run: pnpm --filter @swara/web exec playwright install --with-deps chromium
       - name: E2E smoke
         run: pnpm --filter @swara/web test:e2e
+
+  native-android:
+    name: native · Android debug compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:core
+      - run: pnpm --filter @swara/web build
+      - run: pnpm --filter @swara/capacitor-ringtone build
+      - name: Generate, sync, and compile the Android debug app
+        working-directory: native/capacitor
+        run: |
+          pnpm exec cap add android
+          pnpm exec cap sync android
+          cd android
+          ./gradlew :app:assembleDebug
+
+  native-tauri:
+    name: native · Tauri cargo check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux Tauri dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:core
+      - run: pnpm --filter @swara/web build
+      - run: pnpm --filter @swara/native-tauri check
 
   sonar:
     name: SonarQube scan

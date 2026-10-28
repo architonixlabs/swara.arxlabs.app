@@ -119,9 +119,42 @@ describe('rhythm (§4)', () => {
       expect(buildSequence(o, 'major', 60).steps[0]).toMatchObject({ kind: 'rest', units: 1 });
     }
   });
+});
 
-  it('non-ASCII letters are rests (only a–z produce notes)', () => {
-    expect(buildSequence('é', 'major', 60).steps[0]?.kind).toBe('rest');
+describe('Unicode grapheme → note mapping', () => {
+  it('maps accented Latin letters through their ASCII base and preserves canonical equivalence', () => {
+    const composed = buildSequence('Café', 'major', 60);
+    const decomposed = buildSequence('Cafe\u0301', 'major', 60);
+
+    expect(composed.steps.map((s) => s.char)).toEqual(['C', 'a', 'f', 'é']);
+    expect(decomposed.steps.map((s) => s.char)).toEqual(['C', 'a', 'f', 'e\u0301']);
+    expect(melodyNotes(composed)).toEqual([64, 60, 69, 67]);
+    expect(melodyNotes(decomposed)).toEqual(melodyNotes(composed));
+    expect(decomposed.steps.map((s) => s.units)).toEqual([1, 2, 1, 2]);
+  });
+
+  it.each([
+    ['Devanagari', 'नमस्ते', ['न', 'म', 'स्ते'], [59, 67, 67]],
+    ['Tamil', 'தமிழ்', ['த', 'மி', 'ழ்'], [67, 69, 72]],
+    ['Arabic', 'مرحبا', ['م', 'ر', 'ح', 'ب', 'ا'], [67, 71, 74, 71, 64]],
+  ])('turns every %s letter grapheme into a deterministic note', (_script, text, chars, midi) => {
+    const first = buildSequence(text, 'major', 60);
+    const second = buildSequence(text, 'major', 60);
+
+    expect(first.steps.map((s) => s.char)).toEqual(chars);
+    expect(first.steps.every((s) => s.kind === 'note')).toBe(true);
+    expect(melodyNotes(first)).toEqual(midi);
+    expect(second.steps).toEqual(first.steps);
+  });
+
+  it('handles mixed scripts while retaining punctuation and other-rest semantics', () => {
+    const seq = buildSequence('Aनதب!', 'major', 60);
+
+    expect(seq.steps.map((s) => s.char)).toEqual(['A', 'न', 'த', 'ب', '!']);
+    expect(seq.steps.map((s) => s.kind)).toEqual(['note', 'note', 'note', 'note', 'rest']);
+    expect(seq.steps.map((s) => s.units)).toEqual([2, 1, 1, 1, 2]);
+    expect(melodyNotes(seq)).toEqual([60, 59, 67, 71]);
+    expect(seq.totalUnits).toBe(7);
   });
 });
 

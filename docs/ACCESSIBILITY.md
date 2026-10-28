@@ -1,8 +1,8 @@
 # Accessibility — WCAG 2.1 AA checklist
 
 Audited with `@axe-core/playwright` (wcag2a/2aa/21a/21aa tags) on the main view plus manual
-keyboard and reduced-motion checks. The automated scan reports **zero serious/critical
-violations** (enforced in CI by `e2e/a11y.spec.ts`).
+keyboard and reduced-motion checks. The automated scan reports **zero WCAG 2.1 A/AA violations at
+any axe impact level** (enforced in CI by `e2e/a11y.spec.ts`).
 
 | Criterion                 | Status | Notes                                                                                                                                                                                        |
 | ------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

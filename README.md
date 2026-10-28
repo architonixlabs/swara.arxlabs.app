@@ -5,9 +5,10 @@
 
 Swara maps each letter of your text to a swara (note) on a chosen scale, arranges melody,
 harmony, chords and drums, and lets you export a WAV / MP3 / ringtone. The app runs **fully
-offline and local-first in the browser** — no accounts, no cookies, no client-side tracking. The
-only server-side pieces are a tiny Open-Graph share-card service and an anonymous, cookieless
-visit/play counter.
+offline and local-first in the browser** — no accounts, no cookies, and no client-side analytics.
+The hosted site uses a tiny Open-Graph share-card service, two anonymous aggregate visit/play
+counters, and a coarse operational log that contains no IPs or tune text. See
+[docs/PRIVACY.md](docs/PRIVACY.md) for the exact data and retention boundaries.
 
 Built by **Architonix Labs LLP** — _Architecting Intelligent Systems._
 
@@ -53,8 +54,8 @@ Full detail in [ARCHITECTURE.md](ARCHITECTURE.md).
   reproduce the exact tune, and every link gets a **dynamic per-tune Open Graph card** so
   Facebook/WhatsApp previews show the actual melody.
 - **Quality & analytics:** SonarQube static analysis ([`sonar-project.properties`](sonar-project.properties),
-  `deploy/sonar-scan.*`) and privacy-friendly, self-hosted GoAccess analytics derived from server
-  logs — no client-side tracker.
+  `deploy/sonar-scan.*`) and self-hosted GoAccess totals derived from anonymous, coarse route logs —
+  no client-side tracker, IP address, readable tune path, referrer, or user agent.
 
 ## Prerequisites
 
@@ -67,9 +68,10 @@ Full detail in [ARCHITECTURE.md](ARCHITECTURE.md).
 ```bash
 pnpm install          # install workspace deps
 pnpm dev              # run the web app (Vite dev server)
-pnpm build            # build core, then the web app -> apps/web/dist
-pnpm test             # Vitest unit/golden tests (packages/core)
+pnpm build            # build core, web -> apps/web/dist, and the OG service
+pnpm test             # core unit/golden tests + OG counter tests
 pnpm test:e2e         # Playwright web e2e (needs: pnpm exec playwright install)
+pnpm audit:prod       # production dependency audit (uses the operating-system CA store)
 pnpm lint             # ESLint
 pnpm typecheck        # tsc --noEmit across the workspace
 pnpm format           # Prettier write
@@ -78,7 +80,7 @@ pnpm format           # Prettier write
 The green gate (must pass before any LOOP is sealed, and enforced in CI):
 
 ```bash
-pnpm install && pnpm build && pnpm test && pnpm lint
+pnpm install && pnpm audit:prod && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm build && pnpm test:e2e
 ```
 
 ## License

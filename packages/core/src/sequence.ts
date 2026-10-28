@@ -21,9 +21,13 @@ export const RANGE_HIGH_OFFSET = 19;
 /** Max smoothing interval before octave-folding toward the previous note, per §4. */
 export const SMOOTHING_INTERVAL = 7;
 
+const LETTER = /\p{Letter}/u;
+const ASCII_WITH_MARKS = /^([a-z])\p{Mark}*$/u;
+const GRAPHEME_SEGMENTER = new Intl.Segmenter('und', { granularity: 'grapheme' });
+
 export interface NoteStep {
   readonly kind: 'note';
-  /** The source character (original case preserved for display). */
+  /** The source grapheme (original case and combining marks preserved for display). */
   readonly char: string;
   /** Melody MIDI note after smoothing + range clamp. */
   readonly midi: number;
@@ -58,6 +62,36 @@ function isAsciiLetterCode(code: number): boolean {
   return code >= 97 && code <= 122; // 'a'..'z' (already lower-cased)
 }
 
+/** Stable FNV-1a hash over Unicode code points, reduced into the legacy a-z index space. */
+function unicodeLetterIndex(grapheme: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of grapheme.normalize('NFC').toLowerCase()) {
+    hash ^= char.codePointAt(0)!;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash % 26;
+}
+
+/**
+ * Map a letter grapheme to the existing 0..25 letter space. ASCII keeps its exact legacy index;
+ * canonically decomposable accented Latin letters inherit their base letter's note and rhythm.
+ */
+function letterIndex(grapheme: string): { index: number; rhythmLetter?: string } | null {
+  const lower = grapheme.toLowerCase();
+  if (lower.length === 1) {
+    const code = lower.charCodeAt(0);
+    if (isAsciiLetterCode(code)) return { index: code - 97, rhythmLetter: lower };
+  }
+
+  if (!LETTER.test(lower)) return null;
+
+  const asciiBase = ASCII_WITH_MARKS.exec(lower.normalize('NFD'))?.[1];
+  if (asciiBase) {
+    return { index: asciiBase.charCodeAt(0) - 97, rhythmLetter: asciiBase };
+  }
+  return { index: unicodeLetterIndex(lower) };
+}
+
 function restUnits(lowerChar: string): number {
   if (lowerChar === ' ') return 1;
   if (LONG_REST_PUNCTUATION.has(lowerChar)) return 2;
@@ -67,8 +101,9 @@ function restUnits(lowerChar: string): number {
 /**
  * Build the deterministic note/rest model for `text` on `scale` rooted at MIDI `root`.
  *
- * Only `a–z` (case-insensitive) produce notes; every other character is a rest. Each note is
- * folded toward the previous note (smoothing) then clamped to `[root-2, root+19]`.
+ * ASCII `a-z` keeps its original mapping. Other Unicode letter graphemes map deterministically
+ * into the same 0..25 index space; non-letter graphemes remain rests. Each note is folded toward
+ * the previous note (smoothing) then clamped to `[root-2, root+19]`.
  */
 export function buildSequence(text: string, scale: ScaleName, root: number): Sequence {
   const semis = SCALES[scale].semitones;
@@ -80,12 +115,12 @@ export function buildSequence(text: string, scale: ScaleName, root: number): Seq
   let startUnit = 0;
   const steps: Step[] = [];
 
-  for (const rawChar of text) {
+  for (const { segment: rawChar } of GRAPHEME_SEGMENTER.segment(text)) {
     const c = rawChar.toLowerCase();
-    const code = c.charCodeAt(0);
+    const letter = letterIndex(rawChar);
 
-    if (isAsciiLetterCode(code)) {
-      const i = code - 97; // 0..25
+    if (letter) {
+      const i = letter.index;
       const deg = i % len;
       const oct = Math.floor(i / len);
       let midi = root + semis[deg]! + 12 * oct;
@@ -105,7 +140,7 @@ export function buildSequence(text: string, scale: ScaleName, root: number): Seq
       const hsemi = semis[hdeg % len]! + 12 * Math.floor(hdeg / len) - semis[deg]!;
       const harmonyMidi = midi + hsemi;
 
-      const units = VOWELS.has(c) ? 2 : 1;
+      const units = letter.rhythmLetter && VOWELS.has(letter.rhythmLetter) ? 2 : 1;
       steps.push({ kind: 'note', char: rawChar, midi, harmonyMidi, units, startUnit });
       startUnit += units;
     } else {

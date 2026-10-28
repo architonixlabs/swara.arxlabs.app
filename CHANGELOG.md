@@ -5,6 +5,30 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- Hardened shared-link decoding against non-finite/out-of-range timing, invalid keys, and oversized
+  lead/partner text; expanded the deterministic core suite to 102 tests.
+- Made live audio startup/restarts latest-request-wins with accessible failure recovery, and made
+  the ringtone guide a focus-contained native dialog with reliable focus restoration.
+- Repaired Tauri bundle inputs and integrated the Android ringtone bridge as a buildable Capacitor
+  workspace plugin with permission-aware MediaStore assignment.
+
+### Security and privacy
+
+- Replaced identifying access logs with anonymous route classes, added counter rate limits,
+  security headers/CSP, atomic counter persistence, graceful shutdown, and an explicit privacy
+  policy plus historical-log migration instructions.
+- Added strict HTTP method contracts for counter routes and a repeatable production dependency
+  audit using the operating-system CA store.
+
+### CI and release
+
+- Added formatting, OG build/tests, production audit, Android debug compile, and Tauri Cargo checks;
+  capped Playwright concurrency for a stable 20-test browser gate.
+- Replaced the placeholder iOS release with a credential-gated signed archive/export flow and kept
+  all package, native, runtime, and Sonar versions in lockstep.
+
 ## [1.0.0] — 2026-06-30
 
 First public release. Swara is live at **[swara.arxlabs.app](https://swara.arxlabs.app)** — the

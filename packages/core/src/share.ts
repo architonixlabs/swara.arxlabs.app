@@ -44,6 +44,41 @@ interface Wire {
   t2?: string | undefined;
 }
 
+/** Public tune-setting bounds, matching the web controls/store contract. */
+export const MIN_TEMPO = 40;
+export const MAX_TEMPO = 220;
+export const MIN_SWING_PERCENT = 0;
+export const MAX_SWING_PERCENT = 36;
+export const MAX_SHARE_TEXT_LENGTH = 120;
+
+const VALID_ROOTS: readonly number[] = Object.values(KEY_ROOTS);
+
+function clampRounded(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function finiteNumber(value: string): number | null {
+  if (value.trim() === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeTempo(value: number): number {
+  return clampRounded(value, MIN_TEMPO, MAX_TEMPO);
+}
+
+function normalizeSwingPercent(value: number): number {
+  return clampRounded(value, MIN_SWING_PERCENT, MAX_SWING_PERCENT);
+}
+
+function normalizeRoot(value: number): number {
+  return Number.isFinite(value) && VALID_ROOTS.includes(value) ? value : KEY_ROOTS[DEFAULT_KEY];
+}
+
+function normalizeText(value: string): string {
+  return value.slice(0, MAX_SHARE_TEXT_LENGTH);
+}
+
 // Manual UTF-8 ↔ bytes so `core` stays lib-free (no `dom`/`node` types for TextEncoder).
 function utf8Encode(str: string): Uint8Array {
   const out: number[] = [];
@@ -144,7 +179,8 @@ function isInstrument(v: unknown): v is Instrument {
 
 /**
  * Decode a `?s=…` query (or a full URL, or a legacy `#s=` link) back into a ShareState.
- * Returns `null` if absent or malformed. Validates enums and clamps nothing (caller clamps).
+ * Returns `null` if absent or malformed. Validates enums/numeric finiteness and normalizes public
+ * numeric settings to the same integer bounds enforced by the UI store.
  */
 export function decodeShareHash(hashOrUrl: string): ShareState | null {
   const match = /[?#&]s=([A-Za-z0-9\-_]+)/.exec(hashOrUrl);
@@ -157,29 +193,31 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       !isScaleName(wire.m) ||
       typeof wire.k !== 'number' ||
       typeof wire.b !== 'number' ||
+      !Number.isFinite(wire.b) ||
       !isInstrument(wire.i) ||
       typeof wire.c !== 'boolean' ||
       typeof wire.d !== 'boolean' ||
       typeof wire.h !== 'boolean' ||
       typeof wire.l !== 'boolean' ||
       typeof wire.s !== 'number' ||
+      !Number.isFinite(wire.s) ||
       (wire.x !== undefined && typeof wire.x !== 'boolean') ||
       (wire.t2 !== undefined && typeof wire.t2 !== 'string')
     ) {
       return null;
     }
     return {
-      text: wire.t,
-      partnerText: wire.t2 ?? '',
+      text: normalizeText(wire.t),
+      partnerText: normalizeText(wire.t2 ?? ''),
       scale: wire.m,
-      root: wire.k,
-      tempo: wire.b,
+      root: normalizeRoot(wire.k),
+      tempo: normalizeTempo(wire.b),
       instrument: wire.i,
       chords: wire.c,
       drums: wire.d,
       harmony: wire.h,
       loop: wire.l,
-      swingPercent: wire.s,
+      swingPercent: normalizeSwingPercent(wire.s),
       // Back-compat: links predating song structure default it on.
       structure: wire.x ?? true,
     };
@@ -244,12 +282,13 @@ function applyDelta(out: ShareState, token: string): void {
     if (eq < 0) continue;
     const k = pair.slice(0, eq);
     const v = safeDecode(pair.slice(eq + 1));
-    const n = Number.parseInt(v, 10);
+    const n = finiteNumber(v);
+    const integer = Number.parseInt(v, 10);
     if (k === 'scale' && isScaleName(v)) out.scale = v;
     else if (k === 'inst' && isInstrument(v)) out.instrument = v;
-    else if (k === 'key' && Number.isFinite(n)) out.root = n;
-    else if (k === 'bpm' && Number.isFinite(n)) out.tempo = n;
-    else if (k === 'swing' && Number.isFinite(n)) out.swingPercent = n;
+    else if (k === 'key' && Number.isFinite(integer)) out.root = normalizeRoot(integer);
+    else if (k === 'bpm' && n !== null) out.tempo = normalizeTempo(n);
+    else if (k === 'swing' && n !== null) out.swingPercent = normalizeSwingPercent(n);
     else if (k === 'chords') out.chords = v === '1';
     else if (k === 'drums') out.drums = v === '1';
     else if (k === 'harmony') out.harmony = v === '1';
@@ -268,13 +307,13 @@ export function decodeTunePath(hashOrUrl: string): ShareState | null {
   if (!m) return null;
   const segs = m[1]!.split('/').filter((seg) => seg.length > 0);
   if (segs.length === 0) return null;
-  const text = safeDecode(segs[0]!);
+  const text = normalizeText(safeDecode(segs[0]!));
   if (text.trim() === '') return null;
 
   const out: ShareState = { ...DEFAULT_SHARE, text, partnerText: '' };
   for (const seg of segs.slice(1)) {
     if (seg.startsWith('~')) applyDelta(out, seg.slice(1));
-    else out.partnerText = safeDecode(seg);
+    else out.partnerText = normalizeText(safeDecode(seg));
   }
   return out;
 }

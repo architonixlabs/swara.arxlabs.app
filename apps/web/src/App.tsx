@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeShareHash, decodeTunePath } from '@swara/core';
+import { decodeShareHash, decodeTunePath, type NoteStep } from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
-import { burst } from './viz/burst.js';
 import { Controls } from './components/Controls.js';
 import { ExportPanel } from './components/ExportPanel.js';
 import { HowItWorks } from './components/HowItWorks.js';
@@ -20,6 +19,9 @@ interface Counts {
   plays: number;
 }
 
+const PLAYBACK_ERROR =
+  "Audio couldn't start. Check that this tab is allowed to play sound, then press Play again.";
+
 /** Fire an anonymous counter beacon (no cookies/IDs); update the displayed totals from the reply. */
 function beacon(path: string, set: (c: Counts) => void): void {
   void fetch(path, { method: 'POST' })
@@ -32,9 +34,23 @@ function beacon(path: string, set: (c: Counts) => void): void {
     });
 }
 
+function sensoryMotionAllowed(): boolean {
+  return (
+    typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 export function App(): React.JSX.Element {
   const state = useStore();
   const [engine] = useState(() => new LiveEngine());
+  const [starting, setStarting] = useState(false);
+  const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [heardTune, setHeardTune] = useState(false);
+  const [completedTune, setCompletedTune] = useState(false);
+  const playbackRequestRef = useRef(0);
+  const startingRef = useRef(false);
+  const auditionResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const partnerInputRef = useRef<HTMLInputElement>(null);
   useShareSync();
 
   // Arriving from a shared link → greet with a one-tap Play (autoplay-with-sound needs a gesture,
@@ -59,83 +75,155 @@ export function App(): React.JSX.Element {
     beacon('/api/visit', setCounts);
   }, []);
 
-  const sequence = useMemo(() => selectSequence(state), [state]);
-  const partnerSeq = useMemo(() => selectPartnerSequence(state), [state]);
+  const sequence = useMemo(
+    () => selectSequence(state),
+    // Playback highlights update the store many times a second; the notes only depend on these.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.text, state.scale, state.key],
+  );
+  const partnerSeq = useMemo(
+    () => selectPartnerSequence(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.partnerText, state.scale, state.key],
+  );
   const shareDisplay = state.partnerText.trim()
     ? `${state.text} × ${state.partnerText}`
     : state.text;
 
   useEffect(() => {
     return () => {
+      playbackRequestRef.current += 1;
+      startingRef.current = false;
+      if (auditionResetRef.current) clearTimeout(auditionResetRef.current);
       void engine.dispose();
     };
   }, [engine]);
 
+  const resetPlaybackState = (): void => {
+    const current = useStore.getState();
+    current.setPlaying(false);
+    current.setCurrentStep(null);
+    current.setCurrentPartnerStep(null);
+  };
+
+  const stopPlayback = (): void => {
+    playbackRequestRef.current += 1;
+    startingRef.current = false;
+    setStarting(false);
+    engine.stop();
+    resetPlaybackState();
+  };
+
+  const startPlayback = async (score: ReturnType<typeof selectScore>): Promise<void> => {
+    const request = ++playbackRequestRef.current;
+    startingRef.current = true;
+    setStarting(true);
+    setPlaybackError(null);
+    setCompletedTune(false);
+    engine.stop();
+    const current = useStore.getState();
+    current.setCurrentStep(null);
+    current.setCurrentPartnerStep(null);
+
+    try {
+      const started = await engine.play(score, {
+        loop: current.loop,
+        onStep: (i) => {
+          if (request !== playbackRequestRef.current) return;
+          const latest = useStore.getState();
+          latest.setCurrentStep(i);
+          if (i !== null && latest.haptics && sensoryMotionAllowed()) haptic();
+        },
+        onPartnerStep: (i) => {
+          if (request === playbackRequestRef.current) {
+            useStore.getState().setCurrentPartnerStep(i);
+          }
+        },
+        onEnded: () => {
+          if (request === playbackRequestRef.current) {
+            resetPlaybackState();
+            setCompletedTune(true);
+          }
+        },
+      });
+
+      if (!started || request !== playbackRequestRef.current) return;
+      useStore.getState().setPlaying(true);
+      setHeardTune(true);
+      beacon('/api/play', setCounts);
+    } catch {
+      if (request !== playbackRequestRef.current) return;
+      engine.stop();
+      resetPlaybackState();
+      setPlaybackError(PLAYBACK_ERROR);
+    } finally {
+      if (request === playbackRequestRef.current) {
+        startingRef.current = false;
+        setStarting(false);
+      }
+    }
+  };
+
   const onPlay = async (btn?: HTMLButtonElement): Promise<void> => {
     if (state.playing) {
-      engine.stop();
-      state.setPlaying(false);
-      state.setCurrentStep(null);
-      state.setCurrentPartnerStep(null);
+      stopPlayback();
       return;
     }
+    if (startingRef.current) return;
     const score = selectScore(useStore.getState());
     if (score.events.length === 0) {
-      state.showToast('Give me a name to play first! 🎤');
+      state.showToast('Write something for Swara to play first! 🎤');
       return;
     }
-    if (btn) {
-      const r = btn.getBoundingClientRect();
-      burst(r.left + r.width / 2, r.top + r.height / 2);
+    void btn;
+    await startPlayback(score);
+  };
+
+  const onAudition = async (stepIndex: number, note: NoteStep): Promise<void> => {
+    stopPlayback();
+    setPlaybackError(null);
+    state.setCurrentStep(stepIndex);
+    if (auditionResetRef.current) clearTimeout(auditionResetRef.current);
+    try {
+      await engine.audition(note.midi, useStore.getState().instrument);
+      auditionResetRef.current = setTimeout(() => {
+        useStore.getState().setCurrentStep(null);
+      }, 900);
+    } catch {
+      useStore.getState().setCurrentStep(null);
+      setPlaybackError(PLAYBACK_ERROR);
     }
-    beacon('/api/play', setCounts);
-    state.setPlaying(true);
-    await engine.play(score, {
-      loop: state.loop,
-      onStep: (i) => {
-        state.setCurrentStep(i);
-        if (i !== null && state.haptics) haptic();
-      },
-      onPartnerStep: (i) => state.setCurrentPartnerStep(i),
-      onEnded: () => {
-        state.setPlaying(false);
-        state.setCurrentStep(null);
-        state.setCurrentPartnerStep(null);
-      },
+  };
+
+  const focusPartner = (): void => {
+    setShowShareLanding(false);
+    requestAnimationFrame(() => {
+      partnerInputRef.current?.focus();
+      partnerInputRef.current?.select();
     });
+  };
+
+  const remixAndPlay = (preset: string): void => {
+    state.applyPreset(preset);
+    requestAnimationFrame(() => void startPlayback(selectScore(useStore.getState())));
   };
 
   // Restart cleanly if a setting changes mid-play (incl. adding/editing the duet partner).
   const settingsKey = `${state.text}|${state.partnerText}|${state.scale}|${state.key}|${state.instrument}|${state.tempo}|${state.swingPercent}|${state.chords}|${state.drums}|${state.harmony}|${state.structure}|${state.loop}`;
   useEffect(() => {
-    if (!state.playing) return;
-    let cancelled = false;
-    void (async () => {
-      engine.stop();
+    if (!state.playing && !startingRef.current) return;
+    const request = playbackRequestRef.current;
+    void Promise.resolve().then(() => {
+      if (request !== playbackRequestRef.current) return;
       const score = selectScore(useStore.getState());
-      if (cancelled || score.events.length === 0) return;
-      await engine.play(score, {
-        loop: useStore.getState().loop,
-        onStep: (i) => {
-          const st = useStore.getState();
-          st.setCurrentStep(i);
-          if (i !== null && st.haptics) haptic();
-        },
-        onPartnerStep: (i) => useStore.getState().setCurrentPartnerStep(i),
-        onEnded: () => {
-          useStore.getState().setPlaying(false);
-          useStore.getState().setCurrentStep(null);
-          useStore.getState().setCurrentPartnerStep(null);
-        },
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
+      if (score.events.length === 0) stopPlayback();
+      else void startPlayback(score);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsKey]);
 
   const noteCount = sequence.steps.filter((s) => s.kind === 'note').length;
+  const tuneName = state.text.trim() || 'your words';
 
   return (
     <main className="app">
@@ -150,6 +238,7 @@ export function App(): React.JSX.Element {
           <div className="share-landing-actions">
             <button
               ref={landingPlayRef}
+              autoFocus
               type="button"
               className="btn play"
               onClick={(e) => {
@@ -161,6 +250,9 @@ export function App(): React.JSX.Element {
                 ▶
               </span>
               Play it
+            </button>
+            <button type="button" className="btn ghost" onClick={focusPartner}>
+              🎤 Add my name
             </button>
             <button
               type="button"
@@ -186,39 +278,76 @@ export function App(): React.JSX.Element {
           <p className="tagline">a little music toy by Architonix Labs LLP</p>
         </div>
         <p className="thesis">
-          Type your name and <em>hear it turn into music</em> 🎶 Every letter becomes a note, so
-          your words play back as <span className="pop">a melody that's totally yours</span>.
+          Write something meaningful and <em>hear it turn into music</em> 🎶 Each letter finds a
+          note, then the circuit becomes <span className="pop">an instrument you can play</span>.
         </p>
       </header>
 
       <span className="hairline" aria-hidden="true" />
 
       <section className="instrument" aria-label="Compose">
+        <div className="compose-heading">
+          <label htmlFor="text">What should Swara play?</label>
+        </div>
         <div className="input-row">
-          <label htmlFor="text" className="visually-hidden">
-            Name or sentence
-          </label>
           <input
             id="text"
             type="text"
             className="text-input"
+            aria-label="Name or sentence"
             placeholder="Type your name… or anything! ✍️"
             value={state.text}
             maxLength={120}
             autoComplete="off"
             spellCheck={false}
-            onChange={(e) => state.setText(e.target.value)}
+            onChange={(e) => {
+              state.setText(e.target.value);
+              setHeardTune(false);
+              setCompletedTune(false);
+            }}
           />
           <button
             type="button"
             className={`btn play${state.playing ? ' is-playing' : ''}`}
+            disabled={starting && !state.playing}
+            aria-busy={starting && !state.playing}
+            aria-describedby={playbackError ? 'playback-error' : undefined}
             onClick={(e) => void onPlay(e.currentTarget)}
           >
             <span className="play-icon" aria-hidden="true">
               {state.playing ? '■' : '▶'}
             </span>
-            {state.playing ? 'Stop' : 'Play'}
+            {state.playing ? 'Stop' : starting ? 'Starting…' : 'Play'}
           </button>
+        </div>
+        <div className="quick-start">
+          <span>Need a spark?</span>
+          <button
+            type="button"
+            className="example-button"
+            onClick={() => {
+              state.setText('Moonlight spills across the quiet sea');
+              state.applyPreset('Moonlit');
+              setHeardTune(false);
+              setCompletedTune(false);
+            }}
+          >
+            Try “Moonlight”
+          </button>
+        </div>
+
+        {playbackError && (
+          <p id="playback-error" className="playback-error" role="alert">
+            {playbackError}
+          </p>
+        )}
+
+        <div className="vibe-stage" aria-label="Choose how it should feel">
+          <p>
+            <strong>Choose a vibe</strong>
+            <span>One tap changes the whole arrangement.</span>
+          </p>
+          <Presets />
         </div>
 
         <div className="duet-row">
@@ -226,15 +355,19 @@ export function App(): React.JSX.Element {
             Duet partner
           </label>
           <input
+            ref={partnerInputRef}
             id="partner"
             type="text"
             className="text-input duet-input"
-            placeholder="🎤 Add a friend's name for a duet… (optional)"
+            placeholder="🎤 Add someone for a duet…"
             value={state.partnerText}
             maxLength={120}
             autoComplete="off"
             spellCheck={false}
-            onChange={(e) => state.setPartnerText(e.target.value)}
+            onChange={(e) => {
+              state.setPartnerText(e.target.value);
+              setCompletedTune(false);
+            }}
           />
         </div>
 
@@ -247,6 +380,7 @@ export function App(): React.JSX.Element {
           currentStep={state.currentStep}
           partner={partnerSeq}
           partnerStep={state.currentPartnerStep}
+          onAudition={(stepIndex, note) => void onAudition(stepIndex, note)}
         />
 
         <div className="actions">
@@ -256,17 +390,55 @@ export function App(): React.JSX.Element {
           <button type="button" className="btn ghost" onClick={() => state.randomName()}>
             🎲 Random name
           </button>
-          <ShareBar />
-          <span className="meta mono" aria-hidden="true">
+          <span className="meta mono">
             {noteCount} notes · {state.tempo} bpm
           </span>
         </div>
       </section>
 
-      <HowItWorks />
-      <Presets />
+      {heardTune && (
+        <section className={`keepsake${completedTune ? ' is-resolved' : ''}`} aria-live="polite">
+          <div className="keepsake-copy">
+            <p className="eyebrow">{completedTune ? 'signal resolved' : 'your melody is alive'}</p>
+            <h2>
+              {completedTune ? `That’s the shape of ${tuneName}.` : 'Keep it, or change the light.'}
+            </h2>
+            <p>Replay it, hear the same words in a new mood, or invite someone into the circuit.</p>
+          </div>
+          <div className="keepsake-actions">
+            <button
+              type="button"
+              className="btn"
+              disabled={state.playing || starting}
+              onClick={() => void onPlay()}
+            >
+              {state.playing || starting ? '♫ Playing…' : '▶ Replay'}
+            </button>
+            <button type="button" className="btn ghost" onClick={() => remixAndPlay('Moonlit')}>
+              🌙 Moonlit remix
+            </button>
+            <button type="button" className="btn ghost" onClick={() => remixAndPlay('Festival')}>
+              🎉 Festival remix
+            </button>
+            <button type="button" className="btn ghost" onClick={focusPartner}>
+              🎤 Add someone
+            </button>
+          </div>
+          <div className="keepsake-share">
+            <ShareBar />
+          </div>
+        </section>
+      )}
+
       <Controls />
-      <ExportPanel />
+      {heardTune ? (
+        <ExportPanel />
+      ) : (
+        <p className="export-gate mono">
+          Play your melody once to unlock saving and ringtone tools.
+        </p>
+      )}
+      <HowItWorks />
       <Toast />
 
       <footer className="foot">
@@ -274,7 +446,7 @@ export function App(): React.JSX.Element {
         {counts && (
           <span className="mono foot-stats">
             🎵 {counts.plays.toLocaleString()} melodies played · {counts.visits.toLocaleString()}{' '}
-            visitors
+            visits
           </span>
         )}
       </footer>

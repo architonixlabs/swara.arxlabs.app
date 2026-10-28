@@ -6,7 +6,7 @@
  * melody). Respects `prefers-reduced-motion`.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Sequence, NoteStep } from '@swara/core';
 import { noteLabel } from '@swara/core';
 
@@ -15,6 +15,8 @@ interface PianoRollProps {
   currentStep: number | null;
   partner?: Sequence | undefined;
   partnerStep?: number | null;
+  /** Play a single lead node. The circuit remains useful without this callback. */
+  onAudition?: (stepIndex: number, note: NoteStep) => void;
 }
 
 interface Node {
@@ -50,6 +52,7 @@ export function PianoRoll({
   currentStep,
   partner,
   partnerStep,
+  onAudition,
 }: PianoRollProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stepRef = useRef(currentStep);
@@ -57,6 +60,47 @@ export function PianoRoll({
   const rafRef = useRef<number | null>(null);
   const prevActive = useRef<number | null>(null);
   const transStart = useRef(0);
+  const conductingRef = useRef(false);
+  const nodeRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [focusIndex, setFocusIndex] = useState(0);
+
+  const interactiveNotes = useMemo(() => {
+    const lead = notesOf(sequence);
+    const duet = partner ? notesOf(partner) : [];
+    const all = [...lead, ...duet];
+    const totalUnits = Math.max(sequence.totalUnits, partner?.totalUnits ?? 0);
+    if (lead.length === 0 || all.length === 0 || totalUnits === 0) return [];
+    const midis = all.map((note) => note.midi);
+    const lo = Math.min(...midis) - 1;
+    const hi = Math.max(...midis) + 1;
+    const span = Math.max(1, hi - lo);
+    return sequence.steps.flatMap((step, stepIndex) =>
+      step.kind === 'note'
+        ? [
+            {
+              note: step,
+              stepIndex,
+              left: 5.5 + ((step.startUnit + step.units * 0.5) / totalUnits) * 89,
+              top: 8 + ((hi - step.midi) / span) * 85,
+            },
+          ]
+        : [],
+    );
+  }, [sequence, partner]);
+
+  const safeFocusIndex = Math.min(focusIndex, Math.max(0, interactiveNotes.length - 1));
+
+  useEffect(() => {
+    const finishConducting = (): void => {
+      conductingRef.current = false;
+    };
+    window.addEventListener('pointerup', finishConducting);
+    window.addEventListener('pointercancel', finishConducting);
+    return () => {
+      window.removeEventListener('pointerup', finishConducting);
+      window.removeEventListener('pointercancel', finishConducting);
+    };
+  }, []);
 
   useEffect(() => {
     if (stepRef.current !== currentStep) {
@@ -104,10 +148,10 @@ export function PianoRoll({
       const lo = Math.min(...midis) - 1;
       const hi = Math.max(...midis) + 1;
       const span = Math.max(1, hi - lo);
-      const padX = 26;
-      const padTop = 22;
-      const plotW = w - padX * 2;
-      const plotH = h - padTop - 20;
+      const padX = w * 0.055;
+      const padTop = h * 0.08;
+      const plotW = w * 0.89;
+      const plotH = h * 0.85;
 
       const place = (n: NoteStep, vowelR: number, dimR: number, stepIndex?: number): Node => ({
         stepIndex,
@@ -141,15 +185,15 @@ export function PianoRoll({
         ctx.fillStyle = C.text;
         ctx.font = '14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('Type a name up top to watch your melody appear ✨', w / 2, h / 2);
+        ctx.fillText('Your melody will appear here ✨', w / 2, h / 2);
         ctx.textAlign = 'left';
         return;
       }
 
       // Pitch grid — octave C lines, labelled in mono.
       const span = Math.max(1, hi - lo);
-      const padTop = 22;
-      const plotH = h - padTop - 20;
+      const padTop = h * 0.08;
+      const plotH = h * 0.85;
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.lineWidth = 1;
       for (let m = Math.ceil(lo / 12) * 12; m <= hi; m += 12) {
@@ -265,13 +309,67 @@ export function PianoRoll({
 
   const noteN = notesOf(sequence).length + (partner ? notesOf(partner).length : 0);
   return (
-    <canvas
-      ref={canvasRef}
-      className="piano-roll"
-      role="img"
+    <div
+      className="circuit"
+      role="group"
       aria-label={`Melodic circuit for "${sequence.text || 'empty input'}"${
         partner?.text ? ` and "${partner.text}"` : ''
       } — ${noteN} notes`}
-    />
+      aria-describedby="circuit-summary"
+    >
+      <div className="circuit-stage">
+        <canvas ref={canvasRef} className="piano-roll" aria-hidden="true" />
+        {interactiveNotes.map(({ note, stepIndex, left, top }, index) => (
+          <button
+            key={`${stepIndex}-${note.midi}`}
+            ref={(element) => {
+              nodeRefs.current[index] = element;
+            }}
+            type="button"
+            className={`circuit-node${stepIndex === currentStep ? ' is-active' : ''}`}
+            style={{ left: `${left}%`, top: `${top}%` }}
+            tabIndex={index === safeFocusIndex ? 0 : -1}
+            aria-label={`Hear ${note.char}, ${noteLabel(note.midi)}${note.units >= 2 ? ', long note' : ''}`}
+            onFocus={() => setFocusIndex(index)}
+            onPointerDown={(event) => {
+              if (event.button !== 0) return;
+              conductingRef.current = true;
+              onAudition?.(stepIndex, note);
+            }}
+            onPointerEnter={() => {
+              if (conductingRef.current) onAudition?.(stepIndex, note);
+            }}
+            onClick={(event) => {
+              // Keyboard-generated clicks have detail 0; pointer audition happens on pointerdown.
+              if (event.detail === 0) onAudition?.(stepIndex, note);
+            }}
+            onKeyDown={(event) => {
+              let next: number;
+              if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index + 1;
+              else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index - 1;
+              else if (event.key === 'Home') next = 0;
+              else if (event.key === 'End') next = interactiveNotes.length - 1;
+              else return;
+              event.preventDefault();
+              const bounded = Math.min(interactiveNotes.length - 1, Math.max(0, next));
+              setFocusIndex(bounded);
+              nodeRefs.current[bounded]?.focus();
+            }}
+          >
+            <span aria-hidden="true">{note.char}</span>
+          </button>
+        ))}
+      </div>
+      <div className="circuit-caption">
+        <p id="circuit-summary">
+          <strong>{noteN ? `${noteN} signal nodes` : 'Your circuit is waiting'}</strong>
+          <span>
+            {noteN
+              ? 'Tap a node or sweep across the circuit to conduct it. Use arrow keys to move.'
+              : 'Type something above, then watch every letter find its note.'}
+          </span>
+        </p>
+      </div>
+    </div>
   );
 }

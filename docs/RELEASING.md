@@ -3,9 +3,9 @@
 Swara ships from one tag. Tagging **`vX.Y.Z`** triggers
 [`.github/workflows/release.yml`](../.github/workflows/release.yml), which builds the web bundle and
 publishes a GitHub Release. The **live site is self-hosted** (Docker behind a Cloudflare Tunnel) and
-deployed separately via [`deploy/`](../deploy/) (`deploy.ps1` / `deploy.sh`) — the release no longer
-deploys to GitHub Pages. Native installers are **gated** behind the repo variable
-`ENABLE_NATIVE_RELEASE` (they need code-signing secrets), so they skip cleanly until enabled.
+deployed separately via [`deploy/`](../deploy/) (`deploy.ps1` / `deploy.sh`) — the release does not
+deploy the live site. Desktop and Android artifacts are gated by `ENABLE_NATIVE_RELEASE`; iOS also
+requires `ENABLE_IOS_RELEASE`. Enabling a signed target without its required secrets fails early.
 
 ## Cut a release
 
@@ -21,37 +21,23 @@ git push origin main --tags
 
 ## What the tag produces
 
-| Target                  | Job       | Output                                                                                                                  |
-| ----------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Web (PWA)               | `web`     | Built `apps/web/dist` zipped + attached to the **GitHub Release**. The live site is deployed separately (`deploy.ps1`). |
-| Windows / macOS / Linux | `tauri`   | MSI + NSIS (Win), `.dmg`/`.app` (mac), AppImage/deb (Linux) via `tauri-action`. **Gated** by `ENABLE_NATIVE_RELEASE`.   |
-| Android                 | `android` | `assembleRelease` APK attached to the Release. **Gated** by `ENABLE_NATIVE_RELEASE`.                                    |
-| iOS                     | `ios`     | Capacitor sync; signed archive is the secret-gated step. **Gated** by `ENABLE_NATIVE_RELEASE`.                          |
+| Target                  | Job       | Output                                                                                                                                                                                    |
+| ----------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web (PWA)               | `web`     | Built `apps/web/dist` zipped + attached to the **GitHub Release**. The live site is deployed separately (`deploy.ps1`).                                                                   |
+| Windows / macOS / Linux | `tauri`   | Host-compatible Tauri bundles (`msi`/NSIS, dmg/app, AppImage/deb). macOS signing/notarization is applied when its Apple secrets are configured; Windows artifacts are currently unsigned. |
+| Android                 | `android` | A keystore-signed release APK with tag/run versions, attached to the Release.                                                                                                             |
+| iOS                     | `ios`     | A signed IPA and zipped xcarchive, produced only when both native/iOS flags and all signing secrets are configured.                                                                       |
 
-The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) — typecheck · lint · test · web
-build · e2e — must already be green; release builds assume a green `main`.
+The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) includes web/core/OG checks, an Android
+debug compile of the generated Capacitor app and local ringtone plugin, and Linux `cargo check` for
+Tauri. Release signing and Apple export remain tag-only operations.
 
-## Changing the web domain (avoid subdomain takeover)
+## Changing the web domain
 
-The Pages custom domain lives in `apps/web/public/CNAME`. **Whenever you change it, clean up the
-old name's DNS in the same step** — a dangling `CNAME`/`ALIAS` pointing at GitHub Pages (or any
-tenant-claimable host: S3, Netlify, Heroku, Vercel…) that this repo no longer claims can be
-**taken over** by anyone, who then serves content under your old, trusted name.
-
-Checklist for a domain move (old `OLD.example` → new `NEW.example`):
-
-1. **Before/at the same time as merging the new `CNAME`:** in the **OLD** zone, delete the
-   `swara` record — or repoint it to a non-claimable destination (e.g. your own redirect host).
-2. In GitHub repo **Settings → Pages**, replace the old custom domain with the new one and
-   **re-verify** the domain (Settings → Pages → "Verified domains").
-3. Add the new record in the **NEW** zone: `swara` → `<org>.github.io` (CNAME), then enable
-   **Enforce HTTPS**.
-4. _(Optional, to keep old share links alive):_ keep `OLD.example` claimed by a host you control
-   that **301-redirects** to the new domain — never leave it pointing at an unclaimed Pages site.
-
-Current domain: **swara.arxlabs.app**. Prior placeholder `swara.architonixlabs.com` was never
-deployed; if a `swara` record exists in the architonixlabs.com zone, remove or repoint it per
-step 1.
+The live site is nginx behind a Cloudflare Tunnel, not GitHub Pages. Update the tunnel hostname,
+DNS record, OG service `BASE_URL`, static metadata (`CNAME`, sitemap, robots/index metadata), and
+documentation together. Remove or redirect the old DNS record so it never points at an unclaimed
+tenant host. Current domain: **swara.arxlabs.app**.
 
 ## Signing & secrets
 
@@ -59,7 +45,8 @@ Set these as GitHub **Actions secrets**; without them the native jobs build unsi
 
 ### Windows code signing
 
-- `WINDOWS_CERTIFICATE` (base64 PFX) + `WINDOWS_CERTIFICATE_PASSWORD`, consumed by Tauri's signer.
+Windows Tauri bundles are currently unsigned. Do not describe them as signed until a certificate
+store import or audited custom signing command is added to the workflow and Tauri config.
 
 ### macOS notarization (Tauri)
 
@@ -68,15 +55,23 @@ Set these as GitHub **Actions secrets**; without them the native jobs build unsi
 
 ### Android signing
 
-- Upload keystore as `ANDROID_KEYSTORE` (base64) + `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Reference it from `android/app/build.gradle`
-  `signingConfigs`.
+- `ANDROID_KEYSTORE` — base64 of the JKS/keystore file.
+- `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+The workflow decodes the keystore under `RUNNER_TEMP`; the generated Gradle project reads secrets
+only from environment variables and never writes them into the repository or artifact.
 
 ### iOS signing
 
-- Apple Developer account + distribution cert + provisioning profile (Fastlane Match or the
-  certificate/profile secrets). The CI `ios` job syncs Capacitor; `xcodebuild archive`/`exportArchive`
-  is added once these secrets exist.
+- Set repository variable `ENABLE_IOS_RELEASE=true` in addition to `ENABLE_NATIVE_RELEASE=true`.
+- `IOS_DISTRIBUTION_CERTIFICATE` — base64 PKCS#12 distribution certificate.
+- `IOS_CERTIFICATE_PASSWORD` — PKCS#12 password.
+- `IOS_PROVISIONING_PROFILE` — base64 App Store provisioning profile for
+  `com.architonixlabs.swara`.
+- `IOS_TEAM_ID` and `IOS_SIGNING_IDENTITY` (for example, the exact identity shown by Keychain).
+
+The job creates a temporary keychain, installs the profile, runs `xcodebuild archive`, exports with
+manual App Store signing, uploads the IPA and zipped xcarchive, and removes the temporary keychain.
 
 ## Local build prerequisites (per BLOCKERS.md)
 

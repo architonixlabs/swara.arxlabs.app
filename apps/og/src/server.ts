@@ -1,8 +1,8 @@
 /**
  * Open Graph card service for Swara share links. Renders a per-tune card image and serves
  * per-tune SEO/OG HTML to social crawlers, so Facebook/WhatsApp/etc. previews show the actual
- * melody instead of a generic image. Stateless, no telemetry. Runs behind nginx (which routes
- * only social-scraper requests + `/og` here; humans and JS-rendering bots get the static SPA).
+ * melody instead of a generic image. Stores only two aggregate counters: no identifiers or tune
+ * text. Runs behind nginx (which routes social-scraper requests, `/og`, and `/api` here).
  */
 
 import { createServer } from 'node:http';
@@ -19,7 +19,8 @@ import {
 } from '@swara/core';
 import { renderCardPng } from './render.js';
 import { metaHtml } from './html.js';
-import { bump, getCounts } from './counter.js';
+import { bump, getCounts, stopCounterPersistence } from './counter.js';
+import { resolveCounterRequest } from './counter-http.js';
 
 const PORT = Number(process.env.PORT ?? 80);
 const BASE_URL = (process.env.BASE_URL ?? 'https://swara.arxlabs.app').replace(/\/+$/, '');
@@ -123,29 +124,36 @@ const server = createServer((req, res) => {
   }
 
   // Anonymous global counter (no cookies, no IPs, no per-user data — just two integers).
-  if (url.pathname === '/api/stats' || url.pathname === '/api/visit' || url.pathname === '/api/play') {
+  const counterRequest = resolveCounterRequest(url.pathname, req.method);
+  if (counterRequest) {
+    if (!counterRequest.allowed) {
+      res.writeHead(405, {
+        Allow: counterRequest.allow,
+        'Content-Type': 'text/plain',
+        'Cache-Control': 'no-store',
+      });
+      res.end(counterRequest.sendBody ? 'method not allowed' : undefined);
+      return;
+    }
+
     const counts =
-      url.pathname === '/api/visit'
+      counterRequest.action === 'visit'
         ? bump('visit')
-        : url.pathname === '/api/play'
+        : counterRequest.action === 'play'
           ? bump('play')
           : getCounts();
     res.writeHead(200, {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
     });
-    res.end(JSON.stringify(counts));
+    res.end(counterRequest.sendBody ? JSON.stringify(counts) : undefined);
     return;
   }
 
   const card = resolveCard(rawUrl);
 
   // Dynamic card image: /og (default), /og.png, or the text variant /og/t/<text>[/<partner>].
-  if (
-    url.pathname === '/og' ||
-    url.pathname === '/og.png' ||
-    url.pathname.startsWith('/og/')
-  ) {
+  if (url.pathname === '/og' || url.pathname === '/og.png' || url.pathname.startsWith('/og/')) {
     try {
       const png = renderCardPng(card.lead, card.partner);
       res.writeHead(200, {
@@ -167,10 +175,36 @@ const server = createServer((req, res) => {
     'Cache-Control': 'public, max-age=300',
   });
   res.end(
-    metaHtml({ display: card.display, appUrl: card.appUrl, imgUrl: card.imgUrl, baseUrl: BASE_URL }),
+    metaHtml({
+      display: card.display,
+      appUrl: card.appUrl,
+      imgUrl: card.imgUrl,
+      baseUrl: BASE_URL,
+    }),
   );
 });
 
 server.listen(PORT, () => {
   console.log(`[og] listening on :${PORT} — base=${BASE_URL}, fonts=${FONTS_DIR}`);
 });
+
+let shuttingDown = false;
+function shutdown(signal: NodeJS.Signals): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[og] ${signal} received — draining requests`);
+
+  server.close((err) => {
+    stopCounterPersistence();
+    if (err) {
+      console.error('[og] graceful shutdown failed:', err);
+      process.exitCode = 1;
+    }
+  });
+
+  // Do not hang deployment forever on a stuck keep-alive connection.
+  setTimeout(() => server.closeAllConnections(), 5000).unref();
+}
+
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));

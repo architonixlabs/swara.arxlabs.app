@@ -41,9 +41,22 @@ function bumpRegex(rel, regex, replacement) {
 bumpJson('package.json');
 bumpJson('packages/core/package.json');
 bumpJson('apps/web/package.json');
+bumpJson('apps/og/package.json');
 bumpJson('native/capacitor/package.json');
+bumpJson('native/capacitor/plugins/ringtone/package.json');
 bumpJson('native/tauri/package.json');
 bumpJson('native/tauri/src-tauri/tauri.conf.json');
+// Keep the pure core's runtime identity and Sonar metadata aligned with package releases.
+bumpRegex(
+  'packages/core/src/index.ts',
+  /export const CORE_VERSION = '[^']*' as const;/,
+  `export const CORE_VERSION = '${version}' as const;`,
+);
+bumpRegex(
+  'sonar-project.properties',
+  /^sonar\.projectVersion=.*$/m,
+  `sonar.projectVersion=${version}`,
+);
 // Cargo.toml: only the [package] version line.
 bumpRegex(
   'native/tauri/src-tauri/Cargo.toml',

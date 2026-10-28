@@ -1,8 +1,14 @@
 # Deploying Swara to the Ubuntu Docker host
 
-Swara is a fully **static PWA** (Vite/React, no backend, no database, no volumes). It deploys as a
-single **nginx** container to the shared Ubuntu host at `192.168.1.8`, built remotely over an SSH
-Docker context — no Docker engine runs the build locally.
+> **One-time privacy migration:** before the first deployment containing the anonymous coarse
+> nginx log format, remove or securely archive the existing
+> `/srv/weblogs/swara/access.log`. Older combined-format rows can contain client IP addresses and
+> readable `/t/<tune>` paths. New rows contain neither. See `docs/PRIVACY.md`.
+
+Swara's music engine is a **static, offline-capable PWA** (Vite/React). The hosted stack adds an
+nginx container plus a small Node service for Open-Graph cards and two aggregate counters, backed by
+one counter volume. It deploys to the shared Ubuntu host at `192.168.1.8`, built remotely over an
+SSH Docker context — no Docker engine runs the build locally.
 
 ## Ports (from the deploy-to-ubuntu port registry — block 5)
 
@@ -50,6 +56,6 @@ container. nginx never-caches `index.html` / `sw.js`, so the PWA picks up the ne
 
 ## DNS / public domain
 
-The public domain is `swara.arxlabs.app` (GitHub Pages, see `apps/web/public/CNAME` +
-`docs/RELEASING.md`). This Docker deploy is the **self-hosted** copy on the LAN; if you want it
-public, point a reverse proxy / tunnel at `192.168.1.8:9050`.
+The public domain is `swara.arxlabs.app`. A Cloudflare Tunnel exposes this Docker deployment from
+`192.168.1.8:9050`; `apps/web/public/CNAME` is retained as static domain metadata, not as a GitHub
+Pages deployment switch. See `docs/RELEASING.md` when changing the hostname.

@@ -5,10 +5,6 @@ description = "Swara — turn a name or sentence into music and ringtones."
 authors = ["Architonix Labs LLP"]
 edition = "2021"
 
-[lib]
-name = "swara_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
-
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

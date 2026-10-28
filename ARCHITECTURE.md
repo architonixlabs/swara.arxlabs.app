@@ -1,8 +1,8 @@
 # Architecture
 
-Swara is a **local-first, offline** app with no runtime backend. The engine is Web Audio +
-Canvas, so the **web build is the engine for every platform**; native targets wrap the same
-compiled `dist/`.
+Swara is a **local-first, offline-capable** app. The engine is Web Audio + Canvas, so the **web
+build is the engine for every platform**; native targets wrap the same compiled `dist/`. Hosted web
+deployments also run a small Open-Graph/counter service; core music generation never depends on it.
 
 ```
                        ┌──────────────────────────┐
@@ -31,8 +31,9 @@ compiled `dist/`.
    `core` output, so the UI never re-implements music theory.
 2. **Determinism is sacred.** Identical input + settings ⇒ identical audio bytes. Guarded by
    golden tests from LOOP 2 onward.
-3. **Offline / local-first / no telemetry.** No CDN runtime dependency for core function
-   (`lamejs` is vendored). PWA caches the engine + encoder.
+3. **Offline / local-first / data minimisation.** No CDN or backend is required for core function
+   (`lamejs` is vendored). The PWA caches the engine + encoder. Hosted counters store only two
+   aggregate integers; the coarse operations log excludes client identifiers and tune content.
 4. **One UI, four shells.** Capacitor and Tauri wrap the exact `apps/web` build.
 
 ## Package boundaries
@@ -46,7 +47,8 @@ compiled `dist/`.
 ## Build flow
 
 `pnpm build` → `tsc` emits `packages/core` to `dist/` (with `.d.ts`) → `apps/web` typechecks
-and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`.
+and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells consume
+`apps/web/dist`.
 
 ## Determinism & testing strategy
 
@@ -83,17 +85,18 @@ and `vite build` produces `apps/web/dist`. Native shells consume `apps/web/dist`
 
 ## Testing (as built)
 
-- **Unit** (Vitest): theory + pure helpers, all of `core` logic (63 tests).
+- **Unit/service**: 102 Vitest core tests plus 5 dependency-free Node tests for the OG counter.
 - **Golden** (Vitest): fixed input/settings → exact MIDI/duration arrays; byte-exact encoders.
 - **E2E** (Playwright): smoke, export (≤1-LSB render determinism, WAV duration, MP3 sync,
   ringtone length), share deep-link, ringtone guide, and an axe a11y + perf scan.
-- **CI** runs typecheck + lint + test + web build + e2e on every push; tags cut all artifacts.
+- **CI** runs audit + format + typecheck + lint + test + web/OG build + e2e, Android debug compile,
+  and Tauri `cargo check` on every push; tags cut credential-enabled artifacts.
 
 ## Performance budgets (LOOP 10)
 
-| Budget                                                      | Target   | Result                                                                                |
-| ----------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
-| First interaction (mid-range mobile)                        | < 2.5 s  | ✅ `domInteractive` + FCP asserted < 2.5 s in e2e; web bundle ≈ 208 KB (≈ 66 KB gzip) |
-| No audio glitching at 120-char input + drums/harmony/chords | hold     | ✅ events pre-scheduled on the audio clock (no per-frame work)                        |
-| Piano-roll                                                  | 60 fps   | ✅ canvas redraws only on state change; DPR-aware, no layout thrash                   |
-| Offline / no telemetry                                      | required | ✅ PWA precache; no network at runtime; no analytics                                  |
+| Budget                                                      | Target   | Result                                                                              |
+| ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| First interaction (mid-range mobile)                        | < 2.5 s  | ✅ `domInteractive` + FCP asserted < 2.5 s in e2e; main JS ≈ 403 KB (≈ 134 KB gzip) |
+| No audio glitching at 120-char input + drums/harmony/chords | hold     | ✅ events pre-scheduled on the audio clock (no per-frame work)                      |
+| Piano-roll                                                  | 60 fps   | ✅ canvas redraws only on state change; DPR-aware, no layout thrash                 |
+| Offline core function / minimised hosted operations data    | required | ✅ PWA precache; aggregate counters + anonymous coarse routes only                  |

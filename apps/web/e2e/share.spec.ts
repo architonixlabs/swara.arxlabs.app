@@ -28,6 +28,7 @@ test.describe('share + PWA', () => {
 
     // The UI reflects the decoded state.
     await expect(page.getByLabel('Name or sentence')).toHaveValue('Shared Tune');
+    await page.getByText('Fine-tune', { exact: true }).click();
     await expect(page.getByLabel('Mood')).toHaveValue('lydian');
     await expect(page.getByLabel('Key')).toHaveValue('A');
     await expect(page.getByLabel('Instrument')).toHaveValue('bells');
@@ -60,6 +61,7 @@ test.describe('share + PWA', () => {
     expect(page.url()).not.toContain('#');
 
     // Changing a setting stays a clean, readable path (no base64, no query) — lossless deltas.
+    await page.getByText('Fine-tune', { exact: true }).click();
     await page.getByLabel('Instrument').selectOption('bells');
     await expect.poll(() => page.url()).toContain('inst=bells');
     expect(page.url()).toContain('/t/Ada');
@@ -68,6 +70,7 @@ test.describe('share + PWA', () => {
 
     // Reloading that custom link reproduces the exact instrument.
     await page.reload();
+    await page.getByText('Fine-tune', { exact: true }).click();
     await expect(page.getByLabel('Instrument')).toHaveValue('bells');
   });
 
@@ -83,11 +86,44 @@ test.describe('share + PWA', () => {
     expect(sig.head).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   });
 
+  test('cancelling the share sheet does not trigger a download', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as unknown as { __downloadClicks: number }).__downloadClicks = 0;
+      Object.defineProperty(navigator, 'canShare', {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: () => Promise.reject(new DOMException('Share cancelled', 'AbortError')),
+      });
+      const realClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function click(): void {
+        if (this.download) {
+          (window as unknown as { __downloadClicks: number }).__downloadClicks++;
+          return;
+        }
+        realClick.call(this);
+      };
+    });
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Share card' }).click();
+
+    await expect(page.getByRole('status')).toHaveText('Share cancelled');
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { __downloadClicks: number }).__downloadClicks,
+      ),
+    ).toBe(0);
+  });
+
   test('duet: a second name adds the partner to the circuit label', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByLabel('Duet partner').fill('Grace');
-    await expect(page.getByRole('img', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
     // The partner text also appears as its own (duet) ribbon.
     await expect(page.locator('.ribbon.duet')).toContainText('Grace');
   });

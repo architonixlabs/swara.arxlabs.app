@@ -7,8 +7,8 @@ programmatic ringtones, so the app never fakes it.
 ## Audio session
 
 Swara plays through Web Audio inside WKWebView. To play reliably (and not be silenced by the
-mute switch during an explicit Play), configure the audio session in `AppDelegate.swift` after
-`cap add ios`:
+mute switch during an explicit Play), `pnpm configure:ios-audio` patches the generated
+`AppDelegate.swift` after `cap add ios` with:
 
 ```swift
 import AVFoundation
@@ -40,8 +40,11 @@ pnpm --filter @swara/web build
 cd native/capacitor
 pnpm install
 pnpm add:ios
+pnpm configure:ios-audio
 pnpm run:ios        # or pnpm open:ios, then run/sign in Xcode
 ```
 
-Signing prerequisites (Apple Developer account, provisioning) are documented in the root README.
-This step is **BLOCKED on the current Windows host** (BLOCKERS #4) — build on macOS.
+Signing prerequisites and release secrets are documented in `docs/RELEASING.md`. The tagged
+workflow imports a distribution certificate and provisioning profile, archives, exports an IPA,
+and uploads both the IPA and zipped xcarchive when `ENABLE_IOS_RELEASE=true`. Local execution is
+blocked on this Windows host because Xcode and Apple signing are macOS-only.

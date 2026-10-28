@@ -37,6 +37,7 @@ async function copyText(text: string): Promise<boolean> {
 
 export function ShareBar(): React.JSX.Element {
   const showToast = useStore((s) => s.showToast);
+  const hasPartner = useStore((s) => Boolean(s.partnerText.trim()));
   const [busy, setBusy] = useState(false);
 
   const onCopy = async (): Promise<void> => {
@@ -57,7 +58,13 @@ export function ShareBar(): React.JSX.Element {
     try {
       const bytes = await renderShareCard(lead, selectPartnerSequence(state));
       const where = await shareOrDownload(bytes, `${fileStem(state.text)}-swara.png`, 'png');
-      showToast(where === 'shared' ? 'Shared card' : 'Saved card');
+      showToast(
+        where === 'shared'
+          ? 'Shared card'
+          : where === 'cancelled'
+            ? 'Share cancelled'
+            : 'Downloaded card',
+      );
     } catch (err) {
       showToast(`Card failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -67,12 +74,18 @@ export function ShareBar(): React.JSX.Element {
 
   return (
     <div className="share-bar">
-      <button type="button" className="btn ghost" onClick={() => void onCopy()}>
-        🔗 Copy link
+      <button
+        type="button"
+        className="btn ghost"
+        aria-describedby="share-link-privacy"
+        onClick={() => void onCopy()}
+      >
+        🔗 {hasPartner ? 'Copy duet link' : 'Copy melody link'}
       </button>
       <button type="button" className="btn ghost" disabled={busy} onClick={() => void onCard()}>
         {busy ? 'Rendering…' : '🖼 Share card'}
       </button>
+      <small id="share-link-privacy">Links include the words you typed.</small>
     </div>
   );
 }

@@ -7,7 +7,12 @@
  * same `apps/web/dist` runs as a PWA, an Android/iOS app, and a Windows desktop app unchanged.
  */
 
-import { shareOrDownload, type ExportFormat } from '../io/download.js';
+import {
+  isUserCancellation,
+  shareOrDownload,
+  type ExportFormat,
+  type ShareOrDownloadResult,
+} from '../io/download.js';
 
 export type Platform = 'web' | 'android' | 'ios' | 'tauri';
 
@@ -39,7 +44,7 @@ export function getPlatform(): Platform {
 }
 
 export interface SaveResult {
-  where: 'shared' | 'downloaded' | 'saved';
+  where: ShareOrDownloadResult | 'saved';
   path?: string;
 }
 
@@ -83,8 +88,16 @@ export async function saveAudio(
         data: toBase64(bytes),
         directory: 'CACHE',
       });
-      if (share) await share.share({ url: uri, title: 'Swara' });
-      return { where: share ? 'shared' : 'saved', path: uri };
+      if (share) {
+        try {
+          await share.share({ url: uri, title: 'Swara' });
+          return { where: 'shared', path: uri };
+        } catch (error) {
+          if (isUserCancellation(error)) return { where: 'cancelled', path: uri };
+          throw error;
+        }
+      }
+      return { where: 'saved', path: uri };
     }
   }
 
@@ -97,7 +110,7 @@ export async function saveAudio(
         bytes: Array.from(bytes),
       })) as string | null;
       if (path) return { where: 'saved', path };
-      return { where: 'downloaded' }; // user cancelled the dialog
+      return { where: 'cancelled' };
     }
   }
 
@@ -122,12 +135,12 @@ export function haptic(): void {
   if (typeof nav?.vibrate === 'function') nav.vibrate(8);
 }
 
-/** True only on Android, where a "Set as ringtone" intent is available via the plugin. */
+/** True only on Android, where the plugin can set the default ringtone after consent. */
 export function canSetRingtone(): boolean {
   return getPlatform() === 'android' && !!(cap()?.Plugins as { Ringtone?: unknown })?.Ringtone;
 }
 
-/** Android only: hand the saved MP3 to the system ringtone picker (requires user opt-in). */
+/** Android only: save the MP3 and set it as the default ringtone after user consent. */
 export async function setAsRingtone(bytes: Uint8Array, filename: string): Promise<boolean> {
   const ringtone = (
     cap()?.Plugins as {

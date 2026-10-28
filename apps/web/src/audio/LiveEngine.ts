@@ -3,7 +3,7 @@
  * gesture, plays/stops/loops a `Score`, and drives the ribbon highlight via the audio clock.
  */
 
-import type { Score } from '@swara/core';
+import { midiToFreq, type Instrument, type Score } from '@swara/core';
 import { buildMasterChain, scheduleScore, type MasterChain } from './synth.js';
 
 export type StepHighlight = (stepIndex: number | null) => void;
@@ -24,6 +24,8 @@ export class LiveEngine {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private loopTimer: ReturnType<typeof setTimeout> | null = null;
   private _playing = false;
+  /** Invalidates an older async play request when a newer play/stop operation wins. */
+  private generation = 0;
 
   get isPlaying(): boolean {
     return this._playing;
@@ -32,19 +34,24 @@ export class LiveEngine {
   /** Create/resume the AudioContext. Must be called from a user gesture on mobile browsers. */
   async unlock(): Promise<void> {
     if (!this.ctx) {
-      const Ctor: typeof AudioContext =
+      const Ctor: typeof AudioContext | undefined =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) throw new Error('Web Audio is not supported by this browser');
       this.ctx = new Ctor();
     }
     if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (this.ctx.state !== 'running') throw new Error('Audio playback is blocked');
   }
 
-  async play(score: Score, opts: PlayOptions = {}): Promise<void> {
+  async play(score: Score, opts: PlayOptions = {}): Promise<boolean> {
+    const generation = ++this.generation;
     await this.unlock();
+    if (generation !== this.generation) return false;
+
     const ctx = this.ctx;
-    if (!ctx) return;
-    this.stop();
+    if (!ctx) return false;
+    this.stopSession();
 
     this._playing = true;
     const lead = opts.lead ?? 0.12;
@@ -59,6 +66,7 @@ export class LiveEngine {
     } else if (score.durationSec > 0) {
       this.loopTimer = setTimeout(
         () => {
+          if (generation !== this.generation) return;
           this._playing = false;
           opts.onStep?.(null);
           opts.onPartnerStep?.(null);
@@ -67,6 +75,51 @@ export class LiveEngine {
         (lead + score.durationSec + 0.3) * 1000,
       );
     }
+    return true;
+  }
+
+  /**
+   * Audition one circuit node without starting the full arrangement. This deliberately shares
+   * the live engine, so tapping a node always stops the previous phrase instead of layering an
+   * uncontrolled wall of sound.
+   */
+  async audition(midi: number, instrument: Instrument, duration = 0.32): Promise<void> {
+    const generation = ++this.generation;
+    await this.unlock();
+    if (generation !== this.generation || !this.ctx) return;
+
+    this.stopSession();
+    const ctx = this.ctx;
+    this.session = buildMasterChain(ctx, ctx.destination);
+    const score: Score = {
+      durationSec: duration,
+      unit: duration,
+      measures: 1,
+      settings: {
+        tempo: 96,
+        swing: 0,
+        instrument,
+        chords: false,
+        drums: false,
+        harmony: false,
+        structure: false,
+      },
+      events: [
+        {
+          type: 'melody',
+          time: 0,
+          duration,
+          midi,
+          freq: midiToFreq(midi),
+          gain: 0.9,
+          instrument,
+        },
+      ],
+    };
+    this.schedulePass(score, ctx.currentTime + 0.02);
+    this.loopTimer = setTimeout(() => {
+      if (generation === this.generation) this.stopSession();
+    }, 2200);
   }
 
   private schedulePass(score: Score, startAt: number): void {
@@ -107,6 +160,11 @@ export class LiveEngine {
 
   /** Stop playback immediately and silence the current session. */
   stop(): void {
+    this.generation += 1;
+    this.stopSession();
+  }
+
+  private stopSession(): void {
     this._playing = false;
     this.clearStepTimers();
     if (this.loopTimer) {

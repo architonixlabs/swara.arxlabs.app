@@ -1,52 +1,41 @@
 # native/capacitor — Android + iOS shells
 
-Capacitor wraps the **same built web app** (`apps/web/dist`) for Android (LOOP 6) and iOS
-(LOOP 7). The web app is the single UI; native capabilities (save, share, ringtone) are reached
-through the platform layer at [`apps/web/src/platform/index.ts`](../../apps/web/src/platform/index.ts),
-which feature-detects the Capacitor runtime — so nothing in the web build depends on native packages.
+Capacitor wraps the same `apps/web/dist` UI for Android and iOS. Native dependencies and the local
+Android ringtone plugin are pnpm workspace packages; the web bundle still reaches them only through
+Capacitor's runtime global bridge.
 
-## Status (LOOP 6 — Android)
+## What is wired
 
-Scaffolded and ready to build; **the APK build itself is BLOCKED on this host** (no Android SDK /
-JDK — see [../../BLOCKERS.md](../../BLOCKERS.md) #3). Everything that does not require the SDK is in
-place:
+- `capacitor.config.ts` points at the shared web build and disables Android mixed content.
+- `@swara/capacitor-ringtone` is a real local dependency with Capacitor Android metadata, a Gradle
+  library, a merged manifest, and a compiled TypeScript registration surface.
+- On “Set as ringtone,” Android requests legacy storage permission only through Android 9, opens
+  the system write-settings consent screen when needed, then writes the MP3 through MediaStore and
+  assigns its URI. Denial returns `ok: false`, allowing the UI to fall back to ordinary save/share.
+- `scripts/configure-ios-audio.mjs` configures the generated AppDelegate playback audio session.
+- `scripts/configure-android-release.mjs` applies tag/build versions and environment-only signing
+  configuration to the generated Android project.
 
-- `capacitor.config.ts` — appId `com.architonixlabs.swara`, `webDir → ../../apps/web/dist`.
-- `package.json` — Capacitor 8 + Filesystem + Share + SplashScreen, with `sync`/`run` scripts.
-- Custom **Ringtone plugin** (`plugins/ringtone`): TS API + web no-op + Android `RingtonePlugin.kt`
-  (MediaStore write + `RingtoneManager`), plus the manifest permission additions.
-- Web platform layer routes save → Capacitor Filesystem + Share, and exposes "Set as ringtone"
-  on Android only.
-
-## Build (on a machine with the Android SDK)
+## Local development
 
 ```bash
-# 1. Build the web app
-pnpm --filter @swara/web build
-
-# 2. Install native deps + add the Android platform (first time)
-cd native/capacitor
 pnpm install
-pnpm add:android            # npx cap add android
+pnpm build:core
+pnpm --filter @swara/web build
+pnpm --filter @swara/capacitor-ringtone build
 
-# 3. Wire the Ringtone plugin
-#    - add plugins/ringtone as a local dependency and `cap sync`
-#    - copy RingtonePlugin.kt into the android app package and register it
-#    - merge android-manifest-additions.xml into AndroidManifest.xml
-
-# 4. Sync + run
-pnpm sync                   # build web + cap sync
-pnpm run:android            # or: pnpm open:android  (then run from Android Studio)
+cd native/capacitor
+pnpm add:android
+pnpm sync
+pnpm run:android
 ```
 
-## Acceptance (LOOP 6) — status
+Use `pnpm add:ios` / `pnpm run:ios` on macOS. Generated `android/` and `ios/` projects are disposable:
+CI generates them from the committed config and plugin package on every run.
 
-| Criterion | Status |
-|-----------|--------|
-| APK runs on a device/emulator | ⛔ BLOCKED (no Android SDK on build host) |
-| Plays audio (audio-unlock on first tap) | ✅ web engine unlocks on gesture (shared) |
-| Saves + shares an MP3 | ✅ platform layer → Filesystem + Share (code complete) |
-| "Set as ringtone" intent | ✅ Ringtone plugin implemented (Kotlin) + UI; runtime-verify when SDK available |
-| App icons / splash | ⏳ generated PWA icons reused; `cap` asset gen on build |
+## Verification status
 
-iOS specifics live in [LOOP 7](../../loops/LOOP-7.md).
+TypeScript builds, Capacitor config loading, and plugin discovery metadata are locally verifiable.
+CI additionally generates and compiles an unsigned Android debug app. Device behavior still needs a
+real-device pass, especially the Android write-settings return flow and pre-Android-10 storage path.
+Signed Android and iOS artifacts are produced only by the credential-gated release workflow.

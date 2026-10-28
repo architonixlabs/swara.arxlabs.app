@@ -6,12 +6,7 @@
 
 import { useEffect } from 'react';
 import { decodeShareHash, decodeTunePath } from '@swara/core';
-import {
-  useStore,
-  selectShareState,
-  selectShareTarget,
-  applyShareState,
-} from '../state/store.js';
+import { useStore, selectShareState, selectShareTarget, applyShareState } from '../state/store.js';
 
 export function useShareSync(): void {
   // Hydrate once from the incoming URL: legacy base64 `?s=` wins, else the clean `/t/…` path.
@@ -36,7 +31,9 @@ export function useShareSync(): void {
   // JS-rendering crawlers (e.g. Googlebot) describe the actual melody. Pure DOM, no navigation.
   const display = share.partnerText ? `${share.text} × ${share.partnerText}` : share.text;
   useEffect(() => {
-    document.title = display.trim() ? `${display} — as music on Swara` : 'Swara — hear your name as music';
+    document.title = display.trim()
+      ? `${display} — as music on Swara`
+      : 'Swara — hear your name as music';
     const desc = display.trim()
       ? `Hear “${display}” turned into a melody on Swara — type any name or sentence and play it as music.`
       : 'Type any name or sentence and hear it become music. Free, offline, no sign-up.';
