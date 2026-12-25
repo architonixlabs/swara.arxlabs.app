@@ -403,6 +403,17 @@ function playDrum(ctx: BaseAudioContext, chain: MasterChain, ev: DrumEvent, at: 
   noise.stop(at + 0.05);
 }
 
+/** Schedule one score event so that it sounds at `at` (seconds, in `ctx`'s clock). */
+export function scheduleEvent(
+  ctx: BaseAudioContext,
+  chain: MasterChain,
+  ev: Score['events'][number],
+  at: number,
+): void {
+  if (ev.type === 'drum') playDrum(ctx, chain, ev, at);
+  else playTone(ctx, chain, ev, at);
+}
+
 /**
  * Schedule an entire score onto `ctx`, mixing into `destination`, beginning at `startTime`
  * (seconds, in `ctx`'s clock). Returns the master chain and the absolute end time.
@@ -415,9 +426,7 @@ export function scheduleScore(
   chain: MasterChain = buildMasterChain(ctx, destination),
 ): { chain: MasterChain; endTime: number } {
   for (const ev of score.events) {
-    const at = startTime + ev.time;
-    if (ev.type === 'drum') playDrum(ctx, chain, ev, at);
-    else playTone(ctx, chain, ev, at);
+    scheduleEvent(ctx, chain, ev, startTime + ev.time);
   }
   return { chain, endTime: startTime + score.durationSec };
 }

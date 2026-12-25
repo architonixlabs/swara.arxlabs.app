@@ -43,6 +43,14 @@ export function getPlatform(): Platform {
   return 'web';
 }
 
+/** The public site. Native shells serve the app from a private origin such as https://localhost. */
+const PUBLIC_ORIGIN = 'https://swara.arxlabs.app';
+
+/** Origin for links people share: the current site on the web, the public site in native shells. */
+export function shareOrigin(): string {
+  return getPlatform() === 'web' ? window.location.origin : PUBLIC_ORIGIN;
+}
+
 export interface SaveResult {
   where: ShareOrDownloadResult | 'saved';
   path?: string;

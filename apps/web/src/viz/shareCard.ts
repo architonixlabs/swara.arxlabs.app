@@ -5,6 +5,7 @@
  */
 
 import type { Sequence, NoteStep } from '@swara/core';
+import { canvasToPng } from './canvasPng.js';
 
 const notesOf = (seq: Sequence): NoteStep[] =>
   seq.steps.filter((s): s is NoteStep => s.kind === 'note');
@@ -173,7 +174,5 @@ export async function renderShareCard(lead: Sequence, partner?: Sequence): Promi
   ctx.fillText(`${noteCount} notes`, W - 64, H - 46);
   ctx.textAlign = 'left';
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('share card: PNG encode failed');
-  return new Uint8Array(await blob.arrayBuffer());
+  return canvasToPng(canvas);
 }

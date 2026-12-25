@@ -57,6 +57,7 @@ export const EN = {
   'after.yourWords': 'your words',
   'export.gate': 'Play your melody once to unlock saving and ringtone tools.',
   'foot.tagline': 'made to be played with · offline · no accounts · no cookies 💚',
+  'foot.privacy': 'Privacy policy',
   'foot.stats': '🎵 {plays} melodies played · {visits} visits',
   'lang.group': 'Language',
   // Presets

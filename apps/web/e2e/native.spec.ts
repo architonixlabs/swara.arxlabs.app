@@ -67,3 +67,68 @@ test('Android ringtone actions wrap inside a narrow viewport', async ({ page }) 
   expect(layout.left).toBeGreaterThanOrEqual(0);
   expect(layout.right).toBeLessThanOrEqual(layout.viewport);
 });
+
+test.describe('inside a native app', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { Capacitor: unknown; __written: string[]; __copied: string };
+      w.__written = [];
+      w.Capacitor = {
+        getPlatform: () => 'android',
+        Plugins: {
+          Filesystem: {
+            writeFile: (o: { path: string }) => {
+              w.__written.push(o.path);
+              return Promise.resolve({ uri: `file:///cache/${o.path}` });
+            },
+          },
+          Share: { share: () => Promise.resolve({}) },
+        },
+      };
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            w.__copied = text;
+            return Promise.resolve();
+          },
+        },
+      });
+    });
+  });
+
+  test('makes no counter requests and copies links to the public site', async ({ page }) => {
+    const counterRequests: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/api/')) counterRequests.push(r.url());
+    });
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: /Copy .*link/i }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __copied?: string }).__copied))
+      .toMatch(/^https:\/\/swara\.arxlabs\.app\/t\/Ada/);
+    expect(counterRequests).toEqual([]);
+  });
+
+  test('sends the share card through the native share sheet', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Name or sentence').fill('Ada');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: /share card/i }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __written: string[] }).__written))
+      .toEqual(['ada-swara.png']);
+  });
+});
+
+test('the footer opens the privacy policy, which links back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Privacy policy' }).click();
+  await expect(page.getByRole('heading', { name: 'Swara privacy policy' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Swara' }).click();
+  await expect(page.getByLabel('Name or sentence')).toBeVisible();
+});

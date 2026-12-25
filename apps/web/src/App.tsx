@@ -29,7 +29,7 @@ import { MyTunes } from './components/MyTunes.js';
 import { CompareNames } from './components/CompareNames.js';
 import { Toast } from './components/Toast.js';
 import { useShareSync } from './hooks/useShareSync.js';
-import { haptic } from './platform/index.js';
+import { getPlatform, haptic } from './platform/index.js';
 import { useT, richText, LANGS, LANG_LABELS } from './i18n/index.js';
 import './styles/app.css';
 
@@ -40,6 +40,8 @@ interface Counts {
 
 /** Fire an anonymous counter beacon (no cookies/IDs); update the displayed totals from the reply. */
 function beacon(path: string, set: (c: Counts) => void): void {
+  // The counters live on the website's own origin; the native apps make no network requests.
+  if (getPlatform() !== 'web') return;
   void fetch(path, { method: 'POST' })
     .then((r) => (r.ok ? (r.json() as Promise<Counts>) : null))
     .then((c) => {
@@ -563,6 +565,9 @@ export function App(): React.JSX.Element {
             </button>
           ))}
         </div>
+        <a className="foot-link" href="/privacy.html">
+          {t('foot.privacy')}
+        </a>
         {counts && (
           <span className="mono foot-stats">
             {t('foot.stats', {

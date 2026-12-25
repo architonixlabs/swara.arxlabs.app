@@ -3,10 +3,24 @@
 .app {
   max-width: 1040px;
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-6);
+  /* The insets are zero in a browser tab; in the apps they clear the status and gesture bars. */
+  padding: calc(var(--space-5) + env(safe-area-inset-top, 0px))
+    calc(var(--space-4) + env(safe-area-inset-right, 0px))
+    calc(var(--space-6) + env(safe-area-inset-bottom, 0px))
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+/* In the apps, keep scrolled content from showing through the status bar. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 60;
 }
 
 /* ---------- Header / hero ---------- */
@@ -1066,7 +1080,7 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   background: var(--bg-raised);
   border: 2px solid var(--accent-3);
@@ -1154,6 +1168,12 @@
 }
 
 /* Anonymous visit/play tally in the footer. */
+.foot-link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  color: var(--fg-muted);
+}
 .foot-stats {
   display: block;
   margin-top: 0.4rem;

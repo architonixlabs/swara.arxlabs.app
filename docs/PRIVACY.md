@@ -3,6 +3,10 @@
 Swara's music generation and audio export run locally in the browser or native shell. There are
 no accounts, cookies, advertising identifiers, or client-side analytics libraries.
 
+The Android and iOS apps make no network requests, and the Android app has no internet permission. The
+public policy for the website and both apps is
+[`privacy.html`](../apps/web/public/privacy.html); keep it in step with this file.
+
 The hosted web app makes two small same-origin requests:
 
 - `POST /api/visit` increments one global visit integer.

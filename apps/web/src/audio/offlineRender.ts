@@ -1,12 +1,12 @@
 /**
  * Offline render path — renders a `Score` through `OfflineAudioContext` using the SAME
- * `scheduleScore` synthesis as the live engine (ADR-0002), so exports match playback. Encodes
+ * synthesis as the live engine (ADR-0002), so exports match playback. Encodes
  * to WAV/MP3 via the pure `@swara/core` encoders. Deterministic (seeded synth noise).
  */
 
 import type { Score } from '@swara/core';
 import { encodeWav, encodeMp3 } from '@swara/core';
-import { buildMasterChain, scheduleScore } from './synth.js';
+import { buildMasterChain, scheduleEvent, type MasterChain } from './synth.js';
 
 /** Export sample rate. */
 export const RENDER_SAMPLE_RATE = 44100;
@@ -21,13 +21,45 @@ function channelsOf(buffer: AudioBuffer): Float32Array[] {
   return chans;
 }
 
+/** How far ahead of the render position events are added (seconds). */
+const SCHEDULE_WINDOW = 1;
+
+/**
+ * Render `score`, repeated from each of the `starts` times. Every scheduled voice costs CPU for the
+ * rest of the render, so events are added one window ahead instead of all at once.
+ */
 async function render(
   durationSec: number,
-  schedule: (ctx: OfflineAudioContext) => void,
+  score: Score,
+  starts: readonly number[],
+  finish?: (chain: MasterChain) => void,
 ): Promise<AudioBuffer> {
   const length = Math.max(1, Math.ceil(durationSec * RENDER_SAMPLE_RATE));
   const ctx = new OfflineAudioContext(2, length, RENDER_SAMPLE_RATE);
-  schedule(ctx);
+  const chain = buildMasterChain(ctx, ctx.destination);
+  const pending = starts
+    .flatMap((start) => score.events.map((ev) => ({ ev, at: start + ev.time })))
+    .sort((a, b) => a.at - b.at);
+  let next = 0;
+  const scheduleUntil = (time: number): void => {
+    for (; next < pending.length && pending[next]!.at < time; next++) {
+      const { ev, at } = pending[next]!;
+      scheduleEvent(ctx, chain, ev, at);
+    }
+  };
+
+  // Firefox cannot suspend an offline render, so there everything is scheduled up front.
+  const canSuspend = typeof ctx.suspend === 'function';
+  scheduleUntil(canSuspend ? 2 * SCHEDULE_WINDOW : Infinity);
+  if (canSuspend) {
+    for (let time = SCHEDULE_WINDOW; time < durationSec; time += SCHEDULE_WINDOW) {
+      void ctx.suspend(time).then(() => {
+        scheduleUntil(time + 2 * SCHEDULE_WINDOW);
+        return ctx.resume();
+      });
+    }
+  }
+  finish?.(chain);
   return ctx.startRendering();
 }
 
@@ -38,9 +70,7 @@ export function singlePassDuration(score: Score): number {
 
 /** Render one pass (+ tail) to an AudioBuffer — the soundtrack shared by WAV/MP3/video. */
 export async function renderScoreBuffer(score: Score): Promise<AudioBuffer> {
-  return render(singlePassDuration(score), (ctx) => {
-    scheduleScore(ctx, score, ctx.destination, 0);
-  });
+  return render(singlePassDuration(score), score, [0]);
 }
 
 /** Render one pass (+ tail) to interleaved channel data. */
@@ -65,12 +95,11 @@ export async function exportMp3(score: Score): Promise<Uint8Array> {
 export async function exportRingtone(score: Score, seconds: number): Promise<Uint8Array> {
   if (score.durationSec <= 0) throw new Error('exportRingtone: empty score');
 
-  const buffer = await render(seconds, (ctx) => {
-    const chain = buildMasterChain(ctx, ctx.destination);
-    // Fill the target length with whole passes.
-    for (let start = 0; start < seconds; start += score.durationSec) {
-      scheduleScore(ctx, score, ctx.destination, start, chain);
-    }
+  // Fill the target length with whole passes.
+  const starts: number[] = [];
+  for (let start = 0; start < seconds; start += score.durationSec) starts.push(start);
+
+  const buffer = await render(seconds, score, starts, (chain) => {
     // Graceful fade-out over the final RINGTONE_FADE seconds on the output gain.
     const g = chain.output.gain;
     const fadeStart = Math.max(0, seconds - RINGTONE_FADE);

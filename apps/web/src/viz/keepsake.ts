@@ -15,6 +15,7 @@ import {
   type NoteStep,
   type Sequence,
 } from '@swara/core';
+import { canvasToPng } from './canvasPng.js';
 
 export const KEEPSAKE_WIDTH = 1240;
 export const KEEPSAKE_HEIGHT = 1754;
@@ -424,7 +425,5 @@ export async function renderKeepsake(input: KeepsakeInput): Promise<Uint8Array> 
   ctx.font = `600 18px ${FONT}`;
   ctx.fillText('Made with Swara · swara.arxlabs.app · Architonix Labs LLP', MARGIN, footY + 150);
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('keepsake: PNG encode failed');
-  return new Uint8Array(await blob.arrayBuffer());
+  return canvasToPng(canvas);
 }

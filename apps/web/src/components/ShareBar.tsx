@@ -10,7 +10,8 @@ import {
   selectShareTarget,
 } from '../state/store.js';
 import { renderShareCard } from '../viz/shareCard.js';
-import { shareOrDownload, fileStem } from '../io/download.js';
+import { fileStem } from '../io/download.js';
+import { saveAudio, shareOrigin } from '../platform/index.js';
 import { useT } from '../i18n/index.js';
 
 async function copyText(text: string): Promise<boolean> {
@@ -47,7 +48,7 @@ export function ShareBar(): React.JSX.Element {
   const onCopy = async (): Promise<void> => {
     const target = selectShareTarget(useStore.getState());
     const path = target.startsWith('?') ? `/${target}` : target;
-    const ok = await copyText(`${window.location.origin}${path}`);
+    const ok = await copyText(`${shareOrigin()}${path}`);
     showToast(ok ? t('share.copied') : t('share.copyFailed'));
   };
 
@@ -57,7 +58,7 @@ export function ShareBar(): React.JSX.Element {
     const name = state.partnerText.trim() ? `${state.text} × ${state.partnerText}` : state.text;
     const title = `Swara: ${name}`.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
     const html =
-      `<iframe src="${window.location.origin}/embed${target}" title="${title}" ` +
+      `<iframe src="${shareOrigin()}/embed${target}" title="${title}" ` +
       `width="100%" height="380" style="border:0;border-radius:16px" loading="lazy"></iframe>`;
     const ok = await copyText(html);
     showToast(ok ? t('share.embedCopied') : t('share.embedFailed'));
@@ -73,7 +74,7 @@ export function ShareBar(): React.JSX.Element {
     setBusy(true);
     try {
       const bytes = await renderShareCard(lead, selectPartnerSequence(state));
-      const where = await shareOrDownload(bytes, `${fileStem(state.text)}-swara.png`, 'png');
+      const { where } = await saveAudio(bytes, `${fileStem(state.text)}-swara.png`, 'png');
       showToast(
         where === 'shared'
           ? t('share.cardShared')

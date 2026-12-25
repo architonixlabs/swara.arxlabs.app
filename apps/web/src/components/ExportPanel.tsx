@@ -29,6 +29,7 @@ import {
   saveAudio,
   canSetRingtone,
   setAsRingtone,
+  shareOrigin,
   type SaveResult,
 } from '../platform/index.js';
 import { RingtoneGuide } from './RingtoneGuide.js';
@@ -138,7 +139,7 @@ export function ExportPanel(): React.JSX.Element {
         instrument: t(`instrument.${s.instrument}`),
         bpm: s.tempo,
       }),
-      url: `${window.location.origin}${encodeTunePath(selectShareState(s))}`,
+      url: `${shareOrigin()}${encodeTunePath(selectShareState(s))}`,
     });
   };
 

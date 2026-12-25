@@ -43,6 +43,9 @@ const C = {
   text: '#7589a3',
 };
 
+/** Time the pulse takes to travel to the next note (ms). */
+const PULSE_MS = 170;
+
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -63,7 +66,7 @@ export function PianoRoll({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stepRef = useRef(currentStep);
   const partnerStepRef = useRef(partnerStep ?? null);
-  const rafRef = useRef<number | null>(null);
+  const redrawRef = useRef<() => void>(() => {});
   const prevActive = useRef<number | null>(null);
   const transStart = useRef(0);
   const conductingRef = useRef(false);
@@ -113,11 +116,13 @@ export function PianoRoll({
       prevActive.current = stepRef.current;
       transStart.current = performance.now();
       stepRef.current = currentStep;
+      redrawRef.current();
     }
   }, [currentStep]);
 
   useEffect(() => {
     partnerStepRef.current = partnerStep ?? null;
+    redrawRef.current();
   }, [partnerStep]);
 
   useEffect(() => {
@@ -285,7 +290,7 @@ export function PianoRoll({
         const prevIdx = v1.findIndex((n) => n.stepIndex === prevActive.current);
         const from = prevIdx >= 0 ? v1[prevIdx]! : v1[Math.max(0, activeIdx - 1)]!;
         const to = v1[activeIdx]!;
-        const t = Math.min(1, (now - transStart.current) / 170);
+        const t = Math.min(1, (now - transStart.current) / PULSE_MS);
         const e = 1 - Math.pow(1 - t, 3);
         ctx.beginPath();
         ctx.arc(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e, 3.4, 0, Math.PI * 2);
@@ -297,19 +302,31 @@ export function PianoRoll({
       }
     };
 
+    // Draw only when something changes. Redrawing every frame kept a phone's CPU core busy and
+    // slowed audio rendering down.
+    let frame: number | null = null;
     const loop = (now: number): void => {
       draw(now);
-      rafRef.current = requestAnimationFrame(loop);
+      const moving = !reduced && now - transStart.current < PULSE_MS;
+      frame = moving ? requestAnimationFrame(loop) : null;
     };
-
-    if (reduced) draw(performance.now());
-    else rafRef.current = requestAnimationFrame(loop);
+    const redraw = (): void => {
+      frame ??= requestAnimationFrame(loop);
+    };
+    redrawRef.current = redraw;
+    redraw();
+    // The labels use web fonts, which may arrive after the first draw.
+    let mounted = true;
+    void document.fonts?.ready.then(() => {
+      if (mounted) redraw();
+    });
 
     const ro = new ResizeObserver(() => draw(performance.now()));
     ro.observe(canvas);
 
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      mounted = false;
+      if (frame !== null) cancelAnimationFrame(frame);
       ro.disconnect();
     };
   }, [sequence, partner, sargam, placeholder]);

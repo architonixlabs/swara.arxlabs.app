@@ -58,6 +58,7 @@ export const HI: Readonly<Record<MessageKey, string>> = {
   'after.yourWords': 'आपके शब्दों',
   'export.gate': 'सहेजने और रिंगटोन बनाने के लिए अपनी धुन एक बार बजाइए।',
   'foot.tagline': 'खेलने के लिए बना · ऑफ़लाइन · कोई खाता नहीं · कोई कुकी नहीं 💚',
+  'foot.privacy': 'गोपनीयता नीति',
   'foot.stats': '🎵 {plays} धुनें बजीं · {visits} बार देखा गया',
   'lang.group': 'भाषा',
   'presets.region': 'अंदाज़',
