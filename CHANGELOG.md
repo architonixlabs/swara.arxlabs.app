@@ -7,6 +7,9 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Added
 
+- **Sound portrait:** every tune grows its own flower, one ring of petals per note, coloured by the
+  mood. It opens in time with playback and can be saved as a looping GIF, a picture, or a portrait
+  video with the tune (LOOP 25, ADR-0012).
 - **Google Play release setup:** signed bundle script, store texts and pictures, real app icon and
   splash, and CI builds for the Play bundle and the iOS simulator.
 - **Privacy policy** page for the website and apps, linked in the footer.

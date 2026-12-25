@@ -23,7 +23,7 @@ address, tune, or timestamp, and are retained until the deployment owner resets 
 - **Gift occasions and messages**, like the tune text, exist only inside the share link you create.
   Nothing is stored on a server. The OG service reads them from a link only to draw that link's
   preview image, and keeps nothing.
-- **Videos, keepsakes, MIDI and audio** are rendered entirely on your device.
+- **Videos, flower GIFs and pictures, keepsakes, MIDI and audio** are rendered entirely on your device.
 - The **embeddable player** (`/embed/t/…`) behaves like any shared link; a play counts towards the
   same anonymous play total.
 

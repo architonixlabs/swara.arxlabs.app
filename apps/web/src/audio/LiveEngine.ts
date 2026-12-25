@@ -24,11 +24,18 @@ export class LiveEngine {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private loopTimer: ReturnType<typeof setTimeout> | null = null;
   private _playing = false;
+  /** Audio-clock time at which the current pass of the score began. */
+  private passStart = 0;
   /** Invalidates an older async play request when a newer play/stop operation wins. */
   private generation = 0;
 
   get isPlaying(): boolean {
     return this._playing;
+  }
+
+  /** Seconds into the current pass of the score (negative during the lead-in); null when idle. */
+  position(): number | null {
+    return this._playing && this.ctx ? this.ctx.currentTime - this.passStart : null;
   }
 
   /** Create/resume the AudioContext. Must be called from a user gesture on mobile browsers. */
@@ -56,6 +63,7 @@ export class LiveEngine {
     this._playing = true;
     const lead = opts.lead ?? 0.12;
     const startAt = ctx.currentTime + lead;
+    this.passStart = startAt;
     this.session = buildMasterChain(ctx, ctx.destination);
 
     this.schedulePass(score, startAt);
@@ -143,6 +151,7 @@ export class LiveEngine {
     const tick = () => {
       if (!this._playing || !this.ctx || !this.session) return;
       const nextStart = this.ctx.currentTime + 0.05;
+      this.passStart = nextStart;
       scheduleScore(this.ctx, score, this.ctx.destination, nextStart, this.session);
       // Re-arm highlights for the new pass.
       this.clearStepTimers();

@@ -16,7 +16,7 @@ fn swara_save_audio(
     let ext = filename.rsplit('.').next().unwrap_or("bin").to_string();
     let kind = match ext.as_str() {
         "mp4" | "webm" => "Video",
-        "png" => "Image",
+        "png" | "gif" => "Image",
         "mid" => "MIDI",
         _ => "Audio",
     };

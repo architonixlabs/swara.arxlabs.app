@@ -32,7 +32,8 @@ cut a release.
 - ✅ **17** Indian scripts sound their phonetic spelling · ✅ **18** ragas, tanpura & tabla, sitar &
   bansuri, sargam, all 12 keys · ✅ **19** gift links, MIDI, typing sounds, alert tone ·
   ✅ **20** video export · ✅ **21** My tunes + compare names · ✅ **22** embeddable player, share
-  target, shortcuts · ✅ **23** printable keepsake (staff + sargam + QR) · ✅ **24** Hindi UI
+  target, shortcuts · ✅ **23** printable keepsake (staff + sargam + QR) · ✅ **24** Hindi UI ·
+  ✅ **25** sound portrait (flower GIF, picture, video)
 
 The web app (PWA) is fully built, tested, and runnable today. The audio algorithm is locked by
 golden tests; accessibility is audited (see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)).
@@ -56,6 +57,7 @@ Full detail in [ARCHITECTURE.md](ARCHITECTURE.md).
   — and hear it as a melody on 8 Western moods or 7 ragas, with chords or a tanpura drone, a kit or
   a tabla theka, on 7 instruments including sitar and bansuri, in any of 12 keys.
 - See the notes as Western names or sargam; add a duet partner; hear each note as you type.
+- Watch each tune open as its own flower, and save it as a looping GIF, a picture or a video.
 - Make it a gift (occasion + message in the link); compare names side by side; keep tunes in
   _My tunes_ on your device.
 - Export WAV, MP3, MIDI, a ringtone or 5-second alert, a portrait video for Status/Reels, an A4

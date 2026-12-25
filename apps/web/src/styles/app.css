@@ -133,6 +133,7 @@ body::before {
 
 /* ---------- Panels (clay) ---------- */
 .instrument,
+.portrait,
 .export,
 .how,
 .fine-tune,
@@ -948,8 +949,33 @@ body::before {
   height: 1.1rem;
 }
 
+/* ---------- Sound portrait ---------- */
+.portrait {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+.portrait-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+}
+.portrait-copy p {
+  margin: 0 0 var(--space-3);
+  color: var(--fg-muted);
+  line-height: 1.55;
+}
+.portrait-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* ---------- Export ---------- */
 .my-tunes h2,
+.portrait h2,
 .export h2 {
   font-family: var(--font-heading);
   font-size: 1.1rem;
@@ -1136,8 +1162,9 @@ body::before {
     flex-direction: column;
     gap: var(--space-1);
   }
+  .portrait,
   .keepsake {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .keepsake-share {
     grid-column: auto;

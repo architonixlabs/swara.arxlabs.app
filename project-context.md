@@ -101,7 +101,7 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
   remains the separately deployed Docker stack behind a Cloudflare Tunnel.
 - Don't pin invented versions — verify against the npm registry before adding a dependency.
 
-### Features added in v1.1 (LOOPs 17–24)
+### Features added since v1.1 (LOOPs 17–25)
 
 - **Indic text** is romanized in `core/indic.ts` at the code-point level, never via
   `Intl.Segmenter` (its conjunct rules vary by engine). Latin steps carry no `source`/`cluster`;
@@ -114,6 +114,8 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
   letter-spacing on text that may be Devanagari.
 - **Device-local storage** (`swara.library.v1`, `swara.lang`) is always wrapped in try/catch and
   re-validated on read; nothing else is persisted. Gift data lives only in share links.
+- **Sound portrait** geometry (`core/portrait.ts`) is golden, like the tune: changing it changes
+  everyone's flower. Paint it only through `viz/portrait.ts` so screen, PNG, GIF and video match (ADR-0012).
 - **Framing** is allowed only for `/embed/` via nginx `$request_uri` maps — never add a
   location-level `add_header` (inheritance drops the security headers).
 
@@ -139,4 +141,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2026-10-29 (v1.1 feature LOOPs)._
+_Last updated: 2026-12-25 (LOOP 25)._

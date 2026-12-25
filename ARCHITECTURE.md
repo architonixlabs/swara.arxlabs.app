@@ -71,6 +71,8 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
   harmony / chord / drum events (8-unit measures, swing, mood-driven chord set).
 - `encode-wav.ts` / `encode-mp3.ts` — pure 16-bit WAV and 128 kbps MP3 (vendored
   `@breezystack/lamejs`, ADR-0003). `encode-midi.ts` — format-1 Standard MIDI File (ADR-0007).
+- `portrait.ts` — sound portrait geometry from a `Score`; `encode-gif.ts` — looping GIF89a
+  (ADR-0012).
 - `occasion.ts` — gift occasions (presentation only; never changes the notes).
 - `share.ts` — portable `?s=…` deep-link codec (clean query, no `#`; hand-rolled UTF-8 + base64url; also decodes legacy `#s=` links).
 
@@ -85,6 +87,8 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
   (web/Android/iOS/Tauri save dispatch); `io/download.ts`, `io/print.ts`.
 - `video/recordVideo.ts` — portrait MP4/WebM via `MediaRecorder` over the offline render
   (ADR-0008). `viz/keepsake.ts` — A4 keepsake with staff, sargam and QR (ADR-0010).
+- `viz/portrait.ts` — paints the sound portrait on screen and into its PNG, GIF and video;
+  `components/SoundPortrait.tsx` — the panel (ADR-0012).
 - `state/library.ts` — device-local "My tunes". `components/Embed.tsx` — `/embed/t/…` player
   (ADR-0009). `i18n/` — typed English/Hindi dictionary (ADR-0011).
 

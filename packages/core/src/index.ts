@@ -17,6 +17,8 @@ export * from './encode-mp3.js';
 export * from './share.js';
 export * from './occasion.js';
 export * from './encode-midi.js';
+export * from './portrait.js';
+export * from './encode-gif.js';
 
 /** Package identity, used by smoke tests and diagnostics. */
 export const CORE_NAME = '@swara/core' as const;

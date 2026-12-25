@@ -18,6 +18,7 @@ import {
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
+import { SoundPortrait } from './components/SoundPortrait.js';
 import { ExportPanel } from './components/ExportPanel.js';
 import { HowItWorks } from './components/HowItWorks.js';
 import { Presets } from './components/Presets.js';
@@ -62,6 +63,7 @@ export function App(): React.JSX.Element {
   const state = useStore();
   const t = useT();
   const [engine] = useState(() => new LiveEngine());
+  const [playbackPosition] = useState(() => () => engine.position());
   const [starting, setStarting] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
   const [heardTune, setHeardTune] = useState(false);
@@ -497,6 +499,8 @@ export function App(): React.JSX.Element {
           </span>
         </div>
       </section>
+
+      <SoundPortrait sequence={sequence} partner={partnerSeq} position={playbackPosition} />
 
       {heardTune && (
         <section className={`keepsake${completedTune ? ' is-resolved' : ''}`} aria-live="polite">

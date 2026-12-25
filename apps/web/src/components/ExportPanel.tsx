@@ -12,15 +12,8 @@ import { recordTuneVideo, videoFormat } from '../video/recordVideo.js';
 import { renderKeepsake } from '../viz/keepsake.js';
 import { printImage } from '../io/print.js';
 import { selectShareState } from '../state/store.js';
-import { useT, type Translate } from '../i18n/index.js';
+import { useT } from '../i18n/index.js';
 
-/** A save outcome as a toast, e.g. "Saved MIDI" / "MIDI save cancelled". */
-function outcomeMessage(t: Translate, where: SaveResult['where'], label: string): string {
-  if (where === 'shared') return t('export.shared', { label });
-  if (where === 'downloaded') return t('export.downloaded', { label });
-  if (where === 'saved') return t('export.saved', { label });
-  return t('export.cancelled', { label });
-}
 import { encodeMidi, encodeTunePath } from '@swara/core';
 import { exportWav, exportMp3, exportRingtone } from '../audio/offlineRender.js';
 import { fileStem } from '../io/download.js';
@@ -30,8 +23,8 @@ import {
   canSetRingtone,
   setAsRingtone,
   shareOrigin,
-  type SaveResult,
 } from '../platform/index.js';
+import { outcomeMessage } from './saveOutcome.js';
 import { RingtoneGuide } from './RingtoneGuide.js';
 
 const RINGTONE_LENGTHS: readonly RingtoneLength[] = [5, 15, 25, 30];

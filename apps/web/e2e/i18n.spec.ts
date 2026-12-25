@@ -58,7 +58,7 @@ test.describe('Hindi UI (LOOP 24)', () => {
     // Visible copy that should be Hindi in the main view (brand names, units and codes excepted).
     const leaks = await page.evaluate(() => {
       const allowed =
-        /^(SWARA|Swara|Architonix|Labs|LLP|WAV|MP3|MIDI|QR|bpm|C|D|E|F|G|A|B|C#|Eb|F#|Ab|Bb|Ram|r|a|m|English|Moonlight|[\d\s·%:.,✕▶■♥♡🎹✨🎲🎶🎤]+)$/u;
+        /^(SWARA|Swara|Architonix|Labs|LLP|WAV|MP3|MIDI|GIF|QR|bpm|C|D|E|F|G|A|B|C#|Eb|F#|Ab|Bb|Ram|r|a|m|English|Moonlight|[\d\s·%:.,✕▶■♥♡🎹✨🎲🎶🎤]+)$/u;
       const out: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {

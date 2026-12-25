@@ -220,6 +220,22 @@ export const EN = {
   'share.cardDownloaded': 'Downloaded card',
   'share.cardFailed': 'Card failed: {error}',
   // Export
+  'portrait.region': 'Sound portrait',
+  'portrait.title': 'Your tune in bloom',
+  'portrait.body':
+    'Every note opens a ring of petals, from the first letter at the centre to the last at the edge. The same words in the same mood always grow the same flower.',
+  'portrait.aria': 'Flower grown from {name}, with {n} rings of petals',
+  'portrait.gif': 'Save GIF',
+  'portrait.gifTitle': 'A silent, looping animation of the flower opening',
+  'portrait.png': 'Save picture',
+  'portrait.video': 'Save flower video',
+  'portrait.videoTitle': 'The flower opening in time with your tune, with sound',
+  'portrait.making': 'Making GIF… {pct}%',
+  'portrait.failed': 'Could not save the flower: {error}',
+  'portrait.label.gif': 'GIF',
+  'portrait.label.png': 'picture',
+  'portrait.label.video': 'flower video',
+
   'export.title': 'Export',
   'export.region': 'Export',
   'export.rendering': 'Rendering…',

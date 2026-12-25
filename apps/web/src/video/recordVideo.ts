@@ -1,6 +1,6 @@
 /**
- * Video export — a portrait (9:16) clip of the melodic circuit playing in time with the tune, for
- * WhatsApp Status / Reels / Shorts. Recorded locally with `MediaRecorder`; nothing is uploaded.
+ * Video export — a portrait (9:16) clip of the melodic circuit, or of the sound portrait's flower,
+ * moving in time with the tune, for WhatsApp Status / Reels / Shorts. Recorded locally with `MediaRecorder`; nothing is uploaded.
  *
  * The soundtrack is the SAME deterministic offline render as the WAV export (ADR-0002), played
  * silently into a `MediaStreamAudioDestinationNode` — so the video sounds exactly like the file.
@@ -8,8 +8,9 @@
  * and are not deterministic (ADR-0008).
  */
 
-import type { NoteStep, Score, Sequence, ToneEvent } from '@swara/core';
+import type { NoteStep, Portrait, Score, Sequence, ToneEvent } from '@swara/core';
 import { renderScoreBuffer } from '../audio/offlineRender.js';
+import { loadFlowerFont, paintFlower, type FlowerPalette } from '../viz/portrait.js';
 
 export const VIDEO_WIDTH = 720;
 export const VIDEO_HEIGHT = 1280;
@@ -214,17 +215,86 @@ function drawFrame({ ctx, score, lead, partner, text, cues }: Frame, t: number):
   ctx.textAlign = 'left';
 }
 
-/**
- * Record the tune as a video. Resolves with the container bytes and format. Real-time: takes as
- * long as the tune plus its reverb tail. `onProgress` receives 0..1.
- */
-export async function recordTuneVideo(
+/** One frame of the flower video: the same words and wordmark, on the flower's own ground. */
+function drawFlowerFrame(
+  ctx: CanvasRenderingContext2D,
+  portrait: Portrait,
+  palette: FlowerPalette,
+  text: VideoText,
+  t: number,
+): void {
+  const W = VIDEO_WIDTH;
+  ctx.fillStyle = palette.ground;
+  ctx.fillRect(0, 0, W, VIDEO_HEIGHT);
+  paintFlower(ctx, portrait, palette, W / 2, 720, 330, { t });
+
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = palette.spark;
+  ctx.font = '700 72px Fredoka, system-ui, sans-serif';
+  ctx.fillText('SWARA', W / 2, 84);
+  const name = clip(text.name, 40);
+  fitFont(ctx, name, '800', 64, 30, W - 96);
+  ctx.fillText(name, W / 2, 242);
+  ctx.fillStyle = '#f4f7fb';
+  fitFont(ctx, text.headline, '700', 32, 20, W - 96);
+  ctx.fillText(text.headline, W / 2, 178);
+  if (text.message) {
+    const msg = `“${clip(text.message, 60)}”`;
+    fitFont(ctx, msg, 'italic 600', 30, 20, W - 96);
+    ctx.fillText(msg, W / 2, 1104);
+  }
+  ctx.font = '400 24px "JetBrains Mono", monospace';
+  ctx.fillText('make yours · swara.arxlabs.app', W / 2, VIDEO_HEIGHT - 80);
+}
+
+type Recording = Promise<{ bytes: Uint8Array; format: VideoFormat }>;
+
+/** Record the tune as a video of the melodic circuit. */
+export function recordTuneVideo(
   score: Score,
   lead: Sequence,
   partner: Sequence | undefined,
   text: VideoText,
   onProgress?: (fraction: number) => void,
-): Promise<{ bytes: Uint8Array; format: VideoFormat }> {
+): Recording {
+  const cues = score.events
+    .filter(
+      (e): e is ToneEvent => e.type === 'melody' && e.voice !== 2 && e.stepIndex !== undefined,
+    )
+    .sort((a, b) => a.time - b.time);
+  return recordVideo(
+    score,
+    (ctx, t) => drawFrame({ ctx, score, lead, partner, text, cues }, t),
+    onProgress,
+  );
+}
+
+/** Record the tune as a video of its flower opening note by note. */
+export async function recordFlowerVideo(
+  score: Score,
+  portrait: Portrait,
+  palette: FlowerPalette,
+  text: VideoText,
+  onProgress?: (fraction: number) => void,
+): Recording {
+  await loadFlowerFont();
+  return recordVideo(
+    score,
+    (ctx, t) => drawFlowerFrame(ctx, portrait, palette, text, t),
+    onProgress,
+  );
+}
+
+/**
+ * Record `paint` against the tune's soundtrack. Resolves with the container bytes and format. Real-time: takes as
+ * long as the tune plus its reverb tail. `onProgress` receives 0..1.
+ */
+async function recordVideo(
+  score: Score,
+  paint: (ctx: CanvasRenderingContext2D, t: number) => void,
+  onProgress?: (fraction: number) => void,
+): Recording {
   const format = videoFormat();
   if (!format) throw new Error('Video recording is not supported in this browser');
 
@@ -236,13 +306,7 @@ export async function recordTuneVideo(
   if (!ctx) throw new Error('video: canvas unavailable');
   if (document.fonts?.ready) await document.fonts.ready;
 
-  const cues = score.events
-    .filter(
-      (e): e is ToneEvent => e.type === 'melody' && e.voice !== 2 && e.stepIndex !== undefined,
-    )
-    .sort((a, b) => a.time - b.time);
-  const frame: Frame = { ctx, score, lead, partner, text, cues };
-  drawFrame(frame, 0);
+  paint(ctx, 0);
 
   const audio = new AudioContext();
   try {
@@ -276,7 +340,7 @@ export async function recordTuneVideo(
       // A timer (not rAF) keeps frames flowing even if the tab is briefly hidden.
       const timer = setInterval(() => {
         const t = audio.currentTime - t0;
-        drawFrame(frame, Math.max(0, t));
+        paint(ctx, Math.max(0, t));
         onProgress?.(Math.min(1, Math.max(0, t / duration)));
         if (t >= duration + 0.1) {
           clearInterval(timer);

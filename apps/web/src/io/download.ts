@@ -5,13 +5,14 @@
 
 import { romanizeIndic } from '@swara/core';
 
-export type ExportFormat = 'wav' | 'mp3' | 'png' | 'mid' | 'mp4' | 'webm';
+export type ExportFormat = 'wav' | 'mp3' | 'png' | 'gif' | 'mid' | 'mp4' | 'webm';
 export type ShareOrDownloadResult = 'shared' | 'downloaded' | 'cancelled';
 
 const MIME: Record<ExportFormat, string> = {
   wav: 'audio/wav',
   mp3: 'audio/mpeg',
   png: 'image/png',
+  gif: 'image/gif',
   mid: 'audio/midi',
   mp4: 'video/mp4',
   webm: 'video/webm',
