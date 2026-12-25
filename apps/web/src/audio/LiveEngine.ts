@@ -18,6 +18,9 @@ export interface PlayOptions {
   readonly lead?: number;
 }
 
+/** A phone can leave `resume()` pending for ever, for example during a call. */
+const UNLOCK_TIMEOUT_MS = 4000;
+
 export class LiveEngine {
   private ctx: AudioContext | null = null;
   private session: MasterChain | null = null;
@@ -47,7 +50,17 @@ export class LiveEngine {
       if (!Ctor) throw new Error('Web Audio is not supported by this browser');
       this.ctx = new Ctor();
     }
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (this.ctx.state === 'suspended') {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const tooLong = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Audio did not start')), UNLOCK_TIMEOUT_MS);
+      });
+      try {
+        await Promise.race([this.ctx.resume(), tooLong]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     if (this.ctx.state !== 'running') throw new Error('Audio playback is blocked');
   }
 

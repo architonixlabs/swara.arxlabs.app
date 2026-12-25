@@ -77,13 +77,14 @@ export async function shareOrDownload(
   bytes: Uint8Array,
   filename: string,
   format: ExportFormat,
+  text: string,
 ): Promise<ShareOrDownloadResult> {
   const blob = toBlob(bytes, format);
   if (canShareFiles()) {
     const file = new File([blob], filename, { type: MIME[format] });
     if (navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Swara', text: filename });
+        await navigator.share({ files: [file], title: 'Swara', text });
         return 'shared';
       } catch (error) {
         // Cancelling a share sheet must not cause an unsolicited download.

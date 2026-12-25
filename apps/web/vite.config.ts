@@ -54,7 +54,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
       },
       manifest: {
-        name: 'Swara — Architonix Labs LLP',
+        name: 'Swara by Architonix Labs LLP',
         short_name: 'Swara',
         description: 'Turn a name or sentence into melodious music and exportable ringtones.',
         theme_color: '#0D3A66',

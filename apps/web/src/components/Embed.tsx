@@ -5,7 +5,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { decodeTunePath, findOccasion } from '@swara/core';
+import { decodeTunePath, findOccasion, type NoteStep } from '@swara/core';
 import {
   applyShareState,
   selectPartnerSequence,
@@ -15,6 +15,7 @@ import {
 } from '../state/store.js';
 import { LiveEngine } from '../audio/LiveEngine.js';
 import { PianoRoll } from '../viz/PianoRoll.js';
+import { Icon } from './Icon.js';
 import { Ribbon } from './Ribbon.js';
 import { useT } from '../i18n/index.js';
 
@@ -82,13 +83,35 @@ export function Embed(): React.JSX.Element {
     }
   };
 
+  const audition = async (stepIndex: number, note: NoteStep): Promise<void> => {
+    const s = useStore.getState();
+    s.setPlaying(false);
+    s.setCurrentPartnerStep(null);
+    s.setCurrentStep(stepIndex);
+    setError(null);
+    try {
+      await engine.audition(note.midi, s.instrument);
+    } catch {
+      setError(t('embed.audioError'));
+    }
+    setTimeout(() => {
+      const latest = useStore.getState();
+      if (!latest.playing && latest.currentStep === stepIndex) latest.setCurrentStep(null);
+    }, 900);
+  };
+
   return (
     <main className="embed">
       <header className="embed-head">
         <span className="embed-wordmark" aria-hidden="true">
           SWARA
         </span>
-        <h1 className="embed-title">
+        {/* A plain tune's name is already spelled out, larger, in the letters below. */}
+        <h1
+          className={
+            state.occasion || state.partnerText ? 'embed-title' : 'embed-title visually-hidden'
+          }
+        >
           {state.occasion ? (
             <>
               <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
@@ -106,6 +129,8 @@ export function Embed(): React.JSX.Element {
         currentStep={state.currentStep}
         partner={partner}
         partnerStep={state.currentPartnerStep}
+        onAudition={(stepIndex, note) => void audition(stepIndex, note)}
+        sargam={state.notation === 'sargam'}
       />
       <div className="embed-actions">
         <button
@@ -113,12 +138,10 @@ export function Embed(): React.JSX.Element {
           className={`btn play${state.playing ? ' is-playing' : ''}`}
           onClick={() => void toggle()}
         >
-          <span className="play-icon" aria-hidden="true">
-            {state.playing ? '■' : '▶'}
-          </span>
+          <Icon name={state.playing ? 'stop' : 'play'} size={18} />
           {state.playing ? t('play.stop') : t('play.play')}
         </button>
-        <a className="btn ghost" href={appUrl()} target="_blank" rel="noopener">
+        <a className="btn" href={appUrl()} target="_blank" rel="noopener">
           {t('embed.makeYours')}
         </a>
       </div>

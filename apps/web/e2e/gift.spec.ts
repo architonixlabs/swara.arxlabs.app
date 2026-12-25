@@ -1,15 +1,19 @@
 import { test, expect } from '@playwright/test';
+import { openMore } from './helpers.js';
 
 test.describe('gifts, MIDI, alert tone & play-as-you-type (LOOP 19)', () => {
   test('an occasion and message travel in the link and greet the recipient', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Priya');
-    await page.getByText('Make it a gift').click();
+    await page.getByText('Special day? Add a wish').click();
     await page.getByRole('button', { name: 'Birthday' }).click();
 
     // The occasion applies its vibe.
-    await expect(page.getByText('Vibe · Festival', { exact: true })).toBeVisible();
-    await page.getByLabel('Gift message').fill('With love, Ram');
+    await expect(page.getByRole('button', { name: 'Festival' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByLabel('Your wish').fill('With love, Ram');
 
     await expect(page).toHaveURL(/\/t\/Priya\/~.*for=birthday,msg=With%20love%2C%20Ram/);
     const link = page.url();
@@ -19,7 +23,7 @@ test.describe('gifts, MIDI, alert tone & play-as-you-type (LOOP 19)', () => {
     await recipient.goto(link);
     await expect(recipient.getByTestId('gift-title')).toHaveText('🎂 A birthday song for Priya');
     await expect(recipient.getByTestId('gift-message')).toHaveText('“With love, Ram”');
-    await expect(recipient.getByRole('button', { name: 'Play it' })).toBeFocused();
+    await expect(recipient.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
   });
 
   test('Save MIDI writes a Standard MIDI File named after the tune', async ({ page }) => {
@@ -38,6 +42,7 @@ test.describe('gifts, MIDI, alert tone & play-as-you-type (LOOP 19)', () => {
     await page.getByLabel('Name or sentence').fill('राम');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await openMore(page);
     await page.getByRole('button', { name: 'Save MIDI' }).click();
 
     await expect(page.getByRole('status')).toHaveText('Saved MIDI');
@@ -53,7 +58,7 @@ test.describe('gifts, MIDI, alert tone & play-as-you-type (LOOP 19)', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect(page.getByLabel('Ringtone', { exact: true })).toContainText('5s · alert');
+    await expect(page.getByLabel('Ringtone length')).toContainText('5 s, alert');
 
     const seconds = await page.evaluate(async () => {
       const mp3 = await window.__swara.exportRingtone(window.__swara.currentScore(), 5);

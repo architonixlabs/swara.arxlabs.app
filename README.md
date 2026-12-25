@@ -33,7 +33,7 @@ cut a release.
   bansuri, sargam, all 12 keys · ✅ **19** gift links, MIDI, typing sounds, alert tone ·
   ✅ **20** video export · ✅ **21** My tunes + compare names · ✅ **22** embeddable player, share
   target, shortcuts · ✅ **23** printable keepsake (staff + sargam + QR) · ✅ **24** Hindi UI ·
-  ✅ **25** sound portrait (flower GIF, picture, video)
+  ✅ **25** sound portrait (flower GIF, picture, video) · ✅ **26** one-stage redesign
 
 The web app (PWA) is fully built, tested, and runnable today. The audio algorithm is locked by
 golden tests; accessibility is audited (see [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)).

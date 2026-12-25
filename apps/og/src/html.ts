@@ -46,14 +46,14 @@ export interface MetaInput {
 
 export function metaHtml({ display, appUrl, imgUrl, baseUrl, gift }: MetaInput): string {
   const title = gift
-    ? `${gift.title} — on Swara`
+    ? `${gift.title} on Swara`
     : display
-      ? `${display} — as music on Swara`
-      : 'Swara — hear your name as music';
+      ? `${display} as music on Swara`
+      : 'Swara: hear your name as music';
   const desc = gift
-    ? `${gift.message ? `“${gift.message}” — ` : ''}tap to hear “${display}” turned into a melody on Swara.`
+    ? `${gift.message ? `“${gift.message}” ` : ''}Tap to hear “${display}” turned into a melody on Swara.`
     : display
-      ? `Hear “${display}” turned into a melody on Swara. Type any name or sentence and play it as music — free, offline, no sign-up.`
+      ? `Hear “${display}” turned into a melody on Swara. Type any name or sentence and play it as music. Free, offline, no sign-up.`
       : 'Type any name or sentence and hear it become music. Free, offline, installable, no sign-up. By Architonix Labs LLP.';
 
   const T = esc(title);

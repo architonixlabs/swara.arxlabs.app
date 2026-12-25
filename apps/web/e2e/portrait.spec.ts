@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openMore } from './helpers.js';
 import AxeBuilder from '@axe-core/playwright';
 
 /** Capture saved files through the desktop shell's save hook. */
@@ -38,7 +39,9 @@ async function restingCanvas(page: Page): Promise<string> {
 }
 
 test.describe('sound portrait (LOOP 25)', () => {
-  test('grows a repeatable flower from the words, and hides without them', async ({ page }) => {
+  test('grows a repeatable flower from the words, and shows a sample without them', async ({
+    page,
+  }) => {
     await page.goto('/');
     const input = page.getByLabel('Name or sentence');
     await input.fill('Priya');
@@ -53,7 +56,9 @@ test.describe('sound portrait (LOOP 25)', () => {
     await expect.poll(() => canvasUrl(page)).toBe(priya);
 
     await input.fill('');
-    await expect(page.getByRole('region', { name: 'Sound portrait' })).toHaveCount(0);
+    await expect(
+      page.getByRole('img', { name: 'Sample flower, grown from the word Swara' }),
+    ).toBeVisible();
   });
 
   test('opens in time with the tune, then rests in full bloom', async ({ page }) => {
@@ -87,6 +92,7 @@ test.describe('sound portrait (LOOP 25)', () => {
     await stubSave(page);
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Priya');
+    await openMore(page);
     await page.getByRole('button', { name: 'Save GIF' }).click();
     await expect(page.getByRole('status')).toHaveText('Saved GIF', { timeout: 30_000 });
     const { filename, bytes } = await savedFile(page);
@@ -117,6 +123,7 @@ test.describe('sound portrait (LOOP 25)', () => {
     await stubSave(page);
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Priya');
+    await openMore(page);
     await page.getByRole('button', { name: 'Save picture' }).click();
     await expect(page.getByRole('status')).toHaveText('Saved picture');
     const { filename, bytes } = await savedFile(page);
@@ -133,9 +140,9 @@ test.describe('sound portrait (LOOP 25)', () => {
     await stubSave(page);
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ram');
-    await page.getByRole('button', { name: 'Save flower video' }).click();
+    await page.getByRole('button', { name: 'Save video' }).click();
     await expect(page.getByRole('button', { name: /Recording… \d+%/ })).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText('Saved flower video', { timeout: 30_000 });
+    await expect(page.getByRole('status')).toHaveText('Saved video', { timeout: 30_000 });
     const { filename, bytes } = await savedFile(page);
     expect(filename).toMatch(/^ram-flower\.(mp4|webm)$/);
     expect(bytes.length).toBeGreaterThan(10_000);
@@ -163,6 +170,7 @@ test.describe('sound portrait (LOOP 25)', () => {
     });
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada');
+    await openMore(page);
     await page.getByRole('button', { name: 'Save GIF' }).click();
     await expect(page.getByRole('status')).toHaveText('Shared GIF', { timeout: 30_000 });
     expect(
@@ -189,7 +197,7 @@ test.describe('sound portrait (LOOP 25)', () => {
         const out = process.env.SWARA_PORTRAIT_OUT;
         if (out) {
           const code = lang === 'English' ? 'en' : 'hi';
-          await page.locator('.portrait').screenshot({ path: `${out}/panel-${width}-${code}.png` });
+          await page.locator('.stage').screenshot({ path: `${out}/panel-${width}-${code}.png` });
         }
       }
     });

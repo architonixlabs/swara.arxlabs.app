@@ -8,7 +8,7 @@ test.describe('Hindi UI (LOOP 24)', () => {
     await page.getByRole('button', { name: 'हिन्दी' }).click();
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
-    await expect(page.getByText('स्वर क्या बजाए?')).toBeVisible();
+    await expect(page.getByText(/नाम लिखिए। धुन सुनिए।/)).toBeVisible();
     const input = page.getByLabel('नाम या वाक्य');
     await input.fill('राम');
     await expect(page.getByRole('button', { name: 'बजाएँ', exact: true })).toBeVisible();
@@ -19,7 +19,7 @@ test.describe('Hindi UI (LOOP 24)', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.getByText('स्वर क्या बजाए?')).toBeVisible();
+    await expect(page.getByText(/नाम लिखिए। धुन सुनिए।/)).toBeVisible();
 
     await page.getByRole('button', { name: 'English' }).click();
     await expect(page.getByLabel('Name or sentence')).toBeVisible();
@@ -33,7 +33,7 @@ test.describe('Hindi UI (LOOP 24)', () => {
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
     await expect(page.getByTestId('gift-title')).toHaveText('🪔 Priya के लिए दिवाली का गीत');
-    await expect(page.getByRole('button', { name: 'इसे बजाएँ' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'बजाएँ', exact: true })).toBeFocused();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -52,13 +52,14 @@ test.describe('Hindi UI (LOOP 24)', () => {
     await page.getByRole('button', { name: 'बजाएँ', exact: true }).click();
     await page.getByRole('button', { name: 'रोकें', exact: true }).click();
     await page.getByText('बारीकियाँ', { exact: true }).click();
-    await page.getByText('तोहफ़ा बनाइए').click();
-    await page.getByText('नामों की तुलना').click();
+    await page.getByText('ख़ास दिन? संदेश जोड़ें').click();
+    await page.getByRole('link', { name: 'नामों की तुलना' }).click();
+    await page.getByText('सहेजने के और तरीक़े').click();
 
     // Visible copy that should be Hindi in the main view (brand names, units and codes excepted).
     const leaks = await page.evaluate(() => {
       const allowed =
-        /^(SWARA|Swara|Architonix|Labs|LLP|WAV|MP3|MIDI|GIF|QR|bpm|C|D|E|F|G|A|B|C#|Eb|F#|Ab|Bb|Ram|r|a|m|English|Moonlight|[\d\s·%:.,✕▶■♥♡🎹✨🎲🎶🎤]+)$/u;
+        /^(SWARA|Swara|WhatsApp|Architonix|Labs|LLP|WAV|MP3|MIDI|GIF|QR|bpm|C|D|E|F|G|A|B|C#|Eb|F#|Ab|Bb|Ram|r|a|m|English|Moonlight|[\d\s·%:.,✕▶■♥♡🎹✨🎲🎶🎤]+)$/u;
       const out: string[] = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {

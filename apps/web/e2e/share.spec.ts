@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { changeSharedTune, openMore } from './helpers.js';
 
 test.describe('share + PWA', () => {
   test('a deep link reproduces the exact tune', async ({ page }) => {
@@ -25,6 +26,7 @@ test.describe('share + PWA', () => {
     // Load the deep link as a fresh document so the hydrate-on-mount effect runs.
     await page.goto(`/${hash}`);
     await page.reload();
+    await changeSharedTune(page);
 
     // The UI reflects the decoded state.
     await expect(page.getByLabel('Name or sentence')).toHaveValue('Shared Tune');
@@ -50,8 +52,9 @@ test.describe('share + PWA', () => {
     // A clean text link reproduces the words (no query string).
     await page.goto('/t/Ananya%20Iyer/Rohan');
     await page.reload();
+    await changeSharedTune(page);
     await expect(page.getByLabel('Name or sentence')).toHaveValue('Ananya Iyer');
-    await expect(page.getByLabel('Duet partner')).toHaveValue('Rohan');
+    await expect(page.getByLabel('Add someone for a duet')).toHaveValue('Rohan');
 
     // With default settings, typing a name keeps the URL a clean /t/ path (no ?s=, no #).
     await page.goto('/');
@@ -109,6 +112,7 @@ test.describe('share + PWA', () => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await openMore(page);
     await page.getByRole('button', { name: 'Share card' }).click();
 
     await expect(page.getByRole('status')).toHaveText('Share cancelled');
@@ -122,8 +126,8 @@ test.describe('share + PWA', () => {
   test('duet: a second name adds the partner to the circuit label', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada');
-    await page.getByLabel('Duet partner').fill('Grace');
-    await expect(page.getByRole('group', { name: /Melodic circuit.*Ada.*Grace/ })).toBeVisible();
+    await page.getByLabel('Add someone for a duet').fill('Grace');
+    await expect(page.getByRole('group', { name: /Note line for.*Ada.*Grace/ })).toBeVisible();
     // The partner text also appears as its own (duet) ribbon.
     await expect(page.locator('.ribbon.duet')).toContainText('Grace');
   });
@@ -131,8 +135,8 @@ test.describe('share + PWA', () => {
   test('duet: the partner voice highlights in sync while playing', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Romeo and Juliet');
-    await page.getByLabel('Duet partner').fill('Juliet and Romeo');
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByLabel('Add someone for a duet').fill('Juliet and Romeo');
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     // The partner highlight (currentPartnerStep) must become a real step while playing.
     await expect
       .poll(() => page.evaluate(() => window.__swara.partnerStep()), { timeout: 4000 })
@@ -142,11 +146,11 @@ test.describe('share + PWA', () => {
   test('duet: adding a partner mid-play keeps playing and joins the duet', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Ada');
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // Add the partner WHILE playing — the engine must restart and the duet must be in the score.
-    await page.getByLabel('Duet partner').fill('Grace');
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await page.getByLabel('Add someone for a duet').fill('Grace');
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     const v2 = await page.evaluate(
       () =>
         window.__swara.currentScore().events.filter((e) => 'voice' in e && e.voice === 2).length,

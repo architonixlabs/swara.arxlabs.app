@@ -4,7 +4,7 @@
  */
 
 import { create } from 'zustand';
-import { CURATED, findPreset } from './presets.js';
+import { CURATED, findActivePreset, findPreset, soundOf, type Sound } from './presets.js';
 import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
 import { initialLang, rememberLang, type Lang } from '../i18n/lang.js';
 import {
@@ -47,6 +47,13 @@ export type RingtoneLength = 5 | 15 | 25 | 30;
 /** How note names are shown: hidden, Western letters (C4) or Indian sargam (Sa Re Ga). */
 export type Notation = 'off' | 'western' | 'sargam';
 
+/** One step back, offered where a button replaced something the person made. */
+export interface Undo {
+  /** 'words': Surprise me or Random name replaced typed words. 'sound': an occasion replaced a fine-tuned sound. */
+  readonly kind: 'words' | 'sound';
+  readonly restore: Partial<Sound> & { text?: string };
+}
+
 export interface SwaraState {
   // Inputs
   text: string;
@@ -85,6 +92,11 @@ export interface SwaraState {
   /** Active step of the duet partner voice (for in-sync highlighting). */
   currentPartnerStep: number | null;
   toast: string | null;
+  /** Spoken by screen readers through the same status line as the toast, but not shown. */
+  announcement: string;
+  undo: Undo | null;
+  /** The words came from Surprise me or Random name, not from the person. */
+  generated: boolean;
 
   // Actions
   setText: (text: string) => void;
@@ -105,8 +117,8 @@ export interface SwaraState {
   /** Choose an occasion (applying its vibe), or clear it with null. */
   setOccasion: (occasion: OccasionId | null) => void;
   setMessage: (message: string) => void;
-  /** Save the current tune to My tunes (moves it to the top if already saved). */
-  saveCurrent: () => void;
+  /** Save the current tune to My tunes (moves it to the top if already saved); false if refused. */
+  saveCurrent: () => boolean;
   removeSaved: (path: string) => void;
   setLang: (lang: Lang) => void;
   setRingtoneLength: (len: RingtoneLength) => void;
@@ -114,6 +126,8 @@ export interface SwaraState {
   setCurrentStep: (step: number | null) => void;
   setCurrentPartnerStep: (step: number | null) => void;
   showToast: (msg: string | null) => void;
+  announce: (msg: string) => void;
+  undoLast: () => void;
   surprise: () => void;
   randomName: () => void;
   /** Apply a curated "vibe" preset (sets the sound; keeps your text). */
@@ -146,6 +160,20 @@ function pick<T>(arr: readonly T[]): T {
   return arr[i]!;
 }
 
+/** A change to the sound by hand makes "undo the sound" stale; undoing words still makes sense. */
+function withoutSoundUndo(s: SwaraState): Undo | null {
+  return s.undo?.kind === 'sound' ? null : s.undo;
+}
+
+/** The way back to typed words, kept through several presses of Surprise me and Random name. */
+function wordsUndo(s: SwaraState, sound: Partial<Sound>): Undo | null {
+  if (s.undo?.kind === 'words') {
+    return { kind: 'words', restore: { ...sound, ...s.undo.restore } };
+  }
+  if (s.generated || !s.text.trim()) return null;
+  return { kind: 'words', restore: { ...sound, text: s.text } };
+}
+
 export const useStore = create<SwaraState>((set, get) => ({
   // Begin with a real invitation, not a house-authored tune masquerading as the user's work.
   text: '',
@@ -165,29 +193,54 @@ export const useStore = create<SwaraState>((set, get) => ({
   currentStep: null,
   currentPartnerStep: null,
   toast: null,
+  announcement: '',
+  undo: null,
+  generated: false,
 
-  setText: (text) => set({ text }),
+  setText: (text) =>
+    set((s) => ({ text, generated: false, undo: s.undo?.kind === 'words' ? null : s.undo })),
   setPartnerText: (partnerText) => set({ partnerText }),
-  setScale: (scale) => set((s) => ({ scale, notation: notationFor(scale, s.notation) })),
-  setKey: (key) => set({ key }),
-  setInstrument: (instrument) => set({ instrument }),
-  setTempo: (tempo) => set({ tempo: Math.min(220, Math.max(40, Math.round(tempo))) }),
+  setScale: (scale) =>
+    set((s) => ({ scale, notation: notationFor(scale, s.notation), undo: withoutSoundUndo(s) })),
+  setKey: (key) => set((s) => ({ key, undo: withoutSoundUndo(s) })),
+  setInstrument: (instrument) => set((s) => ({ instrument, undo: withoutSoundUndo(s) })),
+  setTempo: (tempo) =>
+    set((s) => ({
+      tempo: Math.min(220, Math.max(40, Math.round(tempo))),
+      undo: withoutSoundUndo(s),
+    })),
   setSwingPercent: (percent) =>
-    set({ swingPercent: Math.min(36, Math.max(0, Math.round(percent))) }),
-  setChords: (chords) => set({ chords }),
-  setDrums: (drums) => set({ drums }),
-  setHarmony: (harmony) => set({ harmony }),
-  setStructure: (structure) => set({ structure }),
+    set((s) => ({
+      swingPercent: Math.min(36, Math.max(0, Math.round(percent))),
+      undo: withoutSoundUndo(s),
+    })),
+  setChords: (chords) => set((s) => ({ chords, undo: withoutSoundUndo(s) })),
+  setDrums: (drums) => set((s) => ({ drums, undo: withoutSoundUndo(s) })),
+  setHarmony: (harmony) => set((s) => ({ harmony, undo: withoutSoundUndo(s) })),
+  setStructure: (structure) => set((s) => ({ structure, undo: withoutSoundUndo(s) })),
   setLoop: (loop) => set({ loop }),
   setHaptics: (haptics) => set({ haptics }),
   setNotation: (notation) => set({ notation }),
   setTypingSound: (typingSound) => set({ typingSound }),
   setOccasion: (occasion) => {
+    const before = get();
     set({ occasion });
-    if (occasion) get().applyPreset(findOccasion(occasion).vibe);
+    if (!occasion) return;
+    before.applyPreset(findOccasion(occasion).vibe);
+    // The occasion picks a vibe: offer the way back if that replaced a sound tuned by hand.
+    // Typed words that Surprise me or Random name replaced keep their own way back.
+    const custom = findActivePreset(before) ? {} : soundOf(before);
+    if (before.undo?.kind === 'words') {
+      set({ undo: { kind: 'words', restore: { ...custom, ...before.undo.restore } } });
+    } else if (before.undo) set({ undo: before.undo });
+    else if (!findActivePreset(before)) set({ undo: { kind: 'sound', restore: custom } });
   },
   setMessage: (message) => set({ message }),
-  saveCurrent: () => set((s) => ({ library: addToLibrary(s.library, selectShareState(s)) })),
+  saveCurrent: () => {
+    const library = addToLibrary(get().library, selectShareState(get()));
+    if (library) set({ library });
+    return library !== null;
+  },
   removeSaved: (path) => set((s) => ({ library: removeFromLibrary(s.library, path) })),
   setLang: (lang) => {
     rememberLang(lang);
@@ -197,42 +250,32 @@ export const useStore = create<SwaraState>((set, get) => ({
   setPlaying: (playing) => set({ playing }),
   setCurrentStep: (currentStep) => set({ currentStep }),
   setCurrentPartnerStep: (currentPartnerStep) => set({ currentPartnerStep }),
-  showToast: (toast) => set({ toast }),
+  showToast: (toast) => set({ toast, announcement: '' }),
+  announce: (announcement) => set({ announcement }),
+  undoLast: () => set((s) => (s.undo ? { ...s.undo.restore, undo: null, generated: false } : {})),
   surprise: () => {
     const c = pick(CURATED);
     const p = findPreset(c.preset);
-    set({
+    set((s) => ({
+      undo: wordsUndo(s, soundOf(s)),
+      generated: true,
       text: c.text,
-      ...(p
-        ? {
-            scale: p.scale,
-            key: p.key,
-            instrument: p.instrument,
-            tempo: p.tempo,
-            swingPercent: p.swingPercent,
-            chords: p.chords,
-            drums: p.drums,
-            harmony: p.harmony,
-            structure: p.structure,
-          }
-        : {}),
-    });
+      ...(p ? soundOf(p) : {}),
+    }));
   },
-  randomName: () => set({ text: pick(NAMES) }),
+  randomName: () =>
+    set((s) => ({
+      undo: wordsUndo(s, {}),
+      generated: true,
+      text: pick(NAMES.filter((n) => n !== s.text)),
+    })),
   applyPreset: (name) => {
     const p = findPreset(name);
     if (!p) return;
     set((s) => ({
       notation: notationFor(p.scale, s.notation),
-      scale: p.scale,
-      key: p.key,
-      instrument: p.instrument,
-      tempo: p.tempo,
-      swingPercent: p.swingPercent,
-      chords: p.chords,
-      drums: p.drums,
-      harmony: p.harmony,
-      structure: p.structure,
+      ...soundOf(p),
+      undo: withoutSoundUndo(s),
     }));
   },
   hydrate: (partial) => set(partial),
@@ -301,6 +344,8 @@ export function applyShareState(s: ShareState): void {
     structure: s.structure,
     occasion: s.occasion ?? null,
     message: s.message ?? '',
+    undo: null,
+    generated: false,
   });
 }
 

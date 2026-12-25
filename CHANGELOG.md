@@ -5,8 +5,15 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-25
+
 ### Added
 
+- **Send:** one large button opens the phone's share sheet, or WhatsApp on a computer, with a line that
+  fits the occasion (LOOP 26, ADR-0013).
+- **A greeting view for shared links:** the wish, Play and the flower, then "Make one with your name".
+- **Small Play bar** while the main Play is out of sight, **Undo** after Surprise me and Random name, and
+  **Escape** to stop.
 - **Sound portrait:** every tune grows its own flower, one ring of petals per note, coloured by the
   mood. It opens in time with playback and can be saved as a looping GIF, a picture, or a portrait
   video with the tune (LOOP 25, ADR-0012).
@@ -16,6 +23,9 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Changed
 
+- **New layout:** field, Play and the flower fit on the first screen of a phone; every other save format is
+  under "More ways to save". Plainer words in English and Hindi, 44 px buttons, line icons instead of emoji.
+- **Only pressing Play counts as a play;** restarts after a change do not.
 - **Native apps are fully offline:** no internet permission, no counter requests, no service worker,
   and no cloud backup of saved tunes.
 - **The melodic circuit draws only when something changes.** It redrew every frame, which kept a CPU
@@ -25,6 +35,10 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Fixed
 
+- **A shared link cut in the middle of an emoji** opened a blank page. Such text is now trimmed cleanly.
+- **Sound that never starts** (for example during a call) now shows an error after 4 seconds.
+- **Save to My tunes** no longer claims success when the browser blocks storage.
+- **Server error log** could have recorded words from a link when something failed.
 - **Ringtone plugin did not compile** (missing AndroidX dependency).
 - **Links shared from the apps** pointed to `https://localhost`; they now use swara.arxlabs.app.
 - **Share card in the apps** did nothing; it now opens the share sheet.

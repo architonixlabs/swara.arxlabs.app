@@ -1,7 +1,7 @@
 /**
  * Ringtone guide — a platform-aware, accessible modal explaining how to turn the saved MP3 into
  * a phone ringtone. iOS gets the GarageBand flow (Apple forbids programmatic ringtones), Android
- * the in-app default assignment, web/desktop the OS-settings path.
+ * the in-app default assignment, and a browser the steps for the device it runs on.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -17,6 +17,16 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+/** In a phone's browser the file is already on the phone, so only that phone's steps apply. */
+function guideKind(): 'ios' | 'android' | 'tauri' | 'webAndroid' | 'web' {
+  const platform = getPlatform();
+  if (platform !== 'web') return platform;
+  if (/Android/i.test(navigator.userAgent)) return 'webAndroid';
+  // An iPad asks for desktop pages and calls itself a Mac; no Mac has a touch screen.
+  const ipad = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  return ipad || /iPhone|iPad|iPod/.test(navigator.userAgent) ? 'ios' : 'web';
+}
+
 export function RingtoneGuide(): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -24,10 +34,10 @@ export function RingtoneGuide(): React.JSX.Element {
   const closeRef = useRef<HTMLButtonElement>(null);
   const openedRef = useRef(false);
   const t = useT();
-  const platform = getPlatform();
+  const kind = guideKind();
   const guide = {
-    title: t(`guide.${platform}.title`),
-    steps: t(`guide.${platform}.steps`).split('|'),
+    title: t(`guide.${kind}.title`),
+    steps: t(`guide.${kind}.steps`).split('|'),
   };
 
   useEffect(() => {
@@ -50,7 +60,7 @@ export function RingtoneGuide(): React.JSX.Element {
 
   return (
     <>
-      <button ref={triggerRef} type="button" className="btn link-btn" onClick={() => setOpen(true)}>
+      <button ref={triggerRef} type="button" className="quiet-btn" onClick={() => setOpen(true)}>
         {t('guide.button')}
       </button>
       <dialog
@@ -96,12 +106,7 @@ export function RingtoneGuide(): React.JSX.Element {
               <li key={i}>{s}</li>
             ))}
           </ol>
-          <button
-            ref={closeRef}
-            type="button"
-            className="btn primary"
-            onClick={() => setOpen(false)}
-          >
+          <button ref={closeRef} type="button" className="btn" onClick={() => setOpen(false)}>
             {t('guide.close')}
           </button>
         </div>

@@ -16,17 +16,34 @@ export function Ribbon({
 }: RibbonProps): React.JSX.Element {
   return (
     <p className={`ribbon${variant === 'duet' ? ' duet' : ''}`} aria-hidden="true">
-      {variant === 'duet' && <span className="ribbon-tag">🎤 </span>}
-      {glyphsOf(sequence.steps).map(({ text, first, last, isNote }) => {
-        const active = currentStep !== null && currentStep >= first && currentStep <= last;
-        return (
-          <span key={first} className={`glyph${active ? ' active' : ''}${isNote ? '' : ' rest'}`}>
-            {text === ' ' ? ' ' : text}
-          </span>
-        );
-      })}
+      {variant === 'duet' && <span className="ribbon-tag">+ </span>}
+      {wordsOf(glyphsOf(sequence.steps)).map((word) => (
+        <span key={word[0]!.first} className="word">
+          {word.map(({ text, first, last, isNote }) => {
+            const active = currentStep !== null && currentStep >= first && currentStep <= last;
+            return (
+              <span
+                key={first}
+                className={`glyph${active ? ' active' : ''}${isNote ? '' : ' rest'}`}
+              >
+                {text === ' ' ? '\u00a0' : text}
+              </span>
+            );
+          })}
+        </span>
+      ))}
     </p>
   );
+}
+
+/** Words stay in one piece when the line wraps; the space after a word belongs to it. */
+function wordsOf(glyphs: readonly Glyph[]): Glyph[][] {
+  const words: Glyph[][] = [];
+  glyphs.forEach((glyph, i) => {
+    if (i === 0 || glyphs[i - 1]!.text === ' ') words.push([]);
+    words.at(-1)!.push(glyph);
+  });
+  return words;
 }
 
 interface Glyph {

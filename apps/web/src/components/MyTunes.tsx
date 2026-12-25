@@ -1,11 +1,20 @@
 /** My tunes — the device-local library: reopen or forget a saved tune. */
 
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { findOccasion } from '@swara/core';
 import { applyShareState, useStore } from '../state/store.js';
 import { useT } from '../i18n/index.js';
+import { Icon } from './Icon.js';
 
-export function MyTunes(): React.JSX.Element | null {
+interface MyTunesProps {
+  /** A tune was opened: take the person to it. */
+  onOpen: () => void;
+  /** The last tune was removed, and the section with it: keep keyboard focus somewhere useful. */
+  onEmpty: () => void;
+}
+
+export function MyTunes({ onOpen, onEmpty }: MyTunesProps): React.JSX.Element | null {
   const library = useStore((s) => s.library);
   const removeSaved = useStore((s) => s.removeSaved);
   const showToast = useStore((s) => s.showToast);
@@ -22,46 +31,63 @@ export function MyTunes(): React.JSX.Element | null {
 
   if (!hasTunes) return null;
 
+  const remove = (path: string, index: number): void => {
+    flushSync(() => removeSaved(path));
+    const rest = sectionRef.current?.querySelectorAll<HTMLButtonElement>('.my-tune-remove');
+    if (rest?.length) rest[Math.min(index, rest.length - 1)]!.focus();
+    else onEmpty();
+  };
+
   return (
-    <section ref={sectionRef} className="my-tunes" id="my-tunes" aria-labelledby="my-tunes-title">
-      <h2 id="my-tunes-title">{t('mine.title')}</h2>
-      <p className="my-tunes-note">{t('mine.note')}</p>
+    <section
+      ref={sectionRef}
+      className="card my-tunes"
+      id="my-tunes"
+      aria-labelledby="my-tunes-title"
+    >
+      <h2 id="my-tunes-title" tabIndex={-1}>
+        {t('mine.title')}
+      </h2>
+      <p className="hint">{t('mine.note')}</p>
       <ul>
-        {library.map(({ path, state }) => {
+        {library.map(({ path, state }, index) => {
           const name = state.partnerText ? `${state.text} × ${state.partnerText}` : state.text;
           const occasion = state.occasion ? findOccasion(state.occasion) : null;
           return (
             <li key={path}>
-              <span className="my-tune-name">
-                {occasion && <span aria-hidden="true">{occasion.emoji} </span>}
-                {name}
+              <span className="my-tune-copy">
+                <span className="my-tune-name">
+                  {occasion && <span aria-hidden="true">{occasion.emoji} </span>}
+                  {name}
+                </span>
+                <span className="hint">
+                  {t('mine.meta', {
+                    mood: t(`mood.${state.scale}`),
+                    instrument: t(`instrument.${state.instrument}`),
+                    bpm: state.tempo,
+                  })}
+                </span>
               </span>
-              <span className="mono my-tune-meta">
-                {t(`mood.${state.scale}`)} · {t(`instrument.${state.instrument}`)} · {state.tempo}{' '}
-                bpm
-              </span>
-              <span className="my-tune-actions">
-                <button
-                  type="button"
-                  className="btn ghost"
-                  aria-label={t('mine.openAria', { name })}
-                  onClick={() => {
-                    applyShareState(state);
-                    showToast(t('mine.opened', { name }));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  {t('mine.open')}
-                </button>
-                <button
-                  type="button"
-                  className="btn ghost"
-                  aria-label={t('mine.removeAria', { name })}
-                  onClick={() => removeSaved(path)}
-                >
-                  ✕
-                </button>
-              </span>
+              <button
+                type="button"
+                className="btn"
+                aria-label={t('mine.openAria', { name })}
+                onClick={() => {
+                  applyShareState(state);
+                  showToast(t('mine.opened', { name }));
+                  onOpen();
+                }}
+              >
+                {t('mine.open')}
+              </button>
+              <button
+                type="button"
+                className="btn icon-btn my-tune-remove"
+                aria-label={t('mine.removeAria', { name })}
+                onClick={() => remove(path, index)}
+              >
+                <Icon name="close" />
+              </button>
             </li>
           );
         })}

@@ -1,6 +1,6 @@
 {
   "name": "@swara/og",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Dynamic Open Graph card service — renders a per-tune image + meta for Swara share links so Facebook/WhatsApp previews show the actual melody.",

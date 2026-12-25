@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { changeSharedTune, openMore } from './helpers.js';
 
 test.describe('printable keepsake (LOOP 23)', () => {
   test('saves an A4 keepsake PNG named after the tune', async ({ page }) => {
@@ -13,10 +14,9 @@ test.describe('printable keepsake (LOOP 23)', () => {
       };
     });
     await page.goto('/t/Priya/~for=birthday,msg=With%20love');
-    await page.getByRole('button', { name: 'Dismiss' }).click();
-    await page.getByRole('button', { name: 'Play', exact: true }).click();
-    await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await page.getByRole('button', { name: '📄 Save keepsake' }).click();
+    await changeSharedTune(page);
+    await openMore(page);
+    await page.getByRole('button', { name: 'Save keepsake' }).click();
     await expect(page.getByRole('status')).toHaveText('Saved keepsake');
 
     const result = await page.evaluate(async () => {
@@ -44,7 +44,8 @@ test.describe('printable keepsake (LOOP 23)', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await page.getByRole('button', { name: '🖨 Print keepsake' }).click();
+    await openMore(page);
+    await page.getByRole('button', { name: 'Print keepsake' }).click();
 
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __prints: string[] }).__prints))
@@ -56,7 +57,8 @@ test.describe('printable keepsake (LOOP 23)', () => {
   test('the QR code’s compact IRI form opens the same tune', async ({ page }) => {
     // The keepsake QR carries Indic letters as raw UTF-8 (shorter); the browser re-encodes them.
     await page.goto('/t/प्रिया%20शर्मा/~for=birthday');
-    await expect(page.getByLabel('Name or sentence')).toHaveValue('प्रिया शर्मा');
     await expect(page.getByTestId('gift-title')).toContainText('A birthday song for प्रिया शर्मा');
+    await changeSharedTune(page);
+    await expect(page.getByLabel('Name or sentence')).toHaveValue('प्रिया शर्मा');
   });
 });

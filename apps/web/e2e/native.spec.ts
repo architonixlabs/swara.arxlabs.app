@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openMore } from './helpers.js';
 
 test('haptics: pulses the Vibration API on each note while playing', async ({ page }) => {
   // Spy on navigator.vibrate before the app loads (the web haptics fallback path).
@@ -17,7 +18,7 @@ test('haptics: pulses the Vibration API on each note while playing', async ({ pa
   await page.getByLabel('Name or sentence').fill('Ada Lovelace');
   await page.getByText('Fine-tune', { exact: true }).click();
   await page.getByLabel('Haptics').check();
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(700);
 
   const vibes = await page.evaluate(() => (window as unknown as { __vibes: number }).__vibes);
@@ -27,11 +28,11 @@ test('haptics: pulses the Vibration API on each note while playing', async ({ pa
 test('curation: a vibe preset applies a hand-tuned sound', async ({ page }) => {
   await page.goto('/');
   // "Lo-fi night" = minor / E / pluck / 82 bpm / 25% swing.
-  const preset = page.getByRole('button', { name: /Lo-fi night.*laid-back pluck with swing/i });
+  const preset = page.getByRole('button', { name: 'Lo-fi night' });
   await expect(preset).toHaveAttribute('aria-pressed', 'false');
   await preset.click();
   await expect(preset).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('Vibe · Lo-fi night', { exact: true })).toBeVisible();
+  await expect(preset).toHaveAccessibleDescription(/Laid-back pluck with swing/);
 
   await page.getByText('Fine-tune', { exact: true }).click();
   await expect(page.locator('details.fine-tune')).toHaveAttribute('open', '');
@@ -106,7 +107,7 @@ test.describe('inside a native app', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await page.getByRole('button', { name: /Copy .*link/i }).click();
+    await page.getByRole('button', { name: 'Copy link' }).click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __copied?: string }).__copied))
       .toMatch(/^https:\/\/swara\.arxlabs\.app\/t\/Ada/);
@@ -118,6 +119,7 @@ test.describe('inside a native app', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await openMore(page);
     await page.getByRole('button', { name: /share card/i }).click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __written: string[] }).__written))

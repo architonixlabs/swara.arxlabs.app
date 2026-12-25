@@ -22,7 +22,7 @@ export * from './encode-gif.js';
 
 /** Package identity, used by smoke tests and diagnostics. */
 export const CORE_NAME = '@swara/core' as const;
-export const CORE_VERSION = '1.1.1' as const;
+export const CORE_VERSION = '1.2.0' as const;
 
 export interface CoreInfo {
   readonly name: typeof CORE_NAME;

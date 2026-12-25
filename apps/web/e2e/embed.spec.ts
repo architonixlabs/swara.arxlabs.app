@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openMore } from './helpers.js';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe('embed, share target & shortcuts (LOOP 22)', () => {
@@ -51,6 +52,7 @@ test.describe('embed, share target & shortcuts (LOOP 22)', () => {
     await page.getByLabel('Name or sentence').fill('Ada <Lovelace>');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await openMore(page);
     await page.getByRole('button', { name: /Copy embed code/ }).click();
     await expect(page.getByRole('status')).toHaveText(/Embed code copied/);
     const html = await page.evaluate(() => navigator.clipboard.readText());

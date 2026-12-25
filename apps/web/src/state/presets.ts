@@ -4,11 +4,16 @@
  * tempo/voices); your text stays. Surprise pairs a curated phrase with the vibe that suits it.
  */
 
-import type { ScaleName, KeyName, Instrument } from '@swara/core';
+import {
+  DEFAULT_KEY,
+  DEFAULT_SHARE,
+  type ScaleName,
+  type KeyName,
+  type Instrument,
+} from '@swara/core';
 
 export interface Preset {
   readonly name: string;
-  readonly emoji: string;
   readonly scale: ScaleName;
   readonly key: KeyName;
   readonly instrument: Instrument;
@@ -20,10 +25,24 @@ export interface Preset {
   readonly structure: boolean;
 }
 
+/** The sound every visit starts with. */
+export const CLASSIC = 'Swara classic';
+
 export const PRESETS: readonly Preset[] = [
   {
+    name: CLASSIC,
+    scale: DEFAULT_SHARE.scale,
+    key: DEFAULT_KEY,
+    instrument: DEFAULT_SHARE.instrument,
+    tempo: DEFAULT_SHARE.tempo,
+    swingPercent: DEFAULT_SHARE.swingPercent,
+    chords: DEFAULT_SHARE.chords,
+    drums: DEFAULT_SHARE.drums,
+    harmony: DEFAULT_SHARE.harmony,
+    structure: DEFAULT_SHARE.structure,
+  },
+  {
     name: 'Moonlit',
-    emoji: '🌙',
     scale: 'hirajoshi',
     key: 'A',
     instrument: 'bells',
@@ -36,7 +55,6 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     name: 'Sunrise',
-    emoji: '🌅',
     scale: 'lydian',
     key: 'D',
     instrument: 'marimba',
@@ -49,7 +67,6 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     name: 'Lo-fi night',
-    emoji: '🌃',
     scale: 'minor',
     key: 'E',
     instrument: 'pluck',
@@ -62,7 +79,6 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     name: 'Music box',
-    emoji: '🎁',
     scale: 'pentatonic-major',
     key: 'C',
     instrument: 'musicbox',
@@ -75,7 +91,6 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     name: 'Cinematic',
-    emoji: '🎬',
     scale: 'dorian',
     key: 'D',
     instrument: 'pad',
@@ -88,7 +103,6 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     name: 'Festival',
-    emoji: '🎉',
     scale: 'pentatonic-major',
     key: 'G',
     instrument: 'marimba',
@@ -102,7 +116,6 @@ export const PRESETS: readonly Preset[] = [
   // Ragas (LOOP 18): the "Chords" voice becomes a tanpura drone and "Drums" a tabla theka.
   {
     name: 'Raga dawn',
-    emoji: '🪔',
     scale: 'bhairav',
     key: 'C#',
     instrument: 'sitar',
@@ -115,7 +128,6 @@ export const PRESETS: readonly Preset[] = [
   },
   {
     name: 'Evening flute',
-    emoji: '🌆',
     scale: 'yaman',
     key: 'E',
     instrument: 'bansuri',
@@ -142,4 +154,18 @@ export const CURATED: ReadonlyArray<{ text: string; preset: string }> = [
 
 export function findPreset(name: string): Preset | undefined {
   return PRESETS.find((p) => p.name === name);
+}
+
+/** The sound settings a preset controls, without its name. */
+export type Sound = Omit<Preset, 'name'>;
+
+export function soundOf(s: Sound): Sound {
+  const { scale, key, instrument, tempo, swingPercent, chords, drums, harmony, structure } = s;
+  return { scale, key, instrument, tempo, swingPercent, chords, drums, harmony, structure };
+}
+
+/** The vibe the current settings match exactly, or undefined when they were fine-tuned. */
+export function findActivePreset(s: Sound): Preset | undefined {
+  const keys = Object.keys(soundOf(s)) as (keyof Sound)[];
+  return PRESETS.find((p) => keys.every((k) => p[k] === s[k]));
 }

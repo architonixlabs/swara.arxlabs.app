@@ -7,7 +7,7 @@ test.describe('ringtone guide (iOS GarageBand flow)', () => {
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
 
-    const trigger = page.getByRole('button', { name: 'Ringtone guide' });
+    const trigger = page.getByRole('button', { name: 'How to set it' });
     const dialog = page.getByRole('dialog');
     const close = page.getByRole('button', { name: 'Got it' });
 

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openMore } from './helpers.js';
 
 /**
  * Exercises the real browser offline-render path (OfflineAudioContext) to assert §4 export
@@ -97,6 +98,7 @@ test.describe('export (offline render)', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await openMore(page);
     await page.getByRole('button', { name: 'Save WAV' }).click();
 
     await expect(page.getByRole('status')).toHaveText('WAV save cancelled', { timeout: 15_000 });

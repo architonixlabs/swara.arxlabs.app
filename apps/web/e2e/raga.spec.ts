@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { changeSharedTune } from './helpers.js';
 
 test.describe('ragas, sargam & twelve keys (LOOP 18)', () => {
   test('a raga vibe brings sitar, tanpura, tabla and sargam note names', async ({ page }) => {
@@ -68,6 +69,7 @@ test.describe('ragas, sargam & twelve keys (LOOP 18)', () => {
     page,
   }) => {
     await page.goto('/t/Ram/~scale=kafi,key=70,inst=bansuri');
+    await changeSharedTune(page);
     await page.getByText('Fine-tune', { exact: true }).click();
     await expect(page.getByLabel('Key').locator('option')).toHaveText([
       'C',

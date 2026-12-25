@@ -41,24 +41,25 @@ export function loadLibrary(): SavedTune[] {
   }
 }
 
-function persist(tunes: readonly SavedTune[]): void {
+/** Returns false when the browser refuses to store (private mode, quota, blocked site data). */
+function persist(tunes: readonly SavedTune[]): boolean {
   try {
     const entries: StoredEntry[] = tunes.map(({ path, savedAt }) => ({ path, savedAt }));
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(entries));
+    globalThis.localStorage.setItem(KEY, JSON.stringify(entries));
+    return true;
   } catch {
-    // Storage unavailable — the in-memory list still works for this visit.
+    return false;
   }
 }
 
-/** Add (or move to the top) a tune; returns the new list. */
-export function addToLibrary(tunes: readonly SavedTune[], state: ShareState): SavedTune[] {
+/** Add (or move to the top) a tune; returns the new list, or null when it could not be stored. */
+export function addToLibrary(tunes: readonly SavedTune[], state: ShareState): SavedTune[] | null {
   const path = encodeTunePath(state);
   const next = [
     { path, state, savedAt: Date.now() },
     ...tunes.filter((t) => t.path !== path),
   ].slice(0, LIBRARY_LIMIT);
-  persist(next);
-  return next;
+  return persist(next) ? next : null;
 }
 
 export function removeFromLibrary(tunes: readonly SavedTune[], path: string): SavedTune[] {

@@ -1,14 +1,17 @@
 /**
- * The "Melodic Circuit" — Swara's signature visualization. Each note is a node on a board;
- * consecutive notes are wired by a teal→violet signal trace; while playing, a pulse flows along
- * the trace to each note as it sounds and the live node glows. A duet partner's melody overlays
- * as a second (violet) voice. Ties the brand (node networks / circuit traces) to the subject (a
- * melody). Respects `prefers-reduced-motion`.
+ * The note line — a playable picture of the melody. Each note is a dot carrying its letter,
+ * joined by a teal→violet line; while playing, a pulse runs to each note as it sounds. Tap a dot,
+ * sweep across them or use the arrow keys. A duet partner's melody shows as a second (violet) line.
+ *
+ * Notes never crowd: below a minimum spacing the line becomes a window with "earlier" and "later"
+ * buttons, so sweeping can keep meaning "play" instead of "scroll". Respects reduced motion.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Sequence, NoteStep } from '@swara/core';
 import { noteLabel, sargamLabel } from '@swara/core';
+import { Icon } from '../components/Icon.js';
 import { useT } from '../i18n/index.js';
 
 interface PianoRollProps {
@@ -16,35 +19,38 @@ interface PianoRollProps {
   currentStep: number | null;
   partner?: Sequence | undefined;
   partnerStep?: number | null;
-  /** Play a single lead node. The circuit remains useful without this callback. */
-  onAudition?: (stepIndex: number, note: NoteStep) => void;
-  /** Label the grid and nodes in sargam (Sa lines) instead of Western octaves (C lines). */
+  onAudition: (stepIndex: number, note: NoteStep) => void;
+  /** Label the grid and notes in sargam (Sa lines) instead of Western octaves (C lines). */
   sargam?: boolean;
 }
 
-interface Node {
-  stepIndex?: number | undefined;
+interface Dot {
+  note: NoteStep;
+  stepIndex: number;
   x: number;
   y: number;
-  r: number;
-  midi: number;
 }
 
 const C = {
-  bg0: '#0a121d',
-  bg1: '#0e1722',
-  gridC: '#22405b',
-  trace: '#1abc9c',
-  trace2: '#6c5ce7',
-  node: '#2bd4b4',
-  nodeDim: '#1a8f78',
+  bg: '#0b0f1a',
+  grid: '#2b4a68',
+  trace: '#25d6b0',
+  trace2: '#8b7bff',
+  node: '#25d6b0',
   duet: '#9d8cff',
   active: '#ff7a9c',
-  text: '#7589a3',
+  ink: '#07150f',
+  text: '#b9c7da',
 };
 
 /** Time the pulse takes to travel to the next note (ms). */
 const PULSE_MS = 170;
+/** Smallest width of a one-unit note, so 24 px dots stay clear of each other. */
+const MIN_UNIT = 28;
+const DOT_R = 12;
+const PAD_LEFT = 38;
+const PAD_RIGHT = 18;
+const PAD_Y = 28;
 
 function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,47 +63,90 @@ export function PianoRoll({
   sequence,
   currentStep,
   partner,
-  partnerStep,
+  partnerStep = null,
   onAudition,
   sargam = false,
 }: PianoRollProps): React.JSX.Element {
   const t = useT();
-  const placeholder = t('circuit.placeholder');
+  const helpId = useId();
+  const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stepRef = useRef(currentStep);
-  const partnerStepRef = useRef(partnerStep ?? null);
   const redrawRef = useRef<() => void>(() => {});
-  const prevActive = useRef<number | null>(null);
-  const transStart = useRef(0);
+  const pulseRef = useRef<{ from: number | null; to: number | null; start: number }>({
+    from: null,
+    to: null,
+    start: 0,
+  });
   const conductingRef = useRef(false);
   const nodeRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [focusIndex, setFocusIndex] = useState(0);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [scroll, setScroll] = useState(0);
 
-  const interactiveNotes = useMemo(() => {
-    const lead = notesOf(sequence);
-    const duet = partner ? notesOf(partner) : [];
-    const all = [...lead, ...duet];
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = (): void => setSize({ w: stage.clientWidth, h: stage.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, []);
+
+  /** Every dot in content coordinates; the window is applied when drawing. */
+  const layout = useMemo(() => {
+    const all = [...notesOf(sequence), ...(partner ? notesOf(partner) : [])];
     const totalUnits = Math.max(sequence.totalUnits, partner?.totalUnits ?? 0);
-    if (lead.length === 0 || all.length === 0 || totalUnits === 0) return [];
-    const midis = all.map((note) => note.midi);
+    if (all.length === 0 || totalUnits === 0 || size.w === 0) return null;
+    const midis = all.map((n) => n.midi);
     const lo = Math.min(...midis) - 1;
     const hi = Math.max(...midis) + 1;
-    const span = Math.max(1, hi - lo);
-    return sequence.steps.flatMap((step, stepIndex) =>
-      step.kind === 'note'
-        ? [
-            {
-              note: step,
-              stepIndex,
-              left: 5.5 + ((step.startUnit + step.units * 0.5) / totalUnits) * 89,
-              top: 8 + ((hi - step.midi) / span) * 85,
-            },
-          ]
-        : [],
-    );
-  }, [sequence, partner]);
+    const unit = Math.max(MIN_UNIT, (size.w - PAD_LEFT - PAD_RIGHT) / totalUnits);
+    const yOf = (midi: number): number =>
+      PAD_Y + ((hi - midi) / Math.max(1, hi - lo)) * (size.h - PAD_Y * 2);
+    const dots = (seq: Sequence): Dot[] =>
+      seq.steps.flatMap((step, stepIndex) =>
+        step.kind === 'note'
+          ? [
+              {
+                note: step,
+                stepIndex,
+                x: PAD_LEFT + (step.startUnit + step.units / 2) * unit,
+                y: yOf(step.midi),
+              },
+            ]
+          : [],
+      );
+    return {
+      lead: dots(sequence),
+      duet: partner ? dots(partner) : [],
+      lo,
+      hi,
+      yOf,
+      hitWidth: Math.min(44, unit),
+      contentWidth: PAD_LEFT + totalUnits * unit + PAD_RIGHT,
+    };
+  }, [sequence, partner, size]);
 
-  const safeFocusIndex = Math.min(focusIndex, Math.max(0, interactiveNotes.length - 1));
+  const maxOffset = Math.max(0, Math.ceil((layout?.contentWidth ?? 0) - size.w));
+  const pageBy = Math.max(MIN_UNIT, (size.w - PAD_LEFT - PAD_RIGHT) * 0.8);
+  const clamp = (x: number): number => Math.min(maxOffset, Math.max(0, x));
+  const inWindow = (x: number, offset: number): boolean =>
+    x >= offset + PAD_LEFT - DOT_R && x <= offset + size.w - DOT_R;
+
+  // Follow the tune, but only when it leaves the part the person chose to look at.
+  const manual = clamp(scroll);
+  const playingDot =
+    layout?.lead.find((d) => d.stepIndex === currentStep) ??
+    layout?.duet.find((d) => d.stepIndex === partnerStep);
+  const offset =
+    playingDot && !inWindow(playingDot.x, manual)
+      ? clamp(Math.floor((playingDot.x - PAD_LEFT) / pageBy) * pageBy)
+      : manual;
+
+  const lead = layout?.lead ?? [];
+  const visible = lead.map((d) => inWindow(d.x, offset));
+  const tabIndexAt = visible[focusIndex] ? focusIndex : visible.indexOf(true);
 
   useEffect(() => {
     const finishConducting = (): void => {
@@ -112,194 +161,110 @@ export function PianoRoll({
   }, []);
 
   useEffect(() => {
-    if (stepRef.current !== currentStep) {
-      prevActive.current = stepRef.current;
-      transStart.current = performance.now();
-      stepRef.current = currentStep;
-      redrawRef.current();
-    }
+    if (pulseRef.current.to === currentStep) return;
+    pulseRef.current = { from: pulseRef.current.to, to: currentStep, start: performance.now() };
   }, [currentStep]);
 
   useEffect(() => {
-    partnerStepRef.current = partnerStep ?? null;
-    redrawRef.current();
-  }, [partnerStep]);
-
-  useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
     const reduced = prefersReducedMotion();
+    const { w, h } = size;
 
-    const layout = (): {
-      v1: Node[];
-      v2: Node[];
-      w: number;
-      h: number;
-      lo: number;
-      hi: number;
-    } => {
+    const line = (
+      dots: readonly Dot[],
+      style: (a: Dot, b: Dot) => string | CanvasGradient,
+    ): void => {
+      for (let i = 1; i < dots.length; i++) {
+        const a = dots[i - 1]!;
+        const b = dots[i]!;
+        ctx.strokeStyle = style(a, b);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    };
+
+    const draw = (now: number): void => {
       const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 900;
-      const h = canvas.clientHeight || 260;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const lead = notesOf(sequence);
-      const duet = partner ? notesOf(partner) : [];
-      const all = [...lead, ...duet];
-      const totalUnits = Math.max(sequence.totalUnits, partner?.totalUnits ?? 0);
-      if (all.length === 0 || totalUnits === 0) return { v1: [], v2: [], w, h, lo: 60, hi: 72 };
-
-      const midis = all.map((n) => n.midi);
-      const lo = Math.min(...midis) - 1;
-      const hi = Math.max(...midis) + 1;
-      const span = Math.max(1, hi - lo);
-      const padX = w * 0.055;
-      const padTop = h * 0.08;
-      const plotW = w * 0.89;
-      const plotH = h * 0.85;
-
-      const place = (n: NoteStep, vowelR: number, dimR: number, stepIndex?: number): Node => ({
-        stepIndex,
-        x: padX + (n.startUnit / totalUnits) * plotW + (n.units / totalUnits) * plotW * 0.5,
-        y: padTop + ((hi - n.midi) / span) * plotH,
-        r: n.units >= 2 ? vowelR : dimR,
-        midi: n.midi,
-      });
-
-      const v1: Node[] = [];
-      sequence.steps.forEach((s, i) => {
-        if (s.kind === 'note') v1.push(place(s, 7, 5.5, i));
-      });
-      const v2: Node[] = [];
-      partner?.steps.forEach((s, i) => {
-        if (s.kind === 'note') v2.push(place(s, 6.5, 5, i));
-      });
-      return { v1, v2, w, h, lo, hi };
-    };
-
-    const draw = (now: number): void => {
-      const { v1, v2, w, h, lo, hi } = layout();
-
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, C.bg1);
-      bg.addColorStop(1, C.bg0);
-      ctx.fillStyle = bg;
+      ctx.fillStyle = C.bg;
       ctx.fillRect(0, 0, w, h);
+      if (!layout) return;
 
-      if (v1.length === 0 && v2.length === 0) {
-        ctx.fillStyle = C.text;
-        ctx.font = '14px Inter, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(placeholder, w / 2, h / 2);
-        ctx.textAlign = 'left';
-        return;
-      }
-
-      // Pitch grid — octave lines (C, or Sa in sargam), labelled in mono.
-      const span = Math.max(1, hi - lo);
-      const padTop = h * 0.08;
-      const plotH = h * 0.85;
-      ctx.font = '10px "JetBrains Mono", monospace';
+      // Octave lines (C, or Sa in sargam).
+      ctx.font = '14px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
       ctx.lineWidth = 1;
       const pc = sargam ? ((sequence.root % 12) + 12) % 12 : 0;
-      for (let m = Math.ceil((lo - pc) / 12) * 12 + pc; m <= hi; m += 12) {
-        const y = padTop + ((hi - m) / span) * plotH;
-        ctx.strokeStyle = C.gridC;
+      for (let m = Math.ceil((layout.lo - pc) / 12) * 12 + pc; m <= layout.hi; m += 12) {
+        const y = layout.yOf(m);
+        ctx.strokeStyle = C.grid;
         ctx.setLineDash([2, 5]);
         ctx.beginPath();
-        ctx.moveTo(20, y);
-        ctx.lineTo(w - 20, y);
+        ctx.moveTo(8, y);
+        ctx.lineTo(w - 8, y);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = C.text;
-        ctx.fillText(sargam ? sargamLabel(m, sequence.root) : noteLabel(m), 4, y - 3);
+        ctx.fillText(sargam ? sargamLabel(m, sequence.root) : noteLabel(m), 6, y - 5);
       }
 
-      // Duet voice: a clearly-visible violet line + glowing nodes (the partner melody).
-      if (v2.length > 0) {
-        ctx.strokeStyle = C.duet;
-        ctx.globalAlpha = 0.55;
-        ctx.lineWidth = 2.2;
-        ctx.setLineDash([6, 5]);
+      ctx.save();
+      ctx.translate(-offset, 0);
+
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      line(layout.duet, () => C.duet);
+      ctx.setLineDash([]);
+      for (const d of layout.duet) {
+        const active = d.stepIndex === partnerStep;
         ctx.beginPath();
-        v2.forEach((n, i) => {
-          if (i === 0) ctx.moveTo(n.x, n.y);
-          else ctx.lineTo(n.x, n.y);
-        });
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 1;
-        for (const n of v2) {
-          const isActive = n.stepIndex === partnerStepRef.current;
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, isActive ? n.r + 3 : n.r, 0, Math.PI * 2);
-          ctx.fillStyle = isActive ? '#c9bdff' : C.duet;
-          ctx.shadowColor = C.duet;
-          ctx.shadowBlur = isActive ? 22 : 10;
-          ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-          ctx.stroke();
-        }
+        ctx.arc(d.x, d.y, active ? 10 : 7, 0, Math.PI * 2);
+        ctx.fillStyle = active ? '#d9d1ff' : C.duet;
+        ctx.fill();
       }
 
-      // Lead voice: teal signal traces.
-      for (let i = 1; i < v1.length; i++) {
-        const a = v1[i - 1]!;
-        const b = v1[i]!;
+      ctx.lineWidth = 2.5;
+      line(layout.lead, (a, b) => {
         const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
         g.addColorStop(0, C.trace);
         g.addColorStop(1, C.trace2);
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 1.6;
-        ctx.globalAlpha = 0.55;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-
-      const activeIdx = v1.findIndex((n) => n.stepIndex === stepRef.current);
-
-      v1.forEach((n, i) => {
-        const isActive = i === activeIdx;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, isActive ? n.r + 2.5 : n.r, 0, Math.PI * 2);
-        ctx.fillStyle = isActive ? C.active : i % 2 === 0 ? C.node : C.nodeDim;
-        if (isActive) {
-          ctx.shadowColor = C.active;
-          ctx.shadowBlur = 22;
-        }
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-        ctx.stroke();
+        return g;
       });
 
-      // Traveling pulse along the lead.
-      if (!reduced && activeIdx >= 0) {
-        const prevIdx = v1.findIndex((n) => n.stepIndex === prevActive.current);
-        const from = prevIdx >= 0 ? v1[prevIdx]! : v1[Math.max(0, activeIdx - 1)]!;
-        const to = v1[activeIdx]!;
-        const t = Math.min(1, (now - transStart.current) / PULSE_MS);
-        const e = 1 - Math.pow(1 - t, 3);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const d of layout.lead) {
+        const active = d.stepIndex === currentStep;
         ctx.beginPath();
-        ctx.arc(from.x + (to.x - from.x) * e, from.y + (to.y - from.y) * e, 3.4, 0, Math.PI * 2);
-        ctx.fillStyle = '#eaf6ff';
-        ctx.shadowColor = C.trace;
-        ctx.shadowBlur = 16;
+        ctx.arc(d.x, d.y, active ? DOT_R + 3 : DOT_R, 0, Math.PI * 2);
+        ctx.fillStyle = active ? C.active : C.node;
         ctx.fill();
-        ctx.shadowBlur = 0;
+        ctx.fillStyle = C.ink;
+        ctx.font = `600 ${active ? 16 : 14}px Fredoka, system-ui, sans-serif`;
+        ctx.fillText(d.note.char, d.x, d.y + 1);
       }
+
+      const { from, to, start } = pulseRef.current;
+      const b = layout.lead.find((d) => d.stepIndex === to);
+      const a = layout.lead.find((d) => d.stepIndex === from);
+      const progress = (now - start) / PULSE_MS;
+      if (!reduced && a && b && progress < 1) {
+        const e = 1 - Math.pow(1 - progress, 3);
+        ctx.beginPath();
+        ctx.arc(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#eaf6ff';
+        ctx.fill();
+      }
+      ctx.restore();
     };
 
     // Draw only when something changes. Redrawing every frame kept a phone's CPU core busy and
@@ -307,31 +272,39 @@ export function PianoRoll({
     let frame: number | null = null;
     const loop = (now: number): void => {
       draw(now);
-      const moving = !reduced && now - transStart.current < PULSE_MS;
+      const moving = !reduced && now - pulseRef.current.start < PULSE_MS;
       frame = moving ? requestAnimationFrame(loop) : null;
     };
-    const redraw = (): void => {
+    redrawRef.current = () => {
       frame ??= requestAnimationFrame(loop);
     };
-    redrawRef.current = redraw;
-    redraw();
-    // The labels use web fonts, which may arrive after the first draw.
+    redrawRef.current();
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [layout, size, offset, currentStep, partnerStep, sargam, sequence.root]);
+
+  // The labels use web fonts, which may arrive after the first draw.
+  useEffect(() => {
     let mounted = true;
     void document.fonts?.ready.then(() => {
-      if (mounted) redraw();
+      if (mounted) redrawRef.current();
     });
-
-    const ro = new ResizeObserver(() => draw(performance.now()));
-    ro.observe(canvas);
-
     return () => {
       mounted = false;
-      if (frame !== null) cancelAnimationFrame(frame);
-      ro.disconnect();
     };
-  }, [sequence, partner, sargam, placeholder]);
+  }, []);
 
-  const noteN = notesOf(sequence).length + (partner ? notesOf(partner).length : 0);
+  const moveFocus = (index: number): void => {
+    const next = Math.min(lead.length - 1, Math.max(0, index));
+    const { x } = lead[next]!;
+    flushSync(() => {
+      setFocusIndex(next);
+      if (!inWindow(x, offset)) setScroll(clamp(x - size.w / 2));
+    });
+    nodeRefs.current[next]?.focus({ preventScroll: true });
+  };
+
   return (
     <div
       className="circuit"
@@ -339,22 +312,23 @@ export function PianoRoll({
       aria-label={t('circuit.aria', {
         text: sequence.text || t('circuit.empty'),
         partner: partner?.text ? t('circuit.ariaPartner', { text: partner.text }) : '',
-        n: noteN,
+        n: lead.length + (layout?.duet.length ?? 0),
       })}
-      aria-describedby="circuit-summary"
+      aria-describedby={helpId}
     >
-      <div className="circuit-stage">
+      <div ref={stageRef} className="circuit-stage">
         <canvas ref={canvasRef} className="piano-roll" aria-hidden="true" />
-        {interactiveNotes.map(({ note, stepIndex, left, top }, index) => (
+        {lead.map(({ note, stepIndex, x, y }, index) => (
           <button
             key={`${stepIndex}-${note.midi}`}
             ref={(element) => {
               nodeRefs.current[index] = element;
             }}
             type="button"
-            className={`circuit-node${stepIndex === currentStep ? ' is-active' : ''}`}
-            style={{ left: `${left}%`, top: `${top}%` }}
-            tabIndex={index === safeFocusIndex ? 0 : -1}
+            className="circuit-node"
+            hidden={!visible[index]}
+            style={{ left: x - offset, top: y, width: layout?.hitWidth }}
+            tabIndex={index === tabIndexAt ? 0 : -1}
             aria-label={t('circuit.hear', {
               char: note.char,
               source: note.source ? ` (${note.source})` : '',
@@ -364,38 +338,58 @@ export function PianoRoll({
             onFocus={() => setFocusIndex(index)}
             onPointerDown={(event) => {
               if (event.button !== 0) return;
+              // Touch captures the pointer for the first dot; let go so a sweep reaches the rest.
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
               conductingRef.current = true;
-              onAudition?.(stepIndex, note);
+              onAudition(stepIndex, note);
             }}
             onPointerEnter={() => {
-              if (conductingRef.current) onAudition?.(stepIndex, note);
+              if (conductingRef.current) onAudition(stepIndex, note);
             }}
             onClick={(event) => {
               // Keyboard-generated clicks have detail 0; pointer audition happens on pointerdown.
-              if (event.detail === 0) onAudition?.(stepIndex, note);
+              if (event.detail === 0) onAudition(stepIndex, note);
             }}
             onKeyDown={(event) => {
               let next: number;
               if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = index + 1;
               else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = index - 1;
               else if (event.key === 'Home') next = 0;
-              else if (event.key === 'End') next = interactiveNotes.length - 1;
+              else if (event.key === 'End') next = lead.length - 1;
               else return;
               event.preventDefault();
-              const bounded = Math.min(interactiveNotes.length - 1, Math.max(0, next));
-              setFocusIndex(bounded);
-              nodeRefs.current[bounded]?.focus();
+              moveFocus(next);
             }}
-          >
-            <span aria-hidden="true">{note.char}</span>
-          </button>
+          />
         ))}
       </div>
-      <div className="circuit-caption">
-        <p id="circuit-summary">
-          <strong>{noteN ? t('circuit.nodes', { n: noteN }) : t('circuit.waiting')}</strong>
-          <span>{noteN ? t('circuit.help') : t('circuit.helpEmpty')}</span>
+      <div className="circuit-foot">
+        <p id={helpId} className="hint">
+          {t('circuit.help')}
         </p>
+        {maxOffset > 0 && (
+          <div className="circuit-pager">
+            {(['earlier', 'later'] as const).map((way) => {
+              const atEnd = way === 'earlier' ? offset <= 0 : offset >= maxOffset;
+              return (
+                <button
+                  key={way}
+                  type="button"
+                  className="btn icon-btn"
+                  aria-label={t(`circuit.${way}`)}
+                  aria-disabled={atEnd}
+                  onClick={() => {
+                    if (!atEnd) setScroll(clamp(offset + (way === 'later' ? pageBy : -pageBy)));
+                  }}
+                >
+                  <Icon name={way} />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

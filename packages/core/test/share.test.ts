@@ -336,4 +336,15 @@ describe('gift links (LOOP 19)', () => {
     const long = decodeTunePath(`/t/Priya/~msg=${encodeURIComponent(` ${'x'.repeat(200)}`)}`)!;
     expect(long.message).toBe('x'.repeat(79));
   });
+
+  it('never leaves half an emoji where a length limit cuts the text', () => {
+    const name = `${'a'.repeat(119)}😀 more`;
+    const tune = decodeTunePath(
+      `/t/${encodeURIComponent(name)}/~msg=${encodeURIComponent(`${'x'.repeat(79)}😀`)}`,
+    )!;
+    expect(tune.text).toBe('a'.repeat(119));
+    expect(tune.message).toBe('x'.repeat(79));
+    expect(() => encodeTunePath({ ...tune, text: name.slice(0, 120) })).not.toThrow();
+    expect(decodeTunePath(`/t/${encodeURIComponent('Asha 😀')}`)!.text).toBe('Asha 😀');
+  });
 });

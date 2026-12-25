@@ -10,7 +10,7 @@ test.describe('My tunes & compare names (LOOP 21)', () => {
 
     const save = page.getByRole('button', { name: /Save to My tunes/ });
     await save.click();
-    await expect(page.getByRole('button', { name: '♥ Saved' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Saved in My tunes' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -18,11 +18,15 @@ test.describe('My tunes & compare names (LOOP 21)', () => {
     await page.goto('/');
     const mine = page.getByRole('region', { name: 'My tunes' });
     await expect(mine.getByText('Ada Lovelace')).toBeVisible();
-    await expect(mine.getByText(/Raga Bhairav · Sitar · 76 bpm/)).toBeVisible();
+    await expect(mine.getByText(/Raga Bhairav, Sitar, 76 beats a minute/)).toBeVisible();
 
     await mine.getByRole('button', { name: 'Open Ada Lovelace' }).click();
     await expect(page.getByLabel('Name or sentence')).toHaveValue('Ada Lovelace');
-    await expect(page.getByText('Vibe · Raga dawn', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Raga dawn' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
 
     await mine.getByRole('button', { name: 'Remove Ada Lovelace' }).click();
     await expect(page.getByRole('region', { name: 'My tunes' })).toHaveCount(0);
@@ -43,7 +47,7 @@ test.describe('My tunes & compare names (LOOP 21)', () => {
 
   test('compares names in turn and can adopt one', async ({ page }) => {
     await page.goto('/');
-    await page.getByText('Compare names').click();
+    await page.getByRole('link', { name: 'Compare names' }).click();
     await page.getByLabel('Name 1 to compare').fill('Aarav');
     await page.getByLabel('Name 2 to compare').fill('Vihaan');
     await page.getByLabel('Name 3 to compare').fill('आरव');
@@ -61,5 +65,7 @@ test.describe('My tunes & compare names (LOOP 21)', () => {
 
     await page.getByRole('button', { name: 'Use Vihaan' }).click();
     await expect(page.getByLabel('Name or sentence')).toHaveValue('Vihaan');
+    await expect(page.getByLabel('Name or sentence')).toBeFocused();
+    await expect(page.getByRole('status')).toHaveText('Vihaan is in the name box.');
   });
 });

@@ -34,7 +34,7 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
     await page.getByLabel('Name or sentence').fill('Ada');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await page.getByRole('button', { name: 'Ringtone guide' }).click();
+    await page.getByRole('button', { name: 'How to set it' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.evaluate(async (element) => {
@@ -72,15 +72,20 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
     const landing = page.getByRole('region', { name: 'Shared tune' });
     await expect(landing).toBeVisible();
     await expect(landing).toContainText('Ada × Grace');
-    const playIt = landing.getByRole('button', { name: 'Play it' });
+    const playIt = landing.getByRole('button', { name: 'Play', exact: true });
     await expect(playIt).toBeFocused();
 
     await expectNoWcagViolations(page);
 
-    // One tap plays and dismisses the landing.
+    // One tap plays; the greeting stays, and the next steps appear once the tune has been heard.
     await playIt.click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
-    await expect(landing).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    await expect(landing).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Make one with your name' })).toBeHidden();
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await expect(landing.getByRole('button', { name: 'Replay' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Make one with your name' })).toBeVisible();
+    await expectNoWcagViolations(page);
   });
 
   test('keyboard: follows the real tab order and shows focus before triggering Play', async ({
@@ -88,13 +93,20 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
   }) => {
     await page.goto('/');
     const input = page.getByRole('textbox', { name: 'Name or sentence' });
-    const play = page.getByRole('button', { name: 'Play' });
+    const play = page.getByRole('button', { name: 'Play', exact: true });
 
-    await page.keyboard.press('Tab');
-    await expect(input).toBeFocused();
+    await expect(input).toBeVisible();
+    for (const target of [
+      page.getByRole('link', { name: 'Compare names' }),
+      page.getByRole('button', { name: 'English' }),
+      page.getByRole('button', { name: 'हिन्दी' }),
+      input,
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(target).toBeFocused();
+    }
     await input.fill('Ada');
-    const inputShadow = await input.evaluate((element) => getComputedStyle(element).boxShadow);
-    expect(inputShadow).not.toBe('none');
+    expect(await input.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
 
     await page.keyboard.press('Tab');
     await expect(play).toBeFocused();
@@ -106,7 +118,7 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
     expect(Number.parseFloat(focusRing.width)).toBeGreaterThanOrEqual(3);
 
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   });
 
   test('playback failure is announced, resets cleanly, and can be retried', async ({ page }) => {
@@ -129,16 +141,16 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
     await page.goto('/');
     await page.getByRole('textbox', { name: 'Name or sentence' }).fill('Ada');
 
-    await page.getByRole('button', { name: 'Play' }).click();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
     const error = page.getByRole('alert');
     await expect(error).toContainText('Check that this tab is allowed to play sound');
-    await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled();
-    await expect(page.getByRole('button', { name: 'Stop' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
     await expect(page.locator('.glyph.active')).toHaveCount(0);
     await expectNoWcagViolations(page);
 
-    await page.getByRole('button', { name: 'Play' }).click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect(error).toHaveCount(0);
   });
 

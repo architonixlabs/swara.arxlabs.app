@@ -88,7 +88,9 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
 - `video/recordVideo.ts` — portrait MP4/WebM via `MediaRecorder` over the offline render
   (ADR-0008). `viz/keepsake.ts` — A4 keepsake with staff, sargam and QR (ADR-0010).
 - `viz/portrait.ts` — paints the sound portrait on screen and into its PNG, GIF and video;
-  `components/SoundPortrait.tsx` — the panel (ADR-0012).
+  `components/SoundPortrait.tsx` — the live flower (ADR-0012).
+- `components/Stage.tsx` (flower + letters) and `components/SendPanel.tsx` (send and every save) make up
+  the page with `App.tsx`, which also holds the view for people opening a shared link (ADR-0013).
 - `state/library.ts` — device-local "My tunes". `components/Embed.tsx` — `/embed/t/…` player
   (ADR-0009). `i18n/` — typed English/Hindi dictionary (ADR-0011).
 
@@ -101,7 +103,8 @@ and `vite build` produces `apps/web/dist` → `apps/og` compiles. Native shells 
 - **Unit/service**: 190 Vitest core tests plus 8 dependency-free Node tests for the OG service.
 - **Golden** (Vitest): fixed input/settings → exact MIDI/duration arrays; byte-exact encoders.
 - **E2E** (Playwright): smoke, export (≤1-LSB render determinism, WAV duration, MP3 sync,
-  ringtone length), share deep-link, ringtone guide, and an axe a11y + perf scan.
+  ringtone length), share deep-link, ringtone guide, the redesign's release checks, and an axe a11y +
+  perf scan.
 - **CI** runs audit + format + typecheck + lint + test + web/OG build + e2e, Android debug compile,
   and Tauri `cargo check` on every push; tags cut credential-enabled artifacts.
 

@@ -1,43 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  decodeShareHash,
-  decodeTunePath,
-  romanizeIndic,
-  findOccasion,
-  buildSequence,
-  KEY_ROOTS,
-  type NoteStep,
-} from '@swara/core';
-import {
-  useStore,
-  selectSequence,
-  selectPartnerSequence,
-  selectScore,
-  selectShareTarget,
-} from './state/store.js';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { findOccasion, buildSequence, KEY_ROOTS, type NoteStep } from '@swara/core';
+import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
+import { CLASSIC } from './state/presets.js';
 import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
-import { SoundPortrait } from './components/SoundPortrait.js';
-import { ExportPanel } from './components/ExportPanel.js';
 import { HowItWorks } from './components/HowItWorks.js';
+import { Icon } from './components/Icon.js';
+import { MiniBar } from './components/MiniBar.js';
 import { Presets } from './components/Presets.js';
-import { ShareBar } from './components/ShareBar.js';
-import { Ribbon } from './components/Ribbon.js';
 import { NoteNames } from './components/NoteNames.js';
-import { GiftPanel } from './components/GiftPanel.js';
 import { MyTunes } from './components/MyTunes.js';
 import { CompareNames } from './components/CompareNames.js';
-import { Toast } from './components/Toast.js';
-import { useShareSync } from './hooks/useShareSync.js';
+import { SendPanel } from './components/SendPanel.js';
+import { Stage } from './components/Stage.js';
+import { StatusLine } from './components/StatusLine.js';
+import { arrivedFromLink, useShareSync } from './hooks/useShareSync.js';
 import { getPlatform, haptic } from './platform/index.js';
-import { useT, richText, LANGS, LANG_LABELS } from './i18n/index.js';
+import { useT, LANGS, LANG_LABELS } from './i18n/index.js';
 import './styles/app.css';
 
 interface Counts {
   visits: number;
   plays: number;
 }
+
+/** Dragging a slider or holding an arrow key should restart the tune once, not at every step. */
+const PACE_DEBOUNCE_MS = 250;
 
 /** Fire an anonymous counter beacon (no cookies/IDs); update the displayed totals from the reply. */
 function beacon(path: string, set: (c: Counts) => void): void {
@@ -53,10 +43,30 @@ function beacon(path: string, set: (c: Counts) => void): void {
     });
 }
 
-function sensoryMotionAllowed(): boolean {
+function motionAllowed(): boolean {
   return (
     typeof matchMedia !== 'function' || !matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+}
+
+const isTextField = (el: Element | null): boolean =>
+  el instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'button'].includes(el.type);
+
+/** Pin the flower column only while all of it fits in the window, so every button stays reachable. */
+function usePinWhenItFits(): (element: HTMLElement | null) => (() => void) | undefined {
+  return useCallback((element) => {
+    if (!element) return undefined;
+    const update = (): void => {
+      element.classList.toggle('is-pinned', element.offsetHeight + 32 <= window.innerHeight);
+    };
+    const ro = new ResizeObserver(update);
+    ro.observe(element);
+    window.addEventListener('resize', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, []);
 }
 
 export function App(): React.JSX.Element {
@@ -66,28 +76,29 @@ export function App(): React.JSX.Element {
   const [playbackPosition] = useState(() => () => engine.position());
   const [starting, setStarting] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
-  const [heardTune, setHeardTune] = useState(false);
-  const [completedTune, setCompletedTune] = useState(false);
+  const [needText, setNeedText] = useState(false);
+  /** Opened from someone's link: show their tune first, and the rest of Swara afterwards. */
+  const [recipient, setRecipient] = useState(arrivedFromLink);
+  /** The recipient has heard (or stopped) the tune, so it is their turn. */
+  const [heard, setHeard] = useState(false);
+  /** The next steps are on offer: after the tune, its first pass if it loops, or if sound failed. */
+  const [nextShown, setNextShown] = useState(false);
+  const [playVisible, setPlayVisible] = useState(true);
+  const [typing, setTyping] = useState(false);
+  const [comparing, setComparing] = useState<string | null>(null);
   const playbackRequestRef = useRef(0);
   const startingRef = useRef(false);
   const auditionResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const partnerInputRef = useRef<HTMLInputElement>(null);
-  useShareSync();
+  const textRef = useRef<HTMLInputElement>(null);
+  const partnerRef = useRef<HTMLInputElement>(null);
+  const playRef = useRef<HTMLButtonElement>(null);
+  const surpriseRef = useRef<HTMLButtonElement>(null);
+  const soundTitleRef = useRef<HTMLHeadingElement>(null);
+  const compareRef = useRef<HTMLElement>(null);
+  const pinRef = usePinWhenItFits();
+  useShareSync(!recipient);
 
-  // Arriving from a shared link → greet with a one-tap Play (autoplay-with-sound needs a gesture,
-  // so we foreground Play rather than auto-starting). Read the URL once, before the share-sync
-  // effect rewrites the query.
-  const [showShareLanding, setShowShareLanding] = useState(() =>
-    typeof window !== 'undefined'
-      ? Boolean(decodeShareHash(window.location.href) ?? decodeTunePath(window.location.href))
-      : false,
-  );
-  const landingPlayRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (showShareLanding) landingPlayRef.current?.focus();
-  }, [showShareLanding]);
-
-  // Anonymous global tally (visits/plays) — count this visit once, show the running totals.
+  // Anonymous global tally (visits/plays): count this visit once, show the running totals.
   const [counts, setCounts] = useState<Counts | null>(null);
   const countedVisit = useRef(false);
   useEffect(() => {
@@ -107,9 +118,10 @@ export function App(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.partnerText, state.scale, state.key],
   );
-  const shareDisplay = state.partnerText.trim()
-    ? `${state.text} × ${state.partnerText}`
-    : state.text;
+  const hasNotes = sequence.steps.some((s) => s.kind === 'note');
+  const name = state.partnerText.trim()
+    ? `${state.text.trim()} × ${state.partnerText.trim()}`
+    : state.text.trim();
 
   useEffect(() => {
     return () => {
@@ -119,6 +131,52 @@ export function App(): React.JSX.Element {
       void engine.dispose();
     };
   }, [engine]);
+
+  // The small Play bar: shown while the main Play is out of sight and nobody is typing.
+  useEffect(() => {
+    const button = playRef.current;
+    if (!button) return;
+    const seen = new IntersectionObserver(([entry]) => {
+      setPlayVisible(entry?.isIntersecting ?? true);
+    });
+    seen.observe(button);
+    return () => seen.disconnect();
+  }, [recipient]);
+  useEffect(() => {
+    // Leaving a field by pressing a button: wait until the press is over, or the bar would slide
+    // in under the pointer and swallow the click.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let pressed = false;
+    const update = (): void => setTyping(isTextField(document.activeElement));
+    const updateSoon = (): void => {
+      clearTimeout(timer);
+      if (!pressed) timer = setTimeout(update, 60);
+    };
+    const onFocusIn = (): void => {
+      if (isTextField(document.activeElement)) update();
+      else updateSoon();
+    };
+    const press = (): void => {
+      pressed = true;
+    };
+    const release = (): void => {
+      pressed = false;
+      updateSoon();
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', updateSoon);
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', updateSoon);
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('pointerup', release, true);
+      document.removeEventListener('pointercancel', release, true);
+    };
+  }, []);
 
   const resetPlaybackState = (): void => {
     const current = useStore.getState();
@@ -131,6 +189,11 @@ export function App(): React.JSX.Element {
     playbackRequestRef.current += 1;
     startingRef.current = false;
     setStarting(false);
+    if (useStore.getState().playing) {
+      setHeard(true);
+      setNextShown(true);
+      state.announce('');
+    }
     engine.stop();
     resetPlaybackState();
   };
@@ -139,35 +202,43 @@ export function App(): React.JSX.Element {
   const compareResolveRef = useRef<((completed: boolean) => void) | null>(null);
   const endCompare = (completed: boolean): void => {
     const resolve = compareResolveRef.current;
+    if (!resolve) return;
     compareResolveRef.current = null;
-    resolve?.(completed);
+    setComparing(null);
+    resolve(completed);
   };
   const listenTo = (text: string): Promise<boolean> => {
     endCompare(false);
     stopPlayback();
+    setComparing(text);
+    state.announce(t('status.playing', { name: text }));
     const score = selectScore({ ...useStore.getState(), text, partnerText: '' });
     return new Promise<boolean>((resolve) => {
       compareResolveRef.current = resolve;
+      const finish = (completed: boolean): void => {
+        if (compareResolveRef.current === resolve) endCompare(completed);
+      };
       engine
-        .play(score, { onEnded: () => endCompare(true) })
+        .play(score, { onEnded: () => finish(true) })
         .then((started) => {
-          if (!started) endCompare(false);
+          if (!started) finish(false);
         })
-        .catch(() => endCompare(false));
+        .catch(() => finish(false));
     });
   };
   const stopCompare = (): void => {
+    if (compareResolveRef.current) engine.stop();
     endCompare(false);
-    engine.stop();
   };
 
-  const startPlayback = async (score: ReturnType<typeof selectScore>): Promise<void> => {
+  /** `deliberate`: the person pressed Play, as opposed to a restart after a change. */
+  const startPlayback = async (deliberate: boolean): Promise<void> => {
+    const score = selectScore(useStore.getState());
     endCompare(false);
     const request = ++playbackRequestRef.current;
     startingRef.current = true;
     setStarting(true);
     setPlaybackError(null);
-    setCompletedTune(false);
     engine.stop();
     const current = useStore.getState();
     current.setCurrentStep(null);
@@ -180,7 +251,7 @@ export function App(): React.JSX.Element {
           if (request !== playbackRequestRef.current) return;
           const latest = useStore.getState();
           latest.setCurrentStep(i);
-          if (i !== null && latest.haptics && sensoryMotionAllowed()) haptic();
+          if (i !== null && latest.haptics && motionAllowed()) haptic();
         },
         onPartnerStep: (i) => {
           if (request === playbackRequestRef.current) {
@@ -188,22 +259,31 @@ export function App(): React.JSX.Element {
           }
         },
         onEnded: () => {
-          if (request === playbackRequestRef.current) {
-            resetPlaybackState();
-            setCompletedTune(true);
-          }
+          if (request !== playbackRequestRef.current) return;
+          resetPlaybackState();
+          setHeard(true);
+          setNextShown(true);
+          state.announce(t(recipient ? 'status.finishedShared' : 'status.finished'));
         },
       });
 
       if (!started || request !== playbackRequestRef.current) return;
       useStore.getState().setPlaying(true);
-      setHeardTune(true);
-      beacon('/api/play', setCounts);
+      if (current.loop) {
+        setTimeout(() => {
+          if (request === playbackRequestRef.current) setNextShown(true);
+        }, score.durationSec * 1000);
+      }
+      if (deliberate) {
+        state.announce(t('status.playing', { name }));
+        beacon('/api/play', setCounts);
+      }
     } catch {
       if (request !== playbackRequestRef.current) return;
       engine.stop();
       resetPlaybackState();
       setPlaybackError(t('playback.error'));
+      setNextShown(true);
     } finally {
       if (request === playbackRequestRef.current) {
         startingRef.current = false;
@@ -212,22 +292,30 @@ export function App(): React.JSX.Element {
     }
   };
 
-  const onPlay = async (btn?: HTMLButtonElement): Promise<void> => {
-    if (state.playing) {
-      stopPlayback();
-      return;
-    }
+  const play = (): void => {
     if (startingRef.current) return;
-    const score = selectScore(useStore.getState());
-    if (score.events.length === 0) {
-      state.showToast(t('play.empty'));
+    if (!hasNotes) {
+      setPlaybackError(null);
+      setNeedText(true);
+      textRef.current?.focus();
       return;
     }
-    void btn;
-    await startPlayback(score);
+    void startPlayback(true);
+  };
+  /** Surprise me and Random name keep focus on their button, so say which words arrived. */
+  const newWords = (change: () => void): void => {
+    change();
+    setNeedText(false);
+    const { text, undo } = useStore.getState();
+    state.announce(undo?.kind === 'words' ? t('status.words', { name: text }) : text);
+  };
+  const togglePlay = (): void => {
+    if (state.playing) stopPlayback();
+    else play();
   };
 
   const onAudition = async (stepIndex: number, note: NoteStep): Promise<void> => {
+    endCompare(false);
     stopPlayback();
     setPlaybackError(null);
     state.setCurrentStep(stepIndex);
@@ -235,7 +323,7 @@ export function App(): React.JSX.Element {
     try {
       await engine.audition(note.midi, useStore.getState().instrument);
       auditionResetRef.current = setTimeout(() => {
-        useStore.getState().setCurrentStep(null);
+        if (!useStore.getState().playing) useStore.getState().setCurrentStep(null);
       }, 900);
     } catch {
       useStore.getState().setCurrentStep(null);
@@ -243,7 +331,7 @@ export function App(): React.JSX.Element {
     }
   };
 
-  /** Play-as-you-type: sound the newest note when the text grows by a keystroke. */
+  /** Typing sounds: play the newest note when the text grows by a keystroke. */
   const soundTyped = (prev: string, next: string): void => {
     if (!next.startsWith(prev) || next.length === prev.length) return;
     const { scale, key, instrument, haptics } = useStore.getState();
@@ -256,331 +344,415 @@ export function App(): React.JSX.Element {
     void engine.audition(note.midi, instrument, 0.22).catch(() => {});
   };
 
-  const focusPartner = (): void => {
-    setShowShareLanding(false);
-    requestAnimationFrame(() => {
-      partnerInputRef.current?.focus();
-      partnerInputRef.current?.select();
-    });
-  };
-
-  const remixAndPlay = (preset: string): void => {
-    state.applyPreset(preset);
-    requestAnimationFrame(() => void startPlayback(selectScore(useStore.getState())));
-  };
+  // Escape stops the music, wherever focus is.
+  const escapeRef = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    escapeRef.current = () => {
+      if (state.playing || startingRef.current) stopPlayback();
+      stopCompare();
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) {
+        return;
+      }
+      escapeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // Restart cleanly if a setting changes mid-play (incl. adding/editing the duet partner).
-  const settingsKey = `${state.text}|${state.partnerText}|${state.scale}|${state.key}|${state.instrument}|${state.tempo}|${state.swingPercent}|${state.chords}|${state.drums}|${state.harmony}|${state.structure}|${state.loop}`;
+  const tuneKey = `${state.text}|${state.partnerText}|${state.scale}|${state.key}|${state.instrument}|${state.chords}|${state.drums}|${state.harmony}|${state.structure}|${state.loop}`;
+  const paceKey = `${state.tempo}|${state.swingPercent}`;
+  const lastTuneKey = useRef(tuneKey);
   useEffect(() => {
-    if (!state.playing && !startingRef.current) return;
+    const onlyPace = lastTuneKey.current === tuneKey;
+    lastTuneKey.current = tuneKey;
+    if (!useStore.getState().playing && !startingRef.current) return;
     const request = playbackRequestRef.current;
-    void Promise.resolve().then(() => {
-      if (request !== playbackRequestRef.current) return;
-      const score = selectScore(useStore.getState());
-      if (score.events.length === 0) stopPlayback();
-      else void startPlayback(score);
-    });
+    const timer = setTimeout(
+      () => {
+        if (request !== playbackRequestRef.current) return;
+        if (!useStore.getState().playing && !startingRef.current) return;
+        if (selectScore(useStore.getState()).events.length === 0) stopPlayback();
+        else void startPlayback(false);
+      },
+      onlyPace ? PACE_DEBOUNCE_MS : 0,
+    );
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsKey]);
+  }, [tuneKey, paceKey]);
 
-  const noteCount = sequence.steps.filter((s) => s.kind === 'note').length;
-  const shareTarget = selectShareTarget(state);
-  const saved = state.library.some((t) => t.path === shareTarget);
-  const romanized = romanizeIndic(state.text);
-  const phonetic = romanized !== state.text ? romanized.trim() : '';
-  const tuneName = state.text.trim() || t('after.yourWords');
+  const goTo = (element: HTMLElement | null): void => {
+    element?.scrollIntoView({ block: 'start', behavior: motionAllowed() ? 'smooth' : 'auto' });
+    element?.focus({ preventScroll: true });
+  };
+  const toTop = (): void => {
+    window.scrollTo({ top: 0, behavior: motionAllowed() ? 'smooth' : 'auto' });
+    playRef.current?.focus({ preventScroll: true });
+  };
+  const leaveRecipientView = (focus: () => HTMLElement | null): void => {
+    state.announce('');
+    flushSync(() => setRecipient(false));
+    window.scrollTo(0, 0);
+    focus()?.focus();
+  };
 
-  return (
-    <main className="app">
-      {showShareLanding && state.text.trim() && (
-        <div className="share-landing" role="region" aria-label={t('landing.region')}>
-          <div className="share-landing-copy">
-            {state.occasion ? (
-              <p className="share-landing-title" data-testid="gift-title">
-                <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
-                <strong>{t(`occasionTitle.${state.occasion}`, { name: shareDisplay })}</strong>
-              </p>
-            ) : (
-              <p className="share-landing-title">
-                {richText(t('landing.shared'), { name: <strong>{shareDisplay}</strong> })}
-              </p>
-            )}
+  const playLabel = state.playing
+    ? t('play.stop')
+    : starting
+      ? t('play.starting')
+      : t(recipient && heard ? 'landing.replay' : 'play.play');
+  const playButton = (
+    <button
+      ref={playRef}
+      type="button"
+      autoFocus={recipient}
+      className={`btn play${state.playing ? ' is-playing' : ''}${recipient && heard ? ' is-replay' : ''}`}
+      aria-busy={starting}
+      aria-describedby={playbackError ? 'playback-error' : undefined}
+      onClick={togglePlay}
+    >
+      <Icon name={state.playing ? 'stop' : 'play'} size={18} />
+      <span>{playLabel}</span>
+    </button>
+  );
+  const errorLine = playbackError && (
+    <p id="playback-error" className="playback-error" role="alert">
+      {playbackError}
+    </p>
+  );
+
+  const hasTunes = state.library.length > 0;
+  const languages = (
+    <div className="lang-switch" role="group" aria-label={t('lang.group')}>
+      {LANGS.map((l) => (
+        <button
+          key={l}
+          type="button"
+          lang={l}
+          aria-label={LANG_LABELS[l]}
+          aria-pressed={state.lang === l}
+          onClick={() => state.setLang(l)}
+        >
+          {l === 'en' ? 'EN' : LANG_LABELS[l]}
+        </button>
+      ))}
+    </div>
+  );
+  const nav = !recipient && (
+    <nav className={`page-nav${hasTunes ? ' has-tunes' : ''}`} aria-label={t('nav.label')}>
+      <a
+        href="#compare-names"
+        onClick={(e) => {
+          e.preventDefault();
+          const summary = compareRef.current;
+          if (summary?.parentElement instanceof HTMLDetailsElement) {
+            summary.parentElement.open = true;
+          }
+          goTo(summary);
+        }}
+      >
+        {t('compare.summary')}
+      </a>
+      {hasTunes && (
+        <a
+          href="#my-tunes"
+          onClick={(e) => {
+            e.preventDefault();
+            goTo(document.getElementById('my-tunes-title'));
+          }}
+        >
+          {t('nav.tunes', { n: state.library.length })}
+        </a>
+      )}
+    </nav>
+  );
+  const header = (
+    <header className="brand">
+      <h1 className="wordmark" aria-label="Swara">
+        {'SWARA'.split('').map((c, i) => (
+          <span
+            key={i}
+            style={{ animationDelay: `${i * 60}ms`, backgroundPositionX: `${i * 25}%` }}
+          >
+            {c}
+          </span>
+        ))}
+      </h1>
+      {nav}
+      {languages}
+    </header>
+  );
+
+  if (recipient) {
+    return (
+      <div className="app is-recipient">
+        {header}
+        <main className="recipient">
+          <section className="greeting" aria-label={t('landing.region')}>
+            <h2 data-testid={state.occasion ? 'gift-title' : undefined}>
+              {state.occasion ? (
+                <>
+                  <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
+                  {t(`occasionTitle.${state.occasion}`, { name })}
+                </>
+              ) : (
+                t('landing.shared', { name })
+              )}
+            </h2>
             {state.message && (
-              <p className="share-landing-message" data-testid="gift-message">
+              <p className="greeting-message" data-testid="gift-message">
                 “{state.message}”
               </p>
             )}
-            <p className="share-landing-sub">{t('landing.sub')}</p>
-          </div>
-          <div className="share-landing-actions">
+            <div className="greeting-play">{playButton}</div>
+            {errorLine}
+          </section>
+          <Stage sequence={sequence} partner={partnerSeq} position={playbackPosition} />
+          {/* The space is kept from the start, so nothing moves when the tune ends. */}
+          <section
+            className={`your-turn${nextShown ? '' : ' is-waiting'}`}
+            aria-label={t('landing.next')}
+          >
             <button
-              ref={landingPlayRef}
-              autoFocus
               type="button"
-              className="btn play"
-              onClick={(e) => {
-                setShowShareLanding(false);
-                void onPlay(e.currentTarget);
+              className="btn send-btn"
+              onClick={() => {
+                stopPlayback();
+                state.hydrate({
+                  text: '',
+                  partnerText: '',
+                  occasion: null,
+                  message: '',
+                  loop: false,
+                });
+                state.applyPreset(CLASSIC);
+                leaveRecipientView(() => textRef.current);
               }}
             >
-              <span className="play-icon" aria-hidden="true">
-                ▶
-              </span>
-              {t('landing.play')}
+              {t('landing.mine')}
             </button>
-            <button type="button" className="btn ghost" onClick={focusPartner}>
-              {t('landing.addName')}
-            </button>
-            <button
-              type="button"
-              className="btn ghost"
-              aria-label={t('landing.dismiss')}
-              onClick={() => setShowShareLanding(false)}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
-
-      <header className="brand">
-        <div className="brand-row">
-          <h1 className="wordmark" aria-label="Swara">
-            {'SWARA'.split('').map((c, i) => (
-              <span key={i} style={{ animationDelay: `${i * 60}ms` }}>
-                {c}
-              </span>
-            ))}
-          </h1>
-          <p className="tagline">{t('brand.tagline')}</p>
-        </div>
-        <p className="thesis">
-          {richText(t('thesis.text'), {
-            em: <em>{t('thesis.em')}</em>,
-            pop: <span className="pop">{t('thesis.pop')}</span>,
-          })}
-        </p>
-      </header>
-
-      <span className="hairline" aria-hidden="true" />
-
-      <section className="instrument" aria-label={t('compose.region')}>
-        <div className="compose-heading">
-          <label htmlFor="text">{t('compose.label')}</label>
-        </div>
-        <div className="input-row">
-          <input
-            id="text"
-            type="text"
-            className="text-input"
-            aria-label={t('compose.input')}
-            placeholder={t('compose.placeholder')}
-            value={state.text}
-            maxLength={120}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (state.typingSound && !state.playing) soundTyped(state.text, next);
-              state.setText(next);
-              setHeardTune(false);
-              setCompletedTune(false);
-            }}
-          />
-          <button
-            type="button"
-            className={`btn play${state.playing ? ' is-playing' : ''}`}
-            disabled={starting && !state.playing}
-            aria-busy={starting && !state.playing}
-            aria-describedby={playbackError ? 'playback-error' : undefined}
-            onClick={(e) => void onPlay(e.currentTarget)}
-          >
-            <span className="play-icon" aria-hidden="true">
-              {state.playing ? '■' : '▶'}
-            </span>
-            {state.playing ? t('play.stop') : starting ? t('play.starting') : t('play.play')}
-          </button>
-        </div>
-        {phonetic && (
-          <p className="phonetic-hint" data-testid="phonetic-hint">
-            {richText(t('phonetic.hint'), { spelling: <span className="mono">“{phonetic}”</span> })}
-          </p>
-        )}
-        <div className="quick-start">
-          <button
-            type="button"
-            className="example-button"
-            aria-pressed={state.typingSound}
-            title={t('typing.title')}
-            onClick={() => state.setTypingSound(!state.typingSound)}
-          >
-            {t('typing.button')}
-            {state.typingSound ? t('typing.on') : ''}
-          </button>
-          <span>{t('spark.prompt')}</span>
-          <button
-            type="button"
-            className="example-button"
-            onClick={() => {
-              state.setText('Moonlight spills across the quiet sea');
-              state.applyPreset('Moonlit');
-              setHeardTune(false);
-              setCompletedTune(false);
-            }}
-          >
-            {t('spark.try')}
-          </button>
-        </div>
-
-        {playbackError && (
-          <p id="playback-error" className="playback-error" role="alert">
-            {playbackError}
-          </p>
-        )}
-
-        <div className="vibe-stage" aria-label={t('vibe.region')}>
-          <p>
-            <strong>{t('vibe.title')}</strong>
-            <span>{t('vibe.sub')}</span>
-          </p>
-          <Presets />
-        </div>
-
-        <div className="duet-row">
-          <label htmlFor="partner" className="visually-hidden">
-            {t('duet.label')}
-          </label>
-          <input
-            ref={partnerInputRef}
-            id="partner"
-            type="text"
-            className="text-input duet-input"
-            placeholder={t('duet.placeholder')}
-            value={state.partnerText}
-            maxLength={120}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(e) => {
-              state.setPartnerText(e.target.value);
-              setCompletedTune(false);
-            }}
-          />
-        </div>
-
-        <Ribbon sequence={sequence} currentStep={state.currentStep} />
-        {partnerSeq && (
-          <Ribbon sequence={partnerSeq} currentStep={state.currentPartnerStep} variant="duet" />
-        )}
-        {state.notation !== 'off' && (
-          <NoteNames
-            sequence={sequence}
-            currentStep={state.currentStep}
-            notation={state.notation}
-          />
-        )}
-        <PianoRoll
-          sequence={sequence}
-          currentStep={state.currentStep}
-          partner={partnerSeq}
-          partnerStep={state.currentPartnerStep}
-          onAudition={(stepIndex, note) => void onAudition(stepIndex, note)}
-          sargam={state.notation === 'sargam'}
-        />
-
-        <div className="actions">
-          <button type="button" className="btn ghost" onClick={() => state.surprise()}>
-            {t('actions.surprise')}
-          </button>
-          <button type="button" className="btn ghost" onClick={() => state.randomName()}>
-            {t('actions.random')}
-          </button>
-          <span className="meta mono">
-            {t('actions.meta', { notes: noteCount, bpm: state.tempo })}
-          </span>
-        </div>
-      </section>
-
-      <SoundPortrait sequence={sequence} partner={partnerSeq} position={playbackPosition} />
-
-      {heardTune && (
-        <section className={`keepsake${completedTune ? ' is-resolved' : ''}`} aria-live="polite">
-          <div className="keepsake-copy">
-            <p className="eyebrow">{completedTune ? t('after.resolved') : t('after.alive')}</p>
-            <h2>{completedTune ? t('after.shape', { name: tuneName }) : t('after.keep')}</h2>
-            <p>{t('after.body')}</p>
-          </div>
-          <div className="keepsake-actions">
             <button
               type="button"
               className="btn"
-              disabled={state.playing || starting}
-              onClick={() => void onPlay()}
-            >
-              {state.playing || starting ? t('after.playing') : t('after.replay')}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => remixAndPlay('Moonlit')}>
-              {t('after.moonlit')}
-            </button>
-            <button type="button" className="btn ghost" onClick={() => remixAndPlay('Festival')}>
-              {t('after.festival')}
-            </button>
-            <button type="button" className="btn ghost" onClick={focusPartner}>
-              {t('after.addSomeone')}
-            </button>
-            <button
-              type="button"
-              className="btn ghost"
-              aria-pressed={saved}
               onClick={() => {
-                state.saveCurrent();
-                state.showToast(t('after.savedToast'));
+                leaveRecipientView(() => partnerRef.current);
+                partnerRef.current?.select();
               }}
             >
-              {saved ? t('after.saved') : t('after.save')}
+              {t('landing.duet')}
             </button>
-          </div>
-          <div className="keepsake-share">
-            <ShareBar />
-          </div>
-        </section>
-      )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => leaveRecipientView(() => soundTitleRef.current)}
+            >
+              {t('landing.change')}
+            </button>
+          </section>
+        </main>
+        <StatusLine />
+      </div>
+    );
+  }
 
-      <GiftPanel />
-      <CompareNames listen={listenTo} stop={stopCompare} />
-      <Controls />
-      {heardTune ? <ExportPanel /> : <p className="export-gate mono">{t('export.gate')}</p>}
-      <MyTunes />
-      <HowItWorks />
-      <Toast />
+  const canUndo = state.undo?.kind === 'words';
+  const showBar = !typing && !playVisible && (comparing !== null || hasNotes);
+
+  return (
+    <div className="app">
+      {header}
+      <main>
+        <div className="workspace">
+          <section className="compose" aria-label={t('compose.region')}>
+            <h2 className="promise">{t('compose.promise')}</h2>
+            <div className="input-row">
+              <label htmlFor="text" className="visually-hidden">
+                {t('compose.input')}
+              </label>
+              <input
+                ref={textRef}
+                id="text"
+                type="text"
+                className="text-input"
+                placeholder={t('compose.placeholder')}
+                value={state.text}
+                maxLength={120}
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                aria-invalid={needText || undefined}
+                aria-describedby={needText ? 'need-text' : undefined}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  if (state.typingSound && !state.playing) soundTyped(state.text, next);
+                  state.setText(next);
+                  setNeedText(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                  // On a phone, put the keyboard away so the flower is in view.
+                  if (hasNotes && matchMedia('(pointer: coarse)').matches) e.currentTarget.blur();
+                  play();
+                }}
+              />
+              {playButton}
+            </div>
+            {needText ? (
+              <p id="need-text" className="need-text" role="alert">
+                {t(state.text.trim() ? 'compose.needLetters' : 'compose.needText')}
+              </p>
+            ) : (
+              errorLine
+            )}
+            <div className="helpers">
+              <button
+                ref={surpriseRef}
+                type="button"
+                className="quiet-btn"
+                onClick={() => newWords(state.surprise)}
+              >
+                <Icon name="wand" size={16} />
+                {t('actions.surprise')}
+              </button>
+              <button
+                type="button"
+                className="quiet-btn"
+                onClick={() => newWords(state.randomName)}
+              >
+                <Icon name="dice" size={16} />
+                {t('actions.random')}
+              </button>
+              {canUndo ? (
+                <button
+                  type="button"
+                  className="quiet-btn is-on"
+                  aria-label={t('actions.undoAria')}
+                  onClick={() => {
+                    surpriseRef.current?.focus();
+                    state.undoLast();
+                  }}
+                >
+                  <Icon name="undo" size={16} />
+                  {t('actions.undo')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={`quiet-btn${state.typingSound ? ' is-on' : ''}`}
+                  aria-pressed={state.typingSound}
+                  onClick={() => state.setTypingSound(!state.typingSound)}
+                >
+                  <Icon name={state.typingSound ? 'check' : 'keys'} size={16} />
+                  {t('typing.button')}
+                </button>
+              )}
+            </div>
+          </section>
+
+          <div ref={pinRef} className="result">
+            <Stage sequence={sequence} partner={partnerSeq} position={playbackPosition} />
+            {(hasNotes || state.occasion !== null) && <SendPanel sequence={sequence} />}
+          </div>
+
+          <div className="tuning">
+            <section className="card" aria-labelledby="sound-title">
+              <h2 id="sound-title" ref={soundTitleRef} tabIndex={-1}>
+                {t('presets.title')}
+              </h2>
+              <Presets />
+              <div className="field">
+                <label htmlFor="partner">{t('duet.label')}</label>
+                <input
+                  ref={partnerRef}
+                  id="partner"
+                  type="text"
+                  className="text-input"
+                  placeholder={t('duet.placeholder')}
+                  value={state.partnerText}
+                  maxLength={120}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => state.setPartnerText(e.target.value)}
+                />
+              </div>
+              <Controls />
+            </section>
+
+            {hasNotes && (
+              <section className="card" aria-labelledby="self-title">
+                <h2 id="self-title">{t('circuit.title')}</h2>
+                <PianoRoll
+                  sequence={sequence}
+                  currentStep={state.currentStep}
+                  partner={partnerSeq}
+                  partnerStep={state.currentPartnerStep}
+                  onAudition={(stepIndex, note) => void onAudition(stepIndex, note)}
+                  sargam={state.notation === 'sargam'}
+                />
+                {state.notation !== 'off' && (
+                  <NoteNames
+                    sequence={sequence}
+                    currentStep={state.currentStep}
+                    notation={state.notation}
+                  />
+                )}
+              </section>
+            )}
+          </div>
+        </div>
+
+        <div className="rest">
+          <CompareNames
+            listen={listenTo}
+            stop={stopCompare}
+            summaryRef={compareRef}
+            onUse={(chosen) => {
+              stopCompare();
+              state.setText(chosen);
+              state.setPartnerText('');
+              state.showToast(t('compare.used', { name: chosen }));
+              textRef.current?.focus();
+            }}
+          />
+          <MyTunes onOpen={toTop} onEmpty={() => playRef.current?.focus()} />
+          <HowItWorks />
+        </div>
+      </main>
 
       <footer className="foot">
-        <span className="mono">{t('foot.tagline')}</span>
-        <div className="lang-switch" role="group" aria-label={t('lang.group')}>
-          {LANGS.map((l) => (
-            <button
-              key={l}
-              type="button"
-              lang={l}
-              className={`lang-btn${state.lang === l ? ' is-selected' : ''}`}
-              aria-pressed={state.lang === l}
-              onClick={() => state.setLang(l)}
-            >
-              {LANG_LABELS[l]}
-            </button>
-          ))}
-        </div>
-        <a className="foot-link" href="/privacy.html">
-          {t('foot.privacy')}
-        </a>
+        <p>
+          {t('foot.private')}
+          {getPlatform() === 'web' && ` ${t('foot.counts')}`}
+        </p>
         {counts && (
-          <span className="mono foot-stats">
+          <p>
             {t('foot.stats', {
               plays: counts.plays.toLocaleString(state.lang === 'hi' ? 'hi-IN' : undefined),
               visits: counts.visits.toLocaleString(state.lang === 'hi' ? 'hi-IN' : undefined),
             })}
-          </span>
+          </p>
         )}
+        <p>
+          {t('foot.credit')} <a href="/privacy.html">{t('foot.privacy')}</a>
+        </p>
       </footer>
-    </main>
+
+      {showBar && (
+        <MiniBar
+          name={comparing ?? name}
+          playing={comparing !== null || state.playing}
+          onToggle={() => {
+            if (comparing !== null) stopCompare();
+            else togglePlay();
+          }}
+          onLostFocus={() => playRef.current?.focus({ preventScroll: true })}
+        />
+      )}
+      <StatusLine />
+    </div>
   );
 }

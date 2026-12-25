@@ -63,7 +63,7 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Zustand: actions live in the store; derive the `Sequence`/`Score` via `selectSequence`/`selectScore` (pure `@swara/core` calls). Read fresh state in async paths with `useStore.getState()` to avoid stale closures.
 - **Fonts: import `@fontsource/*` CSS through the JS module graph** (`apps/web/src/styles/fonts.ts`, imported from `main.tsx`) — NOT CSS `@import`, which `postcss-import` mis-resolves under pnpm (ENOENT on `apps/web/@fontsource/...`).
 - Audio must unlock on the **first user gesture** (`LiveEngine.unlock()` resumes the `AudioContext`) — mobile Safari/Chrome require it.
-- Brand (ADR-0004 — "playful dark" claymorphism, supersedes CLAUDE.md §6): every colour/font comes from CSS custom properties in `styles/tokens.css`. **Fredoka** display + **Nunito** body + **JetBrains Mono** data. Dark board + **teal/violet** melodic circuit, with **coral** (`--accent-3`) as the one delight accent. Chunky radii / pill buttons / soft `--clay` shadows / springy press. Keep AA + reduced-motion. Don't revert to the old premium Montserrat/Inter brand.
+- Brand (ADR-0004 palette and type, ADR-0013 look): every colour/font comes from CSS custom properties in `styles/tokens.css`. **Fredoka** display + **Nunito** body + **JetBrains Mono** data. Flat cards on a dark page; teal for actions, **coral** only for the note sounding now and errors. The gradient is only on Play, the wordmark and the note line; glow only on Play. One disclosure (`Disclosure.tsx`), one icon set (`Icon.tsx`), no emoji on buttons, text ≥14px, targets ≥44px. Keep AA + reduced-motion. Don't revert to the old premium Montserrat/Inter brand.
 
 ### Build order (easy to miss)
 
@@ -74,7 +74,7 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 
 - **Unit/golden:** Vitest in `packages/core/test/*.test.ts` (node env, no globals). Cover all `core` logic; assert exact MIDI/duration/byte arrays for golden cases (fixture: `"Ram Chandra Samal" @ D / pentatonic-major`). Never weaken a golden assertion to make it pass — fix the code.
 - **E2E:** Playwright in `apps/web/e2e/*.spec.ts`. The `webServer` runs `pnpm build && pnpm preview` (always tests current source); run `pnpm --filter @swara/web exec playwright install chromium` once. Browser-only checks (OfflineAudioContext render, axe a11y) live here, exposed via `window.__swara` (`src/testApi.ts`).
-- **Preserve accessible names** — e2e + axe assert them: heading "Swara", label "Name or sentence", buttons (Play/Stop, Surprise, Random name, Copy link, Ringtone guide, Download WAV/MP3, Make ringtone), "Mood"/"Key"/"Instrument" labels, voice checkboxes, and the canvas `role="img"` label "Melodic circuit …". The tagged WCAG 2.1 A/AA axe scan must stay at **zero violations at every impact level**. Respect `prefers-reduced-motion`.
+- **Preserve accessible names** — e2e + axe assert them: heading "Swara", label "Name or sentence", buttons (Play/Stop, Surprise me, Random name, Copy link, How to set it, Save WAV/MP3, Save ringtone), "Mood"/"Key"/"Instrument" labels, voice checkboxes, the note line's group label "Note line for …" and the flower's `role="img"` label. The tagged WCAG 2.1 A/AA axe scan must stay at **zero violations at every impact level**. Respect `prefers-reduced-motion`.
 
 ### Code quality & style
 
@@ -141,4 +141,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2026-12-25 (LOOP 25)._
+_Last updated: 2026-12-25 (LOOP 26)._

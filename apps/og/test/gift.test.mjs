@@ -16,13 +16,13 @@ test('gift links preview with the occasion title and the escaped dedication', ()
     ...base,
     gift: { title: 'A birthday song for Priya', message: 'Love <3 & "hugs"' },
   });
-  assert.match(html, /<title>A birthday song for Priya — on Swara<\/title>/);
-  assert.match(html, /content="“Love &lt;3 &amp; &quot;hugs&quot;” — tap to hear “Priya”/);
+  assert.match(html, /<title>A birthday song for Priya on Swara<\/title>/);
+  assert.match(html, /content="“Love &lt;3 &amp; &quot;hugs&quot;” Tap to hear “Priya”/);
   assert.doesNotMatch(html, /<3/);
 });
 
 test('plain links keep the original meta', () => {
-  assert.match(metaHtml(base), /<title>Priya — as music on Swara<\/title>/);
+  assert.match(metaHtml(base), /<title>Priya as music on Swara<\/title>/);
 });
 
 test('a gift card renders a valid PNG', () => {

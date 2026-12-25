@@ -51,6 +51,35 @@ export function shareOrigin(): string {
   return getPlatform() === 'web' ? window.location.origin : PUBLIC_ORIGIN;
 }
 
+interface SharePlugin {
+  share: (o: { url: string; title?: string; text?: string }) => Promise<unknown>;
+}
+
+/** How "Send" works here: the system share sheet, a WhatsApp link, or (desktop app) the clipboard. */
+export function sendMode(): 'sheet' | 'whatsapp' | 'copy' {
+  const platform = getPlatform();
+  if (platform === 'tauri') return 'copy';
+  if (platform !== 'web') return cap()?.Plugins?.Share ? 'sheet' : 'copy';
+  return typeof navigator.share === 'function' ? 'sheet' : 'whatsapp';
+}
+
+export function whatsAppUrl(text: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+}
+
+/** Open the system share sheet with a tune link. Returns false when the person closed it. */
+export async function sendLink(text: string, url: string): Promise<boolean> {
+  const plugin = cap()?.Plugins?.Share as SharePlugin | undefined;
+  try {
+    if (getPlatform() !== 'web' && plugin) await plugin.share({ title: 'Swara', text, url });
+    else await navigator.share({ title: 'Swara', text, url });
+    return true;
+  } catch (error) {
+    if (isUserCancellation(error)) return false;
+    throw error;
+  }
+}
+
 export interface SaveResult {
   where: ShareOrDownloadResult | 'saved';
   path?: string;
@@ -72,6 +101,8 @@ export async function saveAudio(
   bytes: Uint8Array,
   filename: string,
   format: ExportFormat,
+  /** Words that go with the file in a browser's share sheet. */
+  text: string,
 ): Promise<SaveResult> {
   const platform = getPlatform();
 
@@ -85,7 +116,7 @@ export async function saveAudio(
               directory: string;
             }) => Promise<{ uri: string }>;
           };
-          Share?: { share: (o: { url: string; title?: string }) => Promise<unknown> };
+          Share?: SharePlugin;
         }
       | undefined;
     const fs = plugins?.Filesystem;
@@ -123,7 +154,7 @@ export async function saveAudio(
   }
 
   // Web (and any shell whose bridge wasn't ready): Blob download / Web Share.
-  const where = await shareOrDownload(bytes, filename, format);
+  const where = await shareOrDownload(bytes, filename, format, text);
   return { where };
 }
 

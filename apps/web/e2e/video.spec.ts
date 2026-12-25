@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openMore } from './helpers.js';
 
 test.describe('video export (LOOP 20)', () => {
   test('records a portrait video of the tune with its soundtrack', async ({ page }) => {
@@ -20,9 +21,10 @@ test.describe('video export (LOOP 20)', () => {
     await page.getByLabel('Name or sentence').fill('Ram');
     await page.getByRole('button', { name: 'Play', exact: true }).click();
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await page.getByRole('button', { name: '🎬 Save video' }).click();
+    await openMore(page);
+    await page.getByRole('button', { name: 'Save note-line video' }).click();
     await expect(page.getByRole('button', { name: /Recording… \d+%/ })).toBeVisible();
-    await expect(page.getByRole('status')).toHaveText('Saved video', { timeout: 30_000 });
+    await expect(page.getByRole('status')).toHaveText('Saved note-line video', { timeout: 30_000 });
 
     const saved = await page.evaluate(
       () => (window as unknown as { __saved: { filename: string; bytes: number[] } }).__saved,

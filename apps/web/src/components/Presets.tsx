@@ -1,51 +1,50 @@
-/** Curated "vibe" chips — one tap applies a hand-tuned sound to your text. */
+/** The nine vibes as chips. One tap applies a hand-tuned sound; your words stay. */
 
-import { PRESETS } from '../state/presets.js';
+import { findActivePreset, PRESETS } from '../state/presets.js';
 import { useStore } from '../state/store.js';
 import { useT, type MessageKey } from '../i18n/index.js';
+import { flowerPalette } from '../viz/portrait.js';
+import { Icon } from './Icon.js';
 
 export function Presets(): React.JSX.Element {
   const s = useStore();
   const t = useT();
-  const activePreset = PRESETS.find(
-    (p) =>
-      p.scale === s.scale &&
-      p.key === s.key &&
-      p.instrument === s.instrument &&
-      p.tempo === s.tempo &&
-      p.swingPercent === s.swingPercent &&
-      p.chords === s.chords &&
-      p.drums === s.drums &&
-      p.harmony === s.harmony &&
-      p.structure === s.structure,
-  );
+  const active = findActivePreset(s);
 
   return (
-    <section className="presets" aria-label={t('presets.region')}>
-      <span className="presets-label mono">
-        {t('presets.label', {
-          name: activePreset ? t(`preset.${activePreset.name}` as MessageKey) : t('presets.custom'),
-        })}
-      </span>
-      <div className="chips">
-        {PRESETS.map((p) => {
-          const selected = p === activePreset;
-          return (
-            <button
-              key={p.name}
-              type="button"
-              className={`chip${selected ? ' is-selected' : ''}`}
-              aria-pressed={selected}
-              onClick={() => s.applyPreset(p.name)}
-            >
-              <span aria-hidden="true">{p.emoji}</span>{' '}
-              <span>{t(`preset.${p.name}` as MessageKey)}</span>{' '}
-              <small className="mono">· {t(`presetDesc.${p.name}` as MessageKey)}</small>
-              {selected && <span aria-hidden="true"> ✓</span>}
-            </button>
-          );
-        })}
+    <>
+      <div className="chips" role="group" aria-label={t('presets.region')}>
+        {PRESETS.map((p) => (
+          <button
+            key={p.name}
+            type="button"
+            className="chip"
+            aria-pressed={p === active}
+            aria-describedby={p === active ? 'vibe-note' : undefined}
+            onClick={() => s.applyPreset(p.name)}
+          >
+            <span className="petal-dots" aria-hidden="true">
+              {flowerPalette(p.scale, p.instrument)
+                .petals.slice(0, 3)
+                .map((color) => (
+                  <span key={color} style={{ background: color }} />
+                ))}
+            </span>
+            {t(`preset.${p.name}` as MessageKey)}
+            {p === active && <Icon name="check" size={16} />}
+          </button>
+        ))}
+        {!active && (
+          <span className="chip is-custom">
+            {t('presets.custom')}
+            <Icon name="check" size={16} />
+          </span>
+        )}
       </div>
-    </section>
+      <p id="vibe-note" className="hint">
+        {active ? t(`presetDesc.${active.name}` as MessageKey) : t('presets.customDesc')}{' '}
+        {t('presets.dots')}
+      </p>
+    </>
   );
 }

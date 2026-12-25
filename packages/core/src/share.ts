@@ -84,12 +84,18 @@ function normalizeRoot(value: number): number {
   return Number.isFinite(value) && VALID_ROOTS.includes(value) ? value : KEY_ROOTS[DEFAULT_KEY];
 }
 
-function normalizeText(value: string): string {
-  return value.slice(0, MAX_SHARE_TEXT_LENGTH);
+/** Half an emoji (a length cut can leave one) cannot be put in a URL: `encodeURIComponent` throws. */
+function dropHalfCharacters(value: string): string {
+  return value.replace(/\p{Cs}/gu, '');
+}
+
+/** Cut text to the shareable length without splitting an emoji. */
+export function clipShareText(value: string): string {
+  return dropHalfCharacters(value.slice(0, MAX_SHARE_TEXT_LENGTH));
 }
 
 function normalizeMessage(value: string): string {
-  return value.slice(0, MAX_GIFT_MESSAGE_LENGTH).trim();
+  return dropHalfCharacters(value.slice(0, MAX_GIFT_MESSAGE_LENGTH)).trim();
 }
 
 /** The optional gift keys, present only when set (so plain tunes keep their exact shape). */
@@ -232,8 +238,8 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       return null;
     }
     return {
-      text: normalizeText(wire.t),
-      partnerText: normalizeText(wire.t2 ?? ''),
+      text: clipShareText(wire.t),
+      partnerText: clipShareText(wire.t2 ?? ''),
       scale: wire.m,
       root: normalizeRoot(wire.k),
       tempo: normalizeTempo(wire.b),
@@ -283,8 +289,8 @@ const b01 = (v: boolean): string => (v ? '1' : '0');
  * `/t/<text>/<partner>/~inst=bells,scale=lydian,bpm=120`. Lossless: `decodeTunePath` reverses it.
  */
 export function encodeTunePath(s: ShareState): string {
-  let path = `/t/${encodeURIComponent(s.text)}`;
-  if (s.partnerText.trim()) path += `/${encodeURIComponent(s.partnerText)}`;
+  let path = `/t/${encodeURIComponent(dropHalfCharacters(s.text))}`;
+  if (s.partnerText.trim()) path += `/${encodeURIComponent(dropHalfCharacters(s.partnerText))}`;
 
   const d: string[] = [];
   if (s.scale !== DEFAULT_SHARE.scale) d.push(`scale=${s.scale}`);
@@ -298,7 +304,7 @@ export function encodeTunePath(s: ShareState): string {
   if (s.structure !== DEFAULT_SHARE.structure) d.push(`struct=${b01(s.structure)}`);
   if (s.loop !== DEFAULT_SHARE.loop) d.push(`loop=${b01(s.loop)}`);
   if (s.occasion) d.push(`for=${s.occasion}`);
-  if (s.message) d.push(`msg=${encodeURIComponent(s.message)}`);
+  if (s.message) d.push(`msg=${encodeURIComponent(dropHalfCharacters(s.message))}`);
   if (d.length > 0) path += `/~${d.join(',')}`;
 
   return path;
@@ -339,13 +345,13 @@ export function decodeTunePath(hashOrUrl: string): ShareState | null {
   if (!m) return null;
   const segs = m[1]!.split('/').filter((seg) => seg.length > 0);
   if (segs.length === 0) return null;
-  const text = normalizeText(safeDecode(segs[0]!));
+  const text = clipShareText(safeDecode(segs[0]!));
   if (text.trim() === '') return null;
 
   const out: ShareState = { ...DEFAULT_SHARE, text, partnerText: '' };
   for (const seg of segs.slice(1)) {
     if (seg.startsWith('~')) applyDelta(out, seg.slice(1));
-    else out.partnerText = normalizeText(safeDecode(seg));
+    else out.partnerText = clipShareText(safeDecode(seg));
   }
   return out;
 }

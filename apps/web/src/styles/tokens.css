@@ -1,95 +1,112 @@
 /*
- * Swara design tokens — "playful dark" (claymorphism on a dark board).
- * Keeps the signature dark space + teal/violet melodic circuit, but makes everything chunky,
- * rounded, soft-shadowed and friendly. Warm coral is the one delight accent. Architonix Labs LLP.
+ * Swara design tokens: "playful dark". Flat cards on a midnight page, one flower as the focal
+ * point, teal for actions. The gradient belongs to Play, the wordmark and the note line only.
  */
 :root {
-  /* Core palette */
-  --color-tech-blue: #1453a0;
-  --color-midnight: #0b0f1a;
-  --color-soft-white: #f4f7fb;
-  --color-accent-teal: #25d6b0; /* a touch brighter / happier */
-  --color-accent-violet: #8b7bff;
-  --color-accent-coral: #ff7a9c; /* the fun pop — used sparingly */
-  --color-sun: #ffd166; /* tiny celebratory highlight */
-  --color-steel: #aebed2;
+  --bg: #0b0f1a;
+  --card: #1b2336;
+  --fg: #f4f7fb;
+  --fg-muted: #b9c7da;
+  --placeholder: #a4b3c9;
+  --line: #7384a6; /* control edges: at least 3:1 on both the card and the page */
+  --line-soft: #2b3650; /* dividers only */
+  --accent: #25d6b0;
+  --accent-duet: #b3a7ff;
+  --accent-active: #ff7a9c; /* the note sounding now, and errors */
+  --ink: #07150f; /* text on teal and on the gradient */
+  --signal: linear-gradient(90deg, #25d6b0, #8b7bff 60%, #ff7a9c);
 
-  /* Semantic */
-  --bg: var(--color-midnight);
-  --bg-elevated: #141a2b;
-  --bg-raised: #1b2336;
-  --fg: var(--color-soft-white);
-  --fg-muted: var(--color-steel);
-  --fg-dim: #8094ae; /* ≥4.5:1 on the raised panel (AA) */
-  --brand: var(--color-tech-blue);
-  --accent: var(--color-accent-teal);
-  --accent-2: var(--color-accent-violet);
-  --accent-3: var(--color-accent-coral);
-  --border: #232c42;
-  --border-bright: #33405e;
-
-  /* The signature signal trace — the one sanctioned gradient (now with a coral kiss). */
-  --signal: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 60%, var(--accent-3) 100%);
-  --glow-teal: 0 0 22px rgba(37, 214, 176, 0.5);
-  --glow-violet: 0 0 24px rgba(139, 123, 255, 0.6);
-  --glow-coral: 0 0 24px rgba(255, 122, 156, 0.55);
-
-  /* Claymorphism: soft double shadow (outer drop + top inner highlight). */
-  --clay: 0 10px 22px -8px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.06);
-  --clay-press: 0 4px 10px -6px rgba(0, 0, 0, 0.6), inset 0 2px 6px rgba(0, 0, 0, 0.35);
-
-  /* Typography */
-  --font-heading: 'Fredoka', system-ui, sans-serif;
-  --font-body: 'Nunito', system-ui, sans-serif;
+  /* Nirmala UI and the system fonts carry Devanagari, which the Latin web fonts do not. */
+  --font-heading: 'Fredoka', 'Nirmala UI', system-ui, sans-serif;
+  --font-body: 'Nunito', 'Nirmala UI', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
 
-  /* Spacing / rhythm — chunkier, rounder. */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 1rem;
-  --space-4: 1.5rem;
-  --space-5: 2.5rem;
-  --space-6: 4rem;
-  --radius: 20px;
-  --radius-sm: 14px;
-  --radius-pill: 999px;
-  --focus-ring: 3px solid var(--color-accent-teal);
+  --radius-card: 20px;
+  --radius: 14px;
+  --radius-play: 26px;
+  --gutter: 16px;
+  --gap: 12px;
+  --bar-height: calc(68px + env(safe-area-inset-bottom, 0px));
 
-  /* Motion — bouncy/springy. */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoot = squishy */
-  --dur-fast: 0.14s;
-  --dur: 0.24s;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur: 0.18s;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
-  height: 100%;
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  background:
-    radial-gradient(1100px 560px at 78% -12%, rgba(37, 214, 176, 0.16), transparent 60%),
-    radial-gradient(900px 520px at -5% 8%, rgba(139, 123, 255, 0.16), transparent 55%),
-    radial-gradient(800px 480px at 50% 116%, rgba(255, 122, 156, 0.12), transparent 55%), var(--bg);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--fg);
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.55;
+  font: 400 1rem/1.5 var(--font-body);
+  text-wrap: pretty;
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 1.25rem;
+}
+h3 {
+  font-size: 1.0625rem;
+}
+h4 {
+  font-size: 1rem;
+}
+p {
+  margin: 0;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a[href],
+button,
+summary,
+select,
+label[for],
+input[type='checkbox'],
+input[type='range'] {
+  cursor: pointer;
+}
+label[for]:has(+ input[type='text']) {
+  cursor: text;
+}
+
 :focus-visible {
-  outline: var(--focus-ring);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+}
+/* Headings receive focus only from a link or button, to move the reading position there. */
+:is(h1, h2, h3):focus-visible {
+  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

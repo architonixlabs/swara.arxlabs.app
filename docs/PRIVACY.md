@@ -38,6 +38,9 @@ endpoint), status, and response-byte count. It deliberately substitutes a consta
 - referrers and user-agent strings;
 - cookies or other client identifiers.
 
+Nginx's error log keeps only critical server faults, because its ordinary error lines would quote the
+requested path and address.
+
 The repository does not currently enforce automatic expiry of this anonymous log. On the documented
 self-hosted deployment it remains in `/srv/weblogs/swara/access.log` until the operator rotates or
 deletes it. Before deploying the privacy-preserving format, the operator must remove the historical
