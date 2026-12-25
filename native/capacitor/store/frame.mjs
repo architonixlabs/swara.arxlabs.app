@@ -15,10 +15,10 @@ const from = process.argv[2];
 if (!from) throw new Error('Usage: node store/frame.mjs <folder with raw pictures>');
 
 const CAPTIONS = [
-  ['name', 'Hear your name as music', 'Every letter becomes a note.'],
-  ['circuit', 'Watch the melody play', 'Tap any note to hear it.'],
+  ['name', 'Hear your name as music', 'And watch it bloom as a flower.'],
+  ['circuit', 'Play it yourself', 'Tap a letter to hear its note.'],
   ['raga', 'Type in Hindi, play a raga', 'With sitar, tanpura and tabla.'],
-  ['export', 'Keep it as a ringtone', 'Or save it as MP3, MIDI or video.'],
+  ['export', 'Send it to someone', 'Or keep it as a ringtone, video or GIF.'],
 ];
 const data = (file, type) => `data:${type};base64,${readFileSync(file).toString('base64')}`;
 const font = (family, weight) =>
