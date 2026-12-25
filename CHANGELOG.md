@@ -5,6 +5,30 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Google Play release setup:** signed bundle script, store texts and pictures, real app icon and
+  splash, and CI builds for the Play bundle and the iOS simulator.
+- **Privacy policy** page for the website and apps, linked in the footer.
+
+### Changed
+
+- **Native apps are fully offline:** no internet permission, no counter requests, no service worker,
+  and no cloud backup of saved tunes.
+- **The melodic circuit draws only when something changes.** It redrew every frame, which kept a CPU
+  core busy on Android.
+- **Exports add notes to the renderer as it goes** instead of all at once. With the change above, a
+  WAV export on the Android emulator went from 8.3 s to 4.0 s.
+
+### Fixed
+
+- **Ringtone plugin did not compile** (missing AndroidX dependency).
+- **Links shared from the apps** pointed to `https://localhost`; they now use swara.arxlabs.app.
+- **Share card in the apps** did nothing; it now opens the share sheet.
+- **Share card and keepsake could stall for seconds** while the browser waited for idle time.
+- **iOS release job** built a workspace that Capacitor 8 no longer generates.
+- **Android Back button** left the app from the privacy page.
+
 ## [1.1.1] — 2026-10-29
 
 ### Fixed

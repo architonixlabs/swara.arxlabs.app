@@ -25,7 +25,7 @@ git push origin main --tags
 | ----------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Web (PWA)               | `web`     | Built `apps/web/dist` zipped + attached to the **GitHub Release**. The live site is deployed separately (`deploy.ps1`).                                                                   |
 | Windows / macOS / Linux | `tauri`   | Host-compatible Tauri bundles (`msi`/NSIS, dmg/app, AppImage/deb). macOS signing/notarization is applied when its Apple secrets are configured; Windows artifacts are currently unsigned. |
-| Android                 | `android` | A keystore-signed release APK with tag/run versions, attached to the Release.                                                                                                             |
+| Android                 | `android` | A keystore-signed release APK and Google Play bundle (AAB) with tag/run versions, attached to the Release. Store steps: [store guide](../native/capacitor/store/README.md).               |
 | iOS                     | `ios`     | A signed IPA and zipped xcarchive, produced only when both native/iOS flags and all signing secrets are configured.                                                                       |
 
 The pre-merge gate ([`ci.yml`](../.github/workflows/ci.yml)) includes web/core/OG checks, an Android

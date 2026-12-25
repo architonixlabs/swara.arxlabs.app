@@ -14,6 +14,16 @@ playwright-report/
 test-results/
 .vitest/
 
+# Generated Capacitor projects and app bundle (recreated from config + scripts)
+native/capacitor/android/
+native/capacitor/ios/
+native/capacitor/www/
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
 # Native build artifacts
 native/**/android/app/build/
 native/**/android/.gradle/

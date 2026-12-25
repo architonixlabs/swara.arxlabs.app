@@ -22,6 +22,10 @@ if (!/buildTypes\s*\{[\s\S]*?release\s*\{/.test(gradle)) {
   throw new Error('Could not find the generated Android release build type.');
 }
 
+if (gradle.includes('SWARA_KEYSTORE_PATH')) {
+  throw new Error('Already configured; regenerate the Android project first.');
+}
+
 gradle = gradle
   .replace(/versionCode\s+\d+/, `versionCode ${versionCode}`)
   .replace(/versionName\s+["'][^"']+["']/, `versionName "${versionName}"`)

@@ -7,10 +7,12 @@
   "scripts": {
     "build:web": "pnpm --dir ../../ --filter @swara/web build",
     "build:plugin": "pnpm --filter @swara/capacitor-ringtone build",
+    "build:www": "node scripts/build-www.mjs",
+    "configure:android": "node scripts/configure-android.mjs",
     "configure:android-release": "node scripts/configure-android-release.mjs",
-    "configure:ios-audio": "node scripts/configure-ios-audio.mjs",
+    "configure:ios": "node scripts/configure-ios.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "sync": "pnpm build:web && pnpm build:plugin && cap sync",
+    "sync": "pnpm build:web && pnpm build:plugin && pnpm build:www && cap sync",
     "add:android": "cap add android",
     "add:ios": "cap add ios",
     "open:android": "cap open android",
@@ -20,6 +22,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.3",
     "@capacitor/core": "^8.5.3",
     "@capacitor/filesystem": "^8.1.2",
     "@capacitor/haptics": "^8.0.2",

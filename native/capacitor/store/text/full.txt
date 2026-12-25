@@ -1,0 +1,29 @@
+Swara turns any name or sentence into a melody. Type a word, tap Play, and every letter becomes a note. The same words always make the same tune, so your name has a melody of its own.
+
+MAKE IT YOURS
+• Pick a vibe, such as Moonlit, Sunrise or Lo-fi night, or set the mood, key, instrument and speed yourself.
+• Try Indian ragas with sitar, tanpura and tabla.
+• Type in English or in Indian scripts such as Hindi.
+• Add a second name for a duet.
+• Compare names and hear how each one sounds.
+
+KEEP IT
+• Set your tune as your phone's ringtone, or save a short alert tone.
+• Save it as WAV, MP3 or MIDI, or as a video.
+• Make a keepsake page with the notes and a QR code that plays the tune.
+
+SHARE IT
+• Send a link that plays your tune in any browser.
+• Add a greeting for a birthday or another special day.
+• Share a picture card of the melody.
+
+PRIVATE BY DESIGN
+• Works offline. The app has no internet permission.
+• No account, no ads, no tracking.
+• Your tunes stay on your phone until you share them.
+
+The app is available in English and Hindi.
+
+Setting a ringtone needs Android's "Modify system settings" permission. Swara asks for it only when you tap "Set as ringtone".
+
+Made by Architonix Labs LLP.

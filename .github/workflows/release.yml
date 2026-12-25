@@ -79,9 +79,9 @@ jobs:
           releaseName: 'Swara ${{ github.ref_name }}'
           releaseDraft: false
 
-  # ---- Android APK (Capacitor) ----
+  # ---- Android APK and Google Play bundle (Capacitor) ----
   android:
-    name: android · APK
+    name: android · APK + Play bundle
     if: ${{ vars.ENABLE_NATIVE_RELEASE == 'true' }}
     needs: web
     runs-on: ubuntu-latest
@@ -122,13 +122,16 @@ jobs:
           SWARA_VERSION: ${{ github.ref_name }}
           SWARA_VERSION_CODE: ${{ github.run_number }}
         run: |
+          pnpm build:www
           pnpm exec cap add android
-          pnpm exec cap sync android
+          pnpm configure:android
           SWARA_VERSION="${SWARA_VERSION#v}" pnpm configure:android-release
-          cd android && ./gradlew assembleRelease
+          cd android && ./gradlew assembleRelease bundleRelease
       - uses: softprops/action-gh-release@v2
         with:
-          files: native/capacitor/android/app/build/outputs/apk/release/*.apk
+          files: |
+            native/capacitor/android/app/build/outputs/apk/release/*.apk
+            native/capacitor/android/app/build/outputs/bundle/release/*.aab
           fail_on_unmatched_files: true
 
   # ---- iOS archive (Capacitor) — separately gated because it requires App Store credentials ----
@@ -191,9 +194,9 @@ jobs:
       - name: Generate and configure the iOS app
         working-directory: native/capacitor
         run: |
+          pnpm build:www
           pnpm exec cap add ios
-          pnpm exec cap sync ios
-          pnpm configure:ios-audio
+          pnpm configure:ios
       - name: Archive and export signed iOS app
         shell: bash
         working-directory: native/capacitor
@@ -214,7 +217,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$IOS_BUNDLE_ID string $IOS_PROFILE_NAME" "$EXPORT_OPTIONS"
 
           xcodebuild archive \
-            -workspace ios/App/App.xcworkspace \
+            -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
             -destination 'generic/platform=iOS' \

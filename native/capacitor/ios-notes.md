@@ -7,7 +7,7 @@ programmatic ringtones, so the app never fakes it.
 ## Audio session
 
 Swara plays through Web Audio inside WKWebView. To play reliably (and not be silenced by the
-mute switch during an explicit Play), `pnpm configure:ios-audio` patches the generated
+mute switch during an explicit Play), `pnpm configure:ios` patches the generated
 `AppDelegate.swift` after `cap add ios` with:
 
 ```swift
@@ -40,7 +40,7 @@ pnpm --filter @swara/web build
 cd native/capacitor
 pnpm install
 pnpm add:ios
-pnpm configure:ios-audio
+pnpm configure:ios
 pnpm run:ios        # or pnpm open:ios, then run/sign in Xcode
 ```
 

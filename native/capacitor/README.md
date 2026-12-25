@@ -12,7 +12,12 @@ Capacitor's runtime global bridge.
 - On “Set as ringtone,” Android requests legacy storage permission only through Android 9, opens
   the system write-settings consent screen when needed, then writes the MP3 through MediaStore and
   assigns its URI. Denial returns `ok: false`, allowing the UI to fall back to ordinary save/share.
-- `scripts/configure-ios-audio.mjs` configures the generated AppDelegate playback audio session.
+- `scripts/build-www.mjs` prepares `www/`: the web build without the service worker and other
+  website-only files.
+- `scripts/configure-android.mjs` applies the icon, splash and manifest changes (no internet
+  permission, no cloud backup) to the generated Android project.
+- `scripts/configure-ios.mjs` applies the icon, splash, Info.plist entry and playback audio session.
+- `store/` holds the store texts, pictures and [release guide](store/README.md).
 - `scripts/configure-android-release.mjs` applies tag/build versions and environment-only signing
   configuration to the generated Android project.
 
@@ -25,8 +30,9 @@ pnpm --filter @swara/web build
 pnpm --filter @swara/capacitor-ringtone build
 
 cd native/capacitor
+pnpm build:www
 pnpm add:android
-pnpm sync
+pnpm configure:android
 pnpm run:android
 ```
 
@@ -37,5 +43,6 @@ CI generates them from the committed config and plugin package on every run.
 
 TypeScript builds, Capacitor config loading, and plugin discovery metadata are locally verifiable.
 CI additionally generates and compiles an unsigned Android debug app. Device behavior still needs a
-real-device pass, especially the Android write-settings return flow and pre-Android-10 storage path.
+real-device pass. On an Android 17 emulator, sharing, the write-settings flow (refuse and allow) and
+the Back button work; the pre-Android-10 storage path is untested.
 Signed Android and iOS artifacts are produced only by the credential-gated release workflow.

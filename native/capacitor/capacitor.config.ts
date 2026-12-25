@@ -2,24 +2,32 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
  * Capacitor wraps the SAME built web app (apps/web/dist) for Android (LOOP 6) and iOS (LOOP 7).
- * Run `pnpm --filter @swara/web build` first, then `cap sync` from this directory.
+ * Run `pnpm sync` from this directory: it builds the web app, prepares www/ and syncs.
  */
 const config: CapacitorConfig = {
   appId: 'com.architonixlabs.swara',
   appName: 'Swara',
-  // Relative to this directory; the web build output.
-  webDir: '../../apps/web/dist',
-  backgroundColor: '#0A0A0A',
+  // apps/web/dist without the website-only files; see scripts/build-www.mjs.
+  webDir: 'www',
+  backgroundColor: '#0B0F1A',
   android: {
     allowMixedContent: false,
   },
   ios: {
-    contentInset: 'always',
+    // The page pads itself with env(safe-area-inset-*).
+    contentInset: 'never',
   },
   plugins: {
     SplashScreen: {
-      backgroundColor: '#0A0A0A',
+      backgroundColor: '#0B0F1A',
       showSpinner: false,
+      androidSplashResourceName: 'ic_launcher_foreground',
+    },
+    SystemBars: {
+      insetsHandling: 'native',
+      initialViewportFitValueHint: 'cover',
+      // Light icons on the dark page.
+      style: 'DARK',
     },
   },
 };

@@ -97,10 +97,33 @@ jobs:
       - name: Generate, sync, and compile the Android debug app
         working-directory: native/capacitor
         run: |
+          pnpm build:www
           pnpm exec cap add android
-          pnpm exec cap sync android
+          pnpm configure:android
           cd android
           ./gradlew :app:assembleDebug
+
+  native-ios:
+    name: native · iOS simulator compile
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { version: 10.20.0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:core
+      - run: pnpm --filter @swara/web build
+      - run: pnpm --filter @swara/capacitor-ringtone build
+      - name: Generate, configure, and compile the iOS app
+        working-directory: native/capacitor
+        run: |
+          pnpm build:www
+          pnpm exec cap add ios
+          pnpm configure:ios
+          xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
 
   native-tauri:
     name: native · Tauri cargo check
