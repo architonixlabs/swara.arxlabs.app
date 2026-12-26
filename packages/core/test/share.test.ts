@@ -11,6 +11,7 @@ import {
   MIN_SWING_PERCENT,
   MIN_TEMPO,
   type ShareState,
+  normalizeFrom,
 } from '../src/share.js';
 import { MAX_SWING, buildArrangement } from '../src/arrangement.js';
 import { buildSequence } from '../src/sequence.js';
@@ -299,6 +300,31 @@ describe('LOOP 18 additions round-trip (ADR-0006)', () => {
 
   it('never accepts the accompaniment-only tanpura as a melody instrument', () => {
     expect(decodeTunePath('/t/Ram/~inst=tanpura')!.instrument).toBe(DEFAULT_SHARE.instrument);
+  });
+});
+
+describe('sender name (LOOP 27)', () => {
+  const sent = { ...DEFAULT_SHARE, text: 'Priya', partnerText: '', from: 'Ram' };
+
+  it('round-trips through ?s= and the clean path', () => {
+    expect(decodeShareHash(encodeShareHash(sent))).toEqual(sent);
+    expect(encodeTunePath(sent)).toBe('/t/Priya/~from=Ram');
+    expect(decodeTunePath('/t/Priya/~from=Ram')).toEqual(sent);
+  });
+
+  it('keeps plain tunes free of the key', () => {
+    expect('from' in decodeTunePath('/t/Priya')!).toBe(false);
+    expect('from' in decodeTunePath('/t/Priya/~from=%20%20')!).toBe(false);
+  });
+
+  it('keeps a comma or a name in another script, and caps the length at 24', () => {
+    const odd = { ...sent, from: 'दीदी, Maa' };
+    expect(decodeTunePath(encodeTunePath(odd))).toEqual(odd);
+    expect(decodeTunePath(`/t/Priya/~from=${'x'.repeat(60)}`)!.from).toBe('x'.repeat(24));
+  });
+
+  it('folds line breaks and spaces into one line', () => {
+    expect(normalizeFrom('  Ram\n  Samal ')).toBe('Ram Samal');
   });
 });
 

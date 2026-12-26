@@ -138,6 +138,31 @@ export const PRESETS: readonly Preset[] = [
     harmony: false,
     structure: true,
   },
+  // Ragas by their hour and season (LOOP 27): the good-night and Holi occasions use these.
+  {
+    name: 'Night raga',
+    scale: 'malkauns',
+    key: 'C',
+    instrument: 'bansuri',
+    tempo: 66,
+    swingPercent: 0,
+    chords: true,
+    drums: false,
+    harmony: false,
+    structure: true,
+  },
+  {
+    name: 'Spring raga',
+    scale: 'kafi',
+    key: 'D',
+    instrument: 'sitar',
+    tempo: 112,
+    swingPercent: 0,
+    chords: true,
+    drums: true,
+    harmony: false,
+    structure: true,
+  },
 ];
 
 /** Surprise pairs a beautiful phrase with the preset that suits it. */

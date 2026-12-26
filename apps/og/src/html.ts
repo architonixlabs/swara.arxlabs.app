@@ -42,14 +42,19 @@ export interface MetaInput {
   baseUrl: string;
   /** Gift title ("A birthday song for Priya") and optional dedication. */
   gift?: { title: string; message?: string | undefined } | undefined;
+  /** The sender's name, when the link carries one. */
+  from?: string | undefined;
 }
 
-export function metaHtml({ display, appUrl, imgUrl, baseUrl, gift }: MetaInput): string {
-  const title = gift
-    ? `${gift.title} on Swara`
-    : display
-      ? `${display} as music on Swara`
-      : 'Swara: hear your name as music';
+export function metaHtml({ display, appUrl, imgUrl, baseUrl, gift, from }: MetaInput): string {
+  const sender = from ? `From ${from}: ` : '';
+  const title =
+    sender +
+    (gift
+      ? `${gift.title} on Swara`
+      : display
+        ? `${display} as music on Swara`
+        : 'Swara: hear your name as music');
   const desc = gift
     ? `${gift.message ? `“${gift.message}” ` : ''}Tap to hear “${display}” turned into a melody on Swara.`
     : display

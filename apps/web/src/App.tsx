@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { findOccasion, buildSequence, KEY_ROOTS, type NoteStep } from '@swara/core';
+import {
+  findOccasion,
+  buildSequence,
+  KEY_ROOTS,
+  MAX_FROM_LENGTH,
+  normalizeFrom,
+  type NoteStep,
+} from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
 import { CLASSIC } from './state/presets.js';
 import { LiveEngine } from './audio/LiveEngine.js';
@@ -16,7 +23,10 @@ import { CompareNames } from './components/CompareNames.js';
 import { SendPanel } from './components/SendPanel.js';
 import { Stage } from './components/Stage.js';
 import { StatusLine } from './components/StatusLine.js';
-import { arrivedFromLink, useShareSync } from './hooks/useShareSync.js';
+import { arrivedFromLink, tuneFromLink, useShareSync } from './hooks/useShareSync.js';
+import { useSend } from './hooks/useSend.js';
+import { tell } from './components/tell.js';
+import { loadSender } from './state/sender.js';
 import { getPlatform, haptic } from './platform/index.js';
 import { useT, LANGS, LANG_LABELS } from './i18n/index.js';
 import './styles/app.css';
@@ -86,6 +96,29 @@ export function App(): React.JSX.Element {
   const [playVisible, setPlayVisible] = useState(true);
   const [typing, setTyping] = useState(false);
   const [comparing, setComparing] = useState<string | null>(null);
+  /** The link held one name, so the person who opened it can answer with a duet. */
+  const [canReply] = useState(() => !tuneFromLink()?.partnerText.trim());
+  /**
+   * A tune is usually the recipient's own name, so the duet that answers it adds the sender, whose
+   * name came with the link. A sender who sent their own name is answered with the recipient's.
+   */
+  const [duetWithSender] = useState(() => {
+    const tune = tuneFromLink();
+    const from = tune?.from ?? '';
+    return from !== '' && from.toLowerCase() !== tune?.text.trim().toLowerCase();
+  });
+  const [replyName, setReplyName] = useState('');
+  /** With a sender to play with, one button does it; the box is for another name. */
+  const [otherName, setOtherName] = useState(false);
+  /** Why the name in the box cannot be played: nothing to sing, or the tune's own name again. */
+  const [replyNeed, setReplyNeed] = useState<'empty' | 'same' | null>(null);
+  /** They added their name: the tune is now theirs to send back. */
+  const [replied, setReplied] = useState(false);
+  const sending = useSend();
+  const replyRef = useRef<HTMLInputElement>(null);
+  const sentWish = useRef('');
+  const sendBackRef = useRef<HTMLElement | null>(null);
+  const togetherRef = useRef<HTMLButtonElement>(null);
   const playbackRequestRef = useRef(0);
   const startingRef = useRef(false);
   const auditionResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -96,7 +129,7 @@ export function App(): React.JSX.Element {
   const soundTitleRef = useRef<HTMLHeadingElement>(null);
   const compareRef = useRef<HTMLElement>(null);
   const pinRef = usePinWhenItFits();
-  useShareSync(!recipient);
+  useShareSync(!recipient || replied);
 
   // Anonymous global tally (visits/plays): count this visit once, show the running totals.
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -192,7 +225,8 @@ export function App(): React.JSX.Element {
     if (useStore.getState().playing) {
       setHeard(true);
       setNextShown(true);
-      state.announce('');
+      // Stopping a shared tune reveals the next steps: say so, as the end of the tune does.
+      state.announce(recipient && !replied ? t('landing.next') : '');
     }
     engine.stop();
     resetPlaybackState();
@@ -232,7 +266,7 @@ export function App(): React.JSX.Element {
   };
 
   /** `deliberate`: the person pressed Play, as opposed to a restart after a change. */
-  const startPlayback = async (deliberate: boolean): Promise<void> => {
+  const startPlayback = async (deliberate: boolean, also = ''): Promise<void> => {
     const score = selectScore(useStore.getState());
     endCompare(false);
     const request = ++playbackRequestRef.current;
@@ -275,7 +309,12 @@ export function App(): React.JSX.Element {
         }, score.durationSec * 1000);
       }
       if (deliberate) {
-        state.announce(t('status.playing', { name }));
+        // Read the names now: a reply adds the second one just before it plays.
+        const now = useStore.getState();
+        const playing = now.partnerText.trim()
+          ? `${now.text.trim()} × ${now.partnerText.trim()}`
+          : now.text.trim();
+        state.announce(`${t('status.playing', { name: playing })}${also ? `. ${also}` : ''}`);
         beacon('/api/play', setCounts);
       }
     } catch {
@@ -395,10 +434,54 @@ export function App(): React.JSX.Element {
   };
   const leaveRecipientView = (focus: () => HTMLElement | null): void => {
     state.announce('');
+    // The name in the link was the sender's. What this person sends next carries their own.
+    if (!replied) state.hydrate({ from: loadSender() });
     flushSync(() => setRecipient(false));
     window.scrollTo(0, 0);
     focus()?.focus();
   };
+
+  /** Answer a shared tune: a second name joins as a duet, and it plays at once. */
+  const reply = (withName: string, isSender: boolean): void => {
+    const added = normalizeFrom(withName);
+    const sings = buildSequence(added, state.scale, KEY_ROOTS[state.key]).steps.some(
+      (s) => s.kind === 'note',
+    );
+    // A name played with itself is no duet.
+    const same = !isSender && added.toLowerCase() === state.text.trim().toLowerCase();
+    if (!sings || same) {
+      setReplyNeed(same ? 'same' : 'empty');
+      replyRef.current?.focus();
+      return;
+    }
+    setReplyNeed(null);
+    state.setPartnerText(added);
+    // What they send carries their own name if this device knows it. The name just added may be
+    // anyone's, so it is never signed as theirs.
+    // The sender's wish was written to them; it does not travel back with the answer.
+    sentWish.current = state.message;
+    state.hydrate({ from: loadSender(), message: '' });
+    flushSync(() => setReplied(true));
+    sendBackRef.current?.focus();
+    const now = useStore.getState();
+    const told = tell(t, selectSequence(now), selectPartnerSequence(now));
+    void startPlayback(true, told ? `${told.title}. ${told.facts[0]}` : '');
+  };
+  /** A wrong name is one step back, on the same screen. */
+  const changeReply = (): void => {
+    stopPlayback();
+    state.setPartnerText('');
+    state.hydrate({ from: state.sentBy, message: sentWish.current });
+    flushSync(() => {
+      setReplied(false);
+      setOtherName(true);
+    });
+    replyRef.current?.focus();
+    replyRef.current?.select();
+  };
+  const tuneName = state.text.trim();
+  const showBox = !duetWithSender || otherName;
+  const sendBackLabel = state.sentBy ? t('reply.send', { name: state.sentBy }) : t('reply.sendAny');
 
   const playLabel = state.playing
     ? t('play.stop')
@@ -493,6 +576,11 @@ export function App(): React.JSX.Element {
         {header}
         <main className="recipient">
           <section className="greeting" aria-label={t('landing.region')}>
+            {state.sentBy && !replied && (
+              <p className="greeting-from" data-testid="sent-by">
+                {t('landing.from', { name: state.sentBy })}
+              </p>
+            )}
             <h2 data-testid={state.occasion ? 'gift-title' : undefined}>
               {state.occasion ? (
                 <>
@@ -511,15 +599,137 @@ export function App(): React.JSX.Element {
             <div className="greeting-play">{playButton}</div>
             {errorLine}
           </section>
-          <Stage sequence={sequence} partner={partnerSeq} position={playbackPosition} />
+          <Stage sequence={sequence} partner={partnerSeq} position={playbackPosition} brief />
           {/* The space is kept from the start, so nothing moves when the tune ends. */}
           <section
             className={`your-turn${nextShown ? '' : ' is-waiting'}`}
             aria-label={t('landing.next')}
           >
+            {canReply && !replied && !showBox && (
+              <>
+                <button
+                  ref={togetherRef}
+                  type="button"
+                  className="btn send-btn reply-together"
+                  onClick={() => reply(state.sentBy, true)}
+                >
+                  {t('reply.together', { a: tuneName, b: state.sentBy })}
+                </button>
+                <button
+                  type="button"
+                  className="quiet-btn reply-other"
+                  onClick={() => {
+                    flushSync(() => setOtherName(true));
+                    replyRef.current?.focus();
+                  }}
+                >
+                  {t('reply.other')}
+                </button>
+              </>
+            )}
+            {canReply && !replied && showBox && (
+              <form
+                className="reply"
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  reply(replyName, false);
+                }}
+              >
+                <label htmlFor="reply-name">{t('reply.label', { name: tuneName })}</label>
+                <div className="input-row">
+                  <input
+                    ref={replyRef}
+                    id="reply-name"
+                    type="text"
+                    className="text-input"
+                    placeholder={t('reply.placeholder')}
+                    value={replyName}
+                    maxLength={MAX_FROM_LENGTH}
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
+                    aria-invalid={replyNeed !== null || undefined}
+                    aria-describedby={replyNeed !== null ? 'reply-need' : undefined}
+                    onChange={(e) => {
+                      setReplyName(e.target.value);
+                      setReplyNeed(null);
+                    }}
+                  />
+                  <button type="submit" className="btn send-btn">
+                    {t('reply.play')}
+                  </button>
+                </div>
+                {replyNeed && (
+                  <p id="reply-need" className="need-text" role="alert">
+                    {replyNeed === 'same' ? t('reply.same', { name: tuneName }) : t('reply.need')}
+                  </p>
+                )}
+                {duetWithSender && (
+                  <button
+                    type="button"
+                    className="quiet-btn reply-other"
+                    onClick={() => {
+                      setReplyNeed(null);
+                      flushSync(() => setOtherName(false));
+                      togetherRef.current?.focus();
+                    }}
+                  >
+                    {t('reply.withSender', { name: state.sentBy })}
+                  </button>
+                )}
+              </form>
+            )}
+            {replied && (
+              <div className="reply-send">
+                {/* A real link opens WhatsApp where the browser has no share menu, as Send does. */}
+                {sending.mode === 'whatsapp' ? (
+                  <a
+                    ref={(el) => {
+                      sendBackRef.current = el;
+                    }}
+                    className="btn send-btn"
+                    href={sending.whatsApp}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-describedby="reply-hint"
+                  >
+                    <Icon name="send" size={22} />
+                    {sendBackLabel}
+                  </a>
+                ) : (
+                  <button
+                    ref={(el) => {
+                      sendBackRef.current = el;
+                    }}
+                    type="button"
+                    className="btn send-btn"
+                    aria-describedby="reply-hint"
+                    onClick={() => void sending.send()}
+                  >
+                    <Icon name="send" size={22} />
+                    {sendBackLabel}
+                  </button>
+                )}
+                <p id="reply-hint" className="hint">
+                  {t(
+                    sending.mode === 'whatsapp'
+                      ? 'reply.hintWhatsapp'
+                      : sending.mode === 'copy'
+                        ? 'reply.hintCopy'
+                        : 'reply.hintSheet',
+                  )}{' '}
+                  {t('send.preview')} “{sending.line}”
+                </p>
+                <button type="button" className="quiet-btn" onClick={changeReply}>
+                  <Icon name="undo" size={16} />
+                  {t('reply.change')}
+                </button>
+              </div>
+            )}
             <button
               type="button"
-              className="btn send-btn"
+              className={canReply ? 'btn' : 'btn send-btn'}
               onClick={() => {
                 stopPlayback();
                 state.hydrate({
@@ -528,6 +738,7 @@ export function App(): React.JSX.Element {
                   occasion: null,
                   message: '',
                   loop: false,
+                  from: loadSender(),
                 });
                 state.applyPreset(CLASSIC);
                 leaveRecipientView(() => textRef.current);
@@ -535,16 +746,18 @@ export function App(): React.JSX.Element {
             >
               {t('landing.mine')}
             </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                leaveRecipientView(() => partnerRef.current);
-                partnerRef.current?.select();
-              }}
-            >
-              {t('landing.duet')}
-            </button>
+            {!canReply && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  leaveRecipientView(() => partnerRef.current);
+                  partnerRef.current?.select();
+                }}
+              >
+                {t('landing.duet')}
+              </button>
+            )}
             <button
               type="button"
               className="btn"

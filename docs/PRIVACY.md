@@ -17,9 +17,12 @@ address, tune, or timestamp, and are retained until the deployment owner resets 
 
 ## What stays on your device
 
-- **My tunes** (`swara.library.v1`) and your **language choice** (`swara.lang`) are kept in the
-  browser's local storage on your device only. They are never sent anywhere; clearing site data
-  removes them.
+- **My tunes** (`swara.library.v1`), your **language choice** (`swara.lang`) and, if you type one,
+  the **sender name** you add to links (`swara.from`) are kept in the browser's local storage on
+  your device only. They are never sent anywhere; clearing site data removes them.
+- **Your sender name is optional.** When you add it, it is written into the links you send (so the
+  person who opens one sees who sent it and can answer), and nowhere else. My tunes keeps the tune
+  without it.
 - **Gift occasions and messages**, like the tune text, exist only inside the share link you create.
   Nothing is stored on a server. The OG service reads them from a link only to draw that link's
   preview image, and keeps nothing.

@@ -60,6 +60,7 @@ const PATHS = {
   earlier: <path d="m15 6-6 6 6 6" />,
   later: <path d="m9 6 6 6-6 6" />,
   check: <path d="m5 12 5 5 9-10" />,
+  plus: <path d="M12 5v14M5 12h14" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   play: <path d="M6 4v16l14-8z" fill="currentColor" stroke="none" />,
   stop: <rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none" />,

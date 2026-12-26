@@ -31,6 +31,8 @@ const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 export interface KeepsakeInput {
   readonly lead: Sequence;
+  /** The second name of a duet. */
+  readonly partner?: Sequence | undefined;
   /** Headline above the name: a gift title, or "The song of". */
   readonly headline: string;
   readonly name: string;
@@ -395,16 +397,36 @@ export async function renderKeepsake(input: KeepsakeInput): Promise<Uint8Array> 
     ctx.fillText(msg, W / 2, 392);
   }
 
-  drawCircuit(ctx, input.lead, MARGIN + 40, 462, W - 2 * MARGIN - 80, 200);
+  const { lead, partner } = input;
+  const duet = partner?.steps.some((s) => s.kind === 'note') ? partner : undefined;
+  if (duet) {
+    // A duet shows both names' note lines, one above the other.
+    drawCircuit(ctx, lead, MARGIN + 40, 462, W - 2 * MARGIN - 80, 96);
+    drawCircuit(ctx, duet, MARGIN + 40, 566, W - 2 * MARGIN - 80, 96);
+  } else {
+    drawCircuit(ctx, lead, MARGIN + 40, 462, W - 2 * MARGIN - 80, 200);
+  }
 
-  ctx.textAlign = 'left';
-  ctx.fillStyle = INK;
-  ctx.font = `800 28px ${FONT}`;
-  ctx.fillText('The melody', MARGIN, 720);
+  // Two staves fit when each name's tune is one line long; otherwise the first name has the staff.
+  const oneLine = (seq: Sequence): boolean => seq.totalUnits <= 4 * MEASURE_UNITS;
+  const twoStaves = duet !== undefined && oneLine(lead) && oneLine(duet);
+  const caption = (title: string, y: number): void => {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    fit(ctx, title, (px) => `800 ${px}px ${FONT}`, 28, 18, W - 2 * MARGIN);
+    ctx.fillText(title, MARGIN, y);
+  };
+  caption(duet ? clip(lead.text.trim(), 60) : 'The melody', 720);
   ctx.fillStyle = MUTED;
   ctx.font = `600 18px ${FONT}`;
   ctx.fillText('Every letter, its note on the staff, and its sargam', MARGIN, 756);
-  drawStaff(ctx, input.lead, MARGIN, 780, W - 2 * MARGIN, 600);
+  if (twoStaves) {
+    drawStaff(ctx, lead, MARGIN, 770, W - 2 * MARGIN, 280);
+    caption(clip(duet.text.trim(), 60), 1090);
+    drawStaff(ctx, duet, MARGIN, 1100, W - 2 * MARGIN, 280);
+  } else {
+    drawStaff(ctx, lead, MARGIN, 780, W - 2 * MARGIN, 600);
+  }
 
   // Footer: the sound + the QR code that plays it.
   const qrSize = 290;

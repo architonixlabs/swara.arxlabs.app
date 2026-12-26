@@ -5,6 +5,25 @@ delivery. Each sealed LOOP adds an entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Tune shape:** every name's melody gets a label read from its notes (Climber, Hill, Zigzag and five
+  more), with a small drawing of its line (LOOP 27, ADR-0014).
+- **Duet fit:** two names show on how many beats their tunes agree. A count, with no score. When fewer than
+  six in ten beats agree the count is left out and a plain, kind sentence stands in its place.
+- **Answer a tune:** the person who opens a link can add a name, hear the duet and send it back, without
+  leaving that screen. Links can say who sent them.
+- **Send video** as a main button on phones, and a preview of the exact message before sending.
+- **Thirteen occasions** (New Year, Good morning, Good night, Congratulations, Get well soon, Good luck,
+  Sorry, Miss you, Best friend, Holi, Raksha Bandhan, Makar Sankranti, Rath Yatra), a ready wish for each,
+  and two sounds: Night raga and Spring raga.
+
+### Changed
+
+- The occasion picker shows six, with the one in season first.
+- Eid uses the Evening flute sound. "Indian ragas" is now "Raga scales".
+- A duet keepsake shows both names.
+
 ## [1.2.0] — 2026-12-25
 
 ### Added

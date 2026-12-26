@@ -4,6 +4,7 @@ import { romanizeIndic, type Sequence } from '@swara/core';
 import { useStore } from '../state/store.js';
 import { flowerPalette } from '../viz/portrait.js';
 import { richText, useT } from '../i18n/index.js';
+import { Reading } from './Reading.js';
 import { Ribbon } from './Ribbon.js';
 import { SoundPortrait } from './SoundPortrait.js';
 
@@ -11,6 +12,8 @@ interface StageProps {
   sequence: Sequence;
   partner?: Sequence | undefined;
   position: () => number | null;
+  /** The view for someone who opened a link. */
+  brief?: boolean;
 }
 
 /** Long sentences use smaller letters, so the words take a few lines instead of half the screen. */
@@ -19,7 +22,7 @@ function letterSize(text: string): string {
   return length > 60 ? ' is-long' : length > 22 ? ' is-medium' : '';
 }
 
-export function Stage({ sequence, partner, position }: StageProps): React.JSX.Element {
+export function Stage({ sequence, partner, position, brief }: StageProps): React.JSX.Element {
   const text = useStore((s) => s.text);
   const scale = useStore((s) => s.scale);
   const instrument = useStore((s) => s.instrument);
@@ -54,6 +57,7 @@ export function Stage({ sequence, partner, position }: StageProps): React.JSX.El
           </p>
         )}
       </div>
+      {hasNotes && <Reading sequence={sequence} partner={partner} brief={brief ?? false} />}
     </section>
   );
 }

@@ -83,6 +83,7 @@ interface ResolvedCard {
   partner?: Sequence;
   display: string;
   gift?: CardGift;
+  from?: string;
   appUrl: string;
   imgUrl: string;
 }
@@ -103,6 +104,7 @@ function resolveCard(rawUrl: string): ResolvedCard {
       ...(partner ? { partner } : {}),
       display,
       ...giftFor(state, display),
+      ...(state.from ? { from: state.from } : {}),
       appUrl: `${BASE_URL}/?s=${sParam}`,
       imgUrl: `${BASE_URL}/og?s=${sParam}`,
     };
@@ -118,6 +120,7 @@ function resolveCard(rawUrl: string): ResolvedCard {
       ...(partner ? { partner } : {}),
       display,
       ...giftFor(tune, display),
+      ...(tune.from ? { from: tune.from } : {}),
       appUrl: `${BASE_URL}${path}`,
       imgUrl: `${BASE_URL}/og${path}`,
     };
@@ -197,6 +200,7 @@ const server = createServer((req, res) => {
     metaHtml({
       display: card.display,
       gift: card.gift,
+      from: card.from,
       appUrl: card.appUrl,
       imgUrl: card.imgUrl,
       baseUrl: BASE_URL,

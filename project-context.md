@@ -119,6 +119,18 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - **Framing** is allowed only for `/embed/` via nginx `$request_uri` maps — never add a
   location-level `add_header` (inheritance drops the security headers).
 
+### Readings and replies (LOOP 27, ADR-0014)
+
+- **Tune shape and duet fit are golden** (`core/shape.ts`, `core/fit.ts`), like the tune: a changed
+  threshold changes what people were told about their names. Fit is a **count**, never a score or a
+  percentage, and its words describe the two tunes, never the two people. No unkind word.
+- **`from` is who sent a link.** In the store, `from` is the name the next link will carry and `sentBy` is who
+  sent the link this visit opened. My tunes and the keepsake use `selectTunePath` (no sender).
+- **Occasions with moving dates are never date-guessed.** `occasionsFor(month, day)` takes the date from the
+  caller; `core` never reads the clock.
+- Every occasion needs `occasion.*`, `occasionTitle.*` and `wish.*` in both languages, and a `vibe` that is
+  a preset name.
+
 ### Critical don't-miss rules
 
 - ❌ Don't add a **runtime CDN dependency** for core function — vendor it (lamejs is bundled; PWA precaches the engine).
@@ -141,4 +153,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2026-12-25 (LOOP 26)._
+_Last updated: 2026-12-26 (LOOP 27)._

@@ -269,22 +269,23 @@ test.describe('playing', () => {
 });
 
 test.describe('sending', () => {
-  test('Send is within five tab stops of Play and carries the words and the link', async ({
+  test('Send is within seven tab stops of Play and carries the words and the link', async ({
     page,
   }) => {
     await page.goto('/');
     await page.getByLabel(NAME).fill('Riya');
     await page.getByText('Special day? Add a wish').click();
-    await page.getByRole('button', { name: 'Birthday' }).click();
-    await page.getByText('A birthday song for Riya').click();
+    await page.getByRole('button', { name: 'Birthday', exact: true }).click();
+    await page.locator('.gift summary').click();
     await play(page).focus();
-    for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+    // Seven stops: three helpers, the wish, the sender name, the message line, then Send.
+    for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
     const send = page.getByRole('link', { name: 'Send on WhatsApp' });
     await expect(send).toBeFocused();
     const href = new URL((await send.getAttribute('href'))!);
     expect(href.origin).toMatch(/whatsapp\.com$|wa\.me$/);
     expect(href.searchParams.get('text')).toMatch(
-      /^A birthday song for Riya\s+http.*\/t\/Riya\/~.*for=birthday/,
+      /^A birthday song for Riya\. Riya’s tune is a \w+\. What is yours\?\s+http.*\/t\/Riya\/~.*for=birthday/,
     );
   });
 
@@ -328,7 +329,8 @@ test.describe('sending', () => {
     await page.getByText('Fine-tune', { exact: true }).click();
     await page.getByLabel('Mood').selectOption('blues');
     await page.getByText('Special day? Add a wish').click();
-    await page.getByRole('button', { name: 'Diwali' }).click();
+    await page.getByRole('button', { name: 'More occasions' }).click();
+    await page.getByRole('button', { name: 'Diwali', exact: true }).click();
     await expect(page.getByLabel('Mood')).not.toHaveValue('blues');
     await page.getByRole('button', { name: 'Undo, bring back my sound' }).click();
     await expect(page.getByLabel('Mood')).toHaveValue('blues');
@@ -338,7 +340,6 @@ test.describe('sending', () => {
 test.describe('opened from a shared link', () => {
   for (const [button, id] of [
     ['Make one with your name', 'text'],
-    ['Add my name as a duet', 'partner'],
     ['Change this tune', 'sound-title'],
   ] as const) {
     test(`“${button}” moves to the right place`, async ({ page }) => {
@@ -483,7 +484,8 @@ test('typed words can be brought back even after choosing an occasion', async ({
   await page.getByRole('button', { name: 'Random name' }).click();
   await expect(page.getByRole('status')).toContainText(await input.inputValue());
   await page.locator('.gift summary').click();
-  await page.getByRole('button', { name: /Diwali/ }).click();
+  await page.getByRole('button', { name: 'More occasions' }).click();
+  await page.getByRole('button', { name: 'Diwali', exact: true }).click();
   await page.getByRole('button', { name: /^Undo/ }).click();
   await expect(input).toHaveValue('Priya');
 });

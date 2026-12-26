@@ -25,6 +25,11 @@ const tuneInUrl = (): ShareState | null =>
 const isOwnEntry = (): boolean =>
   (history.state as { swaraOwn?: boolean } | null)?.swaraOwn === true;
 
+/** The tune in the address this page was opened with, if any. */
+export function tuneFromLink(): ShareState | null {
+  return tuneInUrl();
+}
+
 /** True when this page was opened from a link to someone's playable tune. */
 export function arrivedFromLink(): boolean {
   if (isOwnEntry()) return false;

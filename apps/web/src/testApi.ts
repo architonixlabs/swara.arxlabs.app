@@ -34,6 +34,18 @@ export const __swara = {
   encodeMidi,
   videoFormat,
   renderKeepsake,
+  /** The current tune's keepsake page, with or without the duet's second name. */
+  keepsakeOfCurrent: (duet: boolean): Promise<Uint8Array> => {
+    const s = useStore.getState();
+    return renderKeepsake({
+      lead: selectSequence(s),
+      partner: duet ? selectPartnerSequence(s) : undefined,
+      headline: 'The song of',
+      name: s.text,
+      details: '',
+      url: 'https://swara.arxlabs.app/t/x',
+    });
+  },
   renderPortrait: (kind: 'gif' | 'png'): Promise<Uint8Array> => {
     const s = useStore.getState();
     const portrait = buildPortrait(selectScore(s), selectSequence(s), selectPartnerSequence(s));

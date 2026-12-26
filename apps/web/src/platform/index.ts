@@ -8,6 +8,7 @@
  */
 
 import {
+  canShareFiles,
   isUserCancellation,
   shareOrDownload,
   type ExportFormat,
@@ -129,7 +130,7 @@ export async function saveAudio(
       });
       if (share) {
         try {
-          await share.share({ url: uri, title: 'Swara' });
+          await share.share({ url: uri, title: 'Swara', text });
           return { where: 'shared', path: uri };
         } catch (error) {
           if (isUserCancellation(error)) return { where: 'cancelled', path: uri };
@@ -156,6 +157,14 @@ export async function saveAudio(
   // Web (and any shell whose bridge wasn't ready): Blob download / Web Share.
   const where = await shareOrDownload(bytes, filename, format, text);
   return { where };
+}
+
+/** True where a saved file opens the share menu, so a video can be sent, not only kept. */
+export function canSendFiles(): boolean {
+  const platform = getPlatform();
+  if (platform === 'tauri') return false;
+  if (platform !== 'web') return Boolean(cap()?.Plugins?.Share);
+  return canShareFiles();
 }
 
 /**

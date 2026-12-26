@@ -31,6 +31,8 @@ export interface ShareState {
   occasion?: OccasionId;
   /** Gift: a short dedication shown with the tune (≤ 80 characters). */
   message?: string;
+  /** Who sent it: a first name the recipient can answer (≤ 24 characters). Never changes the notes. */
+  from?: string;
 }
 
 /** Wire shape, per §4: short keys to keep links compact. `x` is optional for back-compat. */
@@ -51,6 +53,8 @@ interface Wire {
   o?: string | undefined;
   /** Gift message. */
   g?: string | undefined;
+  /** Sender's name. */
+  f?: string | undefined;
 }
 
 /** Public tune-setting bounds, matching the web controls/store contract. */
@@ -59,6 +63,8 @@ export const MAX_TEMPO = 220;
 export const MIN_SWING_PERCENT = 0;
 export const MAX_SWING_PERCENT = 36;
 export const MAX_SHARE_TEXT_LENGTH = 120;
+/** Longest sender name carried by a share link. */
+export const MAX_FROM_LENGTH = 24;
 
 const VALID_ROOTS: readonly number[] = Object.values(KEY_ROOTS);
 
@@ -96,6 +102,17 @@ export function clipShareText(value: string): string {
 
 function normalizeMessage(value: string): string {
   return dropHalfCharacters(value.slice(0, MAX_GIFT_MESSAGE_LENGTH)).trim();
+}
+
+/** A sender name fit for a link: one line, trimmed, capped, with no half emoji. */
+export function normalizeFrom(value: string): string {
+  return dropHalfCharacters(value.replace(/\s+/g, ' ').trim().slice(0, MAX_FROM_LENGTH)).trim();
+}
+
+/** The optional sender key, present only when set. */
+function fromOf(from: unknown): Pick<ShareState, 'from'> {
+  const name = typeof from === 'string' ? normalizeFrom(from) : '';
+  return name ? { from: name } : {};
 }
 
 /** The optional gift keys, present only when set (so plain tunes keep their exact shape). */
@@ -195,6 +212,7 @@ export function encodeShareHash(state: ShareState): string {
     t2: state.partnerText || undefined,
     o: state.occasion,
     g: state.message || undefined,
+    f: state.from || undefined,
   };
   const json = JSON.stringify(wire);
   return `?s=${bytesToBase64Url(utf8Encode(json))}`;
@@ -233,7 +251,8 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       !Number.isFinite(wire.s) ||
       (wire.x !== undefined && typeof wire.x !== 'boolean') ||
       (wire.t2 !== undefined && typeof wire.t2 !== 'string') ||
-      (wire.g !== undefined && typeof wire.g !== 'string')
+      (wire.g !== undefined && typeof wire.g !== 'string') ||
+      (wire.f !== undefined && typeof wire.f !== 'string')
     ) {
       return null;
     }
@@ -252,6 +271,7 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       // Back-compat: links predating song structure default it on.
       structure: wire.x ?? true,
       ...giftOf(wire.o, wire.g),
+      ...fromOf(wire.f),
     };
   } catch {
     return null;
@@ -305,6 +325,7 @@ export function encodeTunePath(s: ShareState): string {
   if (s.loop !== DEFAULT_SHARE.loop) d.push(`loop=${b01(s.loop)}`);
   if (s.occasion) d.push(`for=${s.occasion}`);
   if (s.message) d.push(`msg=${encodeURIComponent(dropHalfCharacters(s.message))}`);
+  if (s.from) d.push(`from=${encodeURIComponent(dropHalfCharacters(s.from))}`);
   if (d.length > 0) path += `/~${d.join(',')}`;
 
   return path;
@@ -331,7 +352,7 @@ function applyDelta(out: ShareState, token: string): void {
     else if (k === 'for' || k === 'msg') {
       const gift = k === 'for' ? giftOf(v, undefined) : giftOf(undefined, v);
       Object.assign(out, gift);
-    }
+    } else if (k === 'from') Object.assign(out, fromOf(v));
   }
 }
 

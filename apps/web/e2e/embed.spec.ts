@@ -76,7 +76,7 @@ test.describe('embed, share target & shortcuts (LOOP 22)', () => {
     ]);
 
     await page.goto('/?gift=birthday');
-    await expect(page.getByRole('button', { name: 'Birthday' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Birthday', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

@@ -25,6 +25,13 @@ test('plain links keep the original meta', () => {
   assert.match(metaHtml(base), /<title>Priya as music on Swara<\/title>/);
 });
 
+test('a link that carries its sender says so in the preview, escaped', () => {
+  const html = metaHtml({ ...base, from: 'Ram <b>' });
+  assert.match(html, /<title>From Ram &lt;b&gt;: Priya as music on Swara<\/title>/);
+  assert.match(html, /property="og:title" content="From Ram &lt;b&gt;: Priya as music on Swara"/);
+  assert.doesNotMatch(html, /<b>/);
+});
+
 test('a gift card renders a valid PNG', () => {
   const png = renderCardPng(buildSequence('Priya', 'pentatonic-major', 62), undefined, {
     title: 'A birthday song for Priya',

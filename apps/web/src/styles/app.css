@@ -452,6 +452,11 @@ select {
   border-radius: var(--radius);
   background: var(--bg);
   font: 500 0.9375rem/1.2 var(--font-heading);
+  /* A long occasion name wraps inside its chip at 200% zoom. */
+  max-width: 100%;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 button.chip:hover,
 .chip[aria-pressed='true'],
@@ -1023,4 +1028,158 @@ button.chip:hover,
 /* Letter-spacing pulls apart the shaped clusters of Devanagari, so it is always off in Hindi. */
 html:lang(hi) body * {
   letter-spacing: normal !important;
+}
+
+/* ---------- Readings and replies (LOOP 27) ---------- */
+.reading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Devanagari sits taller on its line than Latin; 6px looked cramped in Hindi. */
+  gap: 10px;
+  padding: 0 14px 14px;
+  text-align: center;
+}
+/* Smaller than the name above it, so the flower and the name stay the focus. */
+.reading-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  font: 600 1.125rem/1.25 var(--font-heading);
+}
+/* The melody in small: a dot for each note, like the note line lower on the page. */
+.reading-line {
+  flex: none;
+  width: 56px;
+  height: 24px;
+  color: var(--fg);
+}
+.reading-line polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.7;
+}
+.reading-line circle {
+  fill: currentColor;
+}
+/* The second voice differs by more than its colour. */
+.reading-line .is-duet {
+  color: var(--accent-duet);
+}
+.reading-line .is-duet polyline {
+  stroke-dasharray: 3 2;
+}
+.reading-facts {
+  max-width: 44ch;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+/* The second way to send: the same size as Send, quieter, so one action still leads. */
+.btn.send-btn.is-second {
+  /* A neutral edge: a teal outline is how a chosen chip looks. */
+  border-color: var(--line);
+  background: transparent;
+  color: var(--fg);
+}
+.btn.send-btn.is-second:hover {
+  background: rgb(37 214 176 / 0.12);
+}
+/* An odd number of everyday saves: the last takes the whole row, so none sits alone beside a gap. */
+.send-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.message-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.message-preview .toggle label {
+  font-size: 0.9375rem;
+}
+.chip.is-more {
+  color: var(--fg-muted);
+}
+.chip.is-more .icon {
+  color: inherit;
+  transition: transform var(--dur) var(--ease);
+}
+.chip.is-more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+.chip.use-wish {
+  align-self: flex-start;
+}
+/* Who sent it: information, so not in the colour of things to press, but not to be missed. */
+.greeting-from {
+  color: var(--fg);
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* On a recipient's screen the flower gives up height first, so its words are never cut off. */
+.recipient .stage {
+  min-height: min-content;
+}
+.recipient :is(.stage-words, .reading) {
+  flex: none;
+}
+.recipient .reading {
+  padding-bottom: 10px;
+}
+.reply,
+.reply-send,
+.reply-together {
+  grid-column: 1 / -1;
+}
+.reply,
+.reply-send {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.reply label {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.reply-together {
+  height: auto;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+.reply-other {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.reply-send .quiet-btn {
+  align-self: center;
+}
+.reply .input-row .send-btn {
+  flex: none;
+  padding-inline: 12px;
+  font-size: 1.0625rem;
+}
+@media (max-width: 339.98px) {
+  .reply .input-row {
+    flex-flow: column nowrap;
+    align-items: stretch;
+  }
+  .reply .input-row :is(.text-input, .btn) {
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip.is-more .icon {
+    transition: none;
+  }
+}
+.reply-other,
+.reply-send .quiet-btn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

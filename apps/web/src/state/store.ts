@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { CURATED, findActivePreset, findPreset, soundOf, type Sound } from './presets.js';
 import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
 import { initialLang, rememberLang, type Lang } from '../i18n/lang.js';
+import { loadSender, rememberSender } from './sender.js';
 import {
   buildSequence,
   buildArrangement,
@@ -14,6 +15,7 @@ import {
   findOccasion,
   type OccasionId,
   encodeTunePath,
+  normalizeFrom,
   DEFAULT_SHARE,
   KEY_ROOTS,
   KEY_NAMES,
@@ -80,6 +82,12 @@ export interface SwaraState {
   occasion: OccasionId | null;
   /** Gift: a short dedication (shared). */
   message: string;
+  /** The name carried in the link: the sender's own, or, on a link just opened, who sent it. */
+  from: string;
+  /** Who sent the link this visit arrived from ('' when it is not from a named person). */
+  sentBy: string;
+  /** Device-local: put the tune's shape or the duet's fit into the message that is sent. */
+  tellReading: boolean;
   /** Device-local library ("My tunes"). */
   library: SavedTune[];
   /** Device-local UI language. */
@@ -117,6 +125,9 @@ export interface SwaraState {
   /** Choose an occasion (applying its vibe), or clear it with null. */
   setOccasion: (occasion: OccasionId | null) => void;
   setMessage: (message: string) => void;
+  /** Set the sender's own name, and remember it on this device. */
+  setFrom: (from: string) => void;
+  setTellReading: (on: boolean) => void;
   /** Save the current tune to My tunes (moves it to the top if already saved); false if refused. */
   saveCurrent: () => boolean;
   removeSaved: (path: string) => void;
@@ -185,6 +196,9 @@ export const useStore = create<SwaraState>((set, get) => ({
   typingSound: false,
   occasion: null,
   message: '',
+  from: loadSender(),
+  sentBy: '',
+  tellReading: true,
   library: loadLibrary(),
   lang: INITIAL_LANG,
   ringtoneLength: 25,
@@ -236,8 +250,14 @@ export const useStore = create<SwaraState>((set, get) => ({
     else if (!findActivePreset(before)) set({ undo: { kind: 'sound', restore: custom } });
   },
   setMessage: (message) => set({ message }),
+  setFrom: (from) => {
+    // Typing keeps its spaces; the link and the saved copy get the tidy form.
+    rememberSender(normalizeFrom(from));
+    set({ from: from.slice(0, 40) });
+  },
+  setTellReading: (tellReading) => set({ tellReading }),
   saveCurrent: () => {
-    const library = addToLibrary(get().library, selectShareState(get()));
+    const library = addToLibrary(get().library, selectTuneState(get()));
     if (library) set({ library });
     return library !== null;
   },
@@ -315,7 +335,20 @@ export function selectShareState(state: SwaraState): ShareState {
     structure: state.structure,
     ...(state.occasion ? { occasion: state.occasion } : {}),
     ...(state.message.trim() ? { message: state.message.trim() } : {}),
+    ...(normalizeFrom(state.from) ? { from: normalizeFrom(state.from) } : {}),
   };
+}
+
+/** The tune alone, without who sent it: what My tunes keeps. */
+export function selectTuneState(state: SwaraState): ShareState {
+  const tune = { ...selectShareState(state) };
+  delete tune.from;
+  return tune;
+}
+
+/** The path My tunes knows this tune by. */
+export function selectTunePath(state: SwaraState): string {
+  return encodeTunePath(selectTuneState(state));
 }
 
 /**
@@ -344,6 +377,9 @@ export function applyShareState(s: ShareState): void {
     structure: s.structure,
     occasion: s.occasion ?? null,
     message: s.message ?? '',
+    // A link without a name keeps the sender's own remembered name for what they send next.
+    from: s.from ?? useStore.getState().from,
+    sentBy: s.from ?? '',
     undo: null,
     generated: false,
   });

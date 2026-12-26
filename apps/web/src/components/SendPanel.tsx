@@ -3,13 +3,15 @@
  * one big Send, the four things people save most, and the rest under "More ways to save".
  */
 
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   buildPortrait,
   encodeMidi,
-  encodeTunePath,
+  MAX_FROM_LENGTH,
   MAX_GIFT_MESSAGE_LENGTH,
-  OCCASIONS,
+  OCCASIONS_SHOWN,
+  occasionsFor,
   type Score,
   type Sequence,
 } from '@swara/core';
@@ -17,26 +19,24 @@ import {
   selectPartnerSequence,
   selectScore,
   selectSequence,
-  selectShareState,
-  selectShareTarget,
+  selectTunePath,
   useStore,
   type RingtoneLength,
   type SwaraState,
 } from '../state/store.js';
 import { exportMp3, exportRingtone, exportWav } from '../audio/offlineRender.js';
 import { copyText } from '../io/clipboard.js';
+import { useSend } from '../hooks/useSend.js';
 import { fileStem, type ExportFormat } from '../io/download.js';
 import { printImage } from '../io/print.js';
 import { useT, type MessageKey } from '../i18n/index.js';
 import {
+  canSendFiles,
   canSetRingtone,
   getPlatform,
   saveAudio,
-  sendLink,
-  sendMode,
   setAsRingtone,
   shareOrigin,
-  whatsAppUrl,
 } from '../platform/index.js';
 import { recordFlowerVideo, recordTuneVideo, videoFormat } from '../video/recordVideo.js';
 import { renderKeepsake } from '../viz/keepsake.js';
@@ -75,25 +75,63 @@ function GiftRow({ name, startOpen }: { name: string; startOpen: boolean }): Rea
   const undoLast = useStore((s) => s.undoLast);
   const t = useT();
   const title = occasion && name ? t(`occasionTitle.${occasion}`, { name }) : t('gift.summary');
+  const [all, setAll] = useState(false);
+  // Today's order: an occasion in season leads. The one chosen always stays in view.
+  const ordered = useMemo(() => {
+    const today = new Date();
+    return occasionsFor(today.getMonth() + 1, today.getDate());
+  }, []);
+  // Six first, and the chosen one with them. The rest follow "More occasions", so they come next
+  // for a keyboard as well as for the eye.
+  const first = ordered.filter((o, i) => i < OCCASIONS_SHOWN || o.id === occasion);
+  const rest = ordered.filter((o) => !first.includes(o));
+  const wishRef = useRef<HTMLInputElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const chip = (o: (typeof ordered)[number]): React.JSX.Element => {
+    const selected = o.id === occasion;
+    return (
+      <button
+        key={o.id}
+        type="button"
+        className="chip"
+        data-occasion={o.id}
+        aria-pressed={selected}
+        onClick={() => {
+          // A ready wish left untouched belongs to its occasion: it changes or goes with it.
+          if (occasion && message.trim() === t(`wish.${occasion}`)) {
+            setMessage(selected ? '' : t(`wish.${o.id}`));
+          }
+          // The chosen chip moves up beside the first six, as a new element. Focus goes with it.
+          flushSync(() => setOccasion(selected ? null : o.id));
+          const chips = chipsRef.current;
+          // Un-chosen while the list is closed, its chip is gone: "More occasions" takes the focus.
+          (
+            chips?.querySelector<HTMLElement>(`[data-occasion="${o.id}"]`) ??
+            chips?.querySelector<HTMLElement>('.is-more')
+          )?.focus();
+        }}
+      >
+        {t(`occasion.${o.id}`)}
+        {selected && <Icon name="check" size={16} />}
+      </button>
+    );
+  };
+  const wish = occasion ? t(`wish.${occasion}`) : '';
 
   return (
     <Disclosure className="gift" level={3} icon="gift" title={title} defaultOpen={startOpen}>
-      <div className="chips" role="group" aria-label={t('gift.occasion')}>
-        {OCCASIONS.map((o) => {
-          const selected = o.id === occasion;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              className="chip"
-              aria-pressed={selected}
-              onClick={() => setOccasion(selected ? null : o.id)}
-            >
-              <span aria-hidden="true">{o.emoji}</span> {t(`occasion.${o.id}`)}
-              {selected && <Icon name="check" size={16} />}
-            </button>
-          );
-        })}
+      <div className="chips" role="group" aria-label={t('gift.occasion')} ref={chipsRef}>
+        {first.map(chip)}
+        <button
+          type="button"
+          className="chip is-more"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
+          {t('gift.more')}
+          <Icon name="chevron" size={16} />
+        </button>
+        {all && rest.map(chip)}
       </div>
       {canUndo && (
         <button type="button" className="quiet-btn" onClick={undoLast}>
@@ -104,6 +142,7 @@ function GiftRow({ name, startOpen }: { name: string; startOpen: boolean }): Rea
       <div className="field">
         <label htmlFor="gift-message">{t('gift.message')}</label>
         <input
+          ref={wishRef}
           id="gift-message"
           type="text"
           className="text-input"
@@ -115,6 +154,20 @@ function GiftRow({ name, startOpen }: { name: string; startOpen: boolean }): Rea
           onChange={(e) => setMessage(e.target.value)}
         />
       </div>
+      {wish && message.trim() !== wish && (
+        <button
+          type="button"
+          className="chip use-wish"
+          onClick={() => {
+            // The button goes once the wish is in the box, so focus moves there with it.
+            setMessage(wish);
+            wishRef.current?.focus();
+          }}
+        >
+          <Icon name="plus" size={16} />
+          {t('gift.useWish', { wish })}
+        </button>
+      )}
       <p id="gift-hint" className="hint">
         {t('gift.hint')}
       </p>
@@ -133,13 +186,9 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
   const [startOpen] = useState(() => state.occasion !== null && !hasNotes);
 
   const name = displayName(state);
-  const target = selectShareTarget(state);
-  const link = `${shareOrigin()}${target}`;
-  const line = state.occasion
-    ? t(`occasionTitle.${state.occasion}`, { name })
-    : t('landing.shared', { name });
-  const mode = sendMode();
-  const saved = state.library.some((entry) => entry.path === target);
+  const { link, headline, reading, line, mode, whatsApp, send, copyLink } = useSend();
+  const saved = state.library.some((entry) => entry.path === selectTunePath(state));
+  const sendsFiles = canSendFiles();
   const platform = getPlatform();
   const canRecord = videoFormat() !== null;
   const pct = Math.round(progress * 100);
@@ -188,7 +237,7 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
     ];
   };
   const videoWords = (): { headline: string; name: string; message: string | undefined } => ({
-    headline: state.occasion ? line : t('media.tagline'),
+    headline: state.occasion ? headline : t('media.tagline'),
     name,
     message: state.message.trim() || undefined,
   });
@@ -203,7 +252,14 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
         videoWords(),
         setProgress,
       );
-      return save(bytes, `${stem}-flower.${format.ext}`, format.ext, t('export.label.video'));
+      // Sent as a file, the video still carries the way back: the message holds the link.
+      const { where } = await saveAudio(
+        bytes,
+        `${stem}-flower.${format.ext}`,
+        format.ext,
+        sendsFiles ? t('send.videoText', { line, link }) : name,
+      );
+      return outcomeMessage(t, where, t('export.label.video'));
     });
 
   const saveNoteVideo = (): Promise<void> =>
@@ -255,7 +311,8 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
       const s = now();
       const bytes = await renderKeepsake({
         lead: selectSequence(s),
-        headline: s.occasion ? line : t('media.songOf'),
+        partner: selectPartnerSequence(s),
+        headline: s.occasion ? headline : t('media.songOf'),
         name,
         message: s.message.trim() || undefined,
         details: t('media.details', {
@@ -264,7 +321,7 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
           instrument: t(`instrument.${s.instrument}`),
           bpm: s.tempo,
         }),
-        url: `${shareOrigin()}${encodeTunePath(selectShareState(s))}`,
+        url: `${shareOrigin()}${selectTunePath(s)}`,
       });
       if (!print) return save(bytes, `${stem}-keepsake.png`, 'png', t('export.label.keepsake'));
       await printImage(bytes, t('media.keepsakeAlt', { name }));
@@ -289,25 +346,13 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
         : t('export.ringtoneFallback', { outcome: outcome.toLowerCase() });
     });
 
-  const copyLink = async (): Promise<void> => {
-    showToast((await copyText(link)) ? t('share.copied') : t('share.copyFailed'));
-  };
   const copyEmbed = async (): Promise<void> => {
     const title = `Swara: ${name}`.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
     const html =
-      `<iframe src="${shareOrigin()}/embed${target}" title="${title}" ` +
+      `<iframe src="${shareOrigin()}/embed${selectTunePath(state)}" title="${title}" ` +
       `width="100%" height="440" style="border:0;border-radius:16px" loading="lazy"></iframe>`;
     showToast((await copyText(html)) ? t('share.embedCopied') : t('share.embedFailed'));
   };
-  const send = async (): Promise<void> => {
-    if (mode === 'copy') return copyLink();
-    try {
-      await sendLink(line, link);
-    } catch {
-      showToast(t('send.failed'));
-    }
-  };
-
   const jobButton = (
     kind: Job,
     label: string,
@@ -315,10 +360,11 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
     busyLabel: string,
     icon?: IconName,
     aria?: string,
+    big = false,
   ): React.JSX.Element => (
     <button
       type="button"
-      className="btn"
+      className={big ? 'btn send-btn is-second' : 'btn'}
       aria-disabled={job !== null}
       aria-label={job === kind ? undefined : aria}
       onClick={() => void onClick()}
@@ -339,10 +385,46 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
       <GiftRow name={name} startOpen={startOpen} />
       {hasNotes && (
         <>
+          <div className="field from-field">
+            <label htmlFor="from-name">{t('from.label')}</label>
+            <input
+              id="from-name"
+              type="text"
+              className="text-input"
+              placeholder={t('from.placeholder')}
+              value={state.from}
+              maxLength={MAX_FROM_LENGTH}
+              autoComplete="given-name"
+              onChange={(e) => state.setFrom(e.target.value)}
+            />
+          </div>
+          <div className="message-preview">
+            <p id="message-preview" data-testid="message-preview">
+              <span className="hint">{t('send.preview')}</span> “{line}”
+            </p>
+            {(state.message.trim() || state.from.trim()) && (
+              <p className="hint" data-testid="preview-inside">
+                {t('send.previewInside')}
+              </p>
+            )}
+            {reading && (
+              <div className="toggle">
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-describedby="message-preview"
+                    checked={state.tellReading}
+                    onChange={(e) => state.setTellReading(e.target.checked)}
+                  />
+                  {t('send.tell')}
+                </label>
+              </div>
+            )}
+          </div>
           {mode === 'whatsapp' ? (
             <a
               className="btn send-btn"
-              href={whatsAppUrl(line, link)}
+              href={whatsApp}
               target="_blank"
               rel="noopener noreferrer"
               aria-describedby="send-hint"
@@ -371,6 +453,9 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
             )}{' '}
             {t('share.privacy')}
           </p>
+          {sendsFiles &&
+            canRecord &&
+            jobButton('video', t('send.video'), saveVideo, recording, 'film', undefined, true)}
           <div className="send-grid">
             <button type="button" className="btn" onClick={() => void copyLink()}>
               <Icon name="link" />
@@ -387,7 +472,9 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
               <Icon name={saved ? 'check' : 'heart'} />
               {saved ? t('send.kept') : t('send.keep')}
             </button>
-            {canRecord && jobButton('video', t('export.flowerVideo'), saveVideo, recording, 'film')}
+            {canRecord &&
+              !sendsFiles &&
+              jobButton('video', t('export.flowerVideo'), saveVideo, recording, 'film')}
             {jobButton(
               'ringtone',
               t('export.ringtoneShort'),
