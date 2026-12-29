@@ -35,6 +35,7 @@ $env:SWARA_KEY_PASSWORD = $env:SWARA_KEYSTORE_PASSWORD
 | App or game, price                        | App, free                                                                                 |
 | Category                                  | Music & Audio                                                                             |
 | Privacy policy                            | https://swara.arxlabs.app/privacy.html (deploy the website first)                         |
+| Trader status, Terms of Service           | Trader; https://swara.arxlabs.app/terms.html                                              |
 | Data safety: collects or shares user data | No. The app has no internet permission                                                    |
 | Ads                                       | None                                                                                      |
 | App access                                | All parts work without special access                                                     |

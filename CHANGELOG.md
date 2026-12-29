@@ -17,6 +17,7 @@ delivery. Each sealed LOOP adds an entry.
 - **Thirteen occasions** (New Year, Good morning, Good night, Congratulations, Get well soon, Good luck,
   Sorry, Miss you, Best friend, Holi, Raksha Bandhan, Makar Sankranti, Rath Yatra), a ready wish for each,
   and two sounds: Night raga and Spring raga.
+- **Terms of service** page (`/terms.html`), linked from the privacy policy and from Google Play.
 
 ### Changed
 

@@ -134,3 +134,11 @@ test('the footer opens the privacy policy, which links back', async ({ page }) =
   await page.getByRole('link', { name: 'Back to Swara' }).click();
   await expect(page.getByLabel('Name or sentence')).toBeVisible();
 });
+
+test('the privacy policy opens the terms of service, which link back', async ({ page }) => {
+  await page.goto('/privacy.html');
+  await page.getByRole('link', { name: 'terms of service' }).click();
+  await expect(page.getByRole('heading', { name: 'Swara terms of service' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Swara' }).click();
+  await expect(page.getByLabel('Name or sentence')).toBeVisible();
+});
