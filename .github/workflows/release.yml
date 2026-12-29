@@ -99,6 +99,8 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: android-actions/setup-android@v3
+        # The default list also asks for 'tools', which Google has removed.
+        with: { packages: platform-tools }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm --filter @swara/capacitor-ringtone build
