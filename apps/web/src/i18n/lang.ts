@@ -2,7 +2,13 @@
 
 export type Lang = 'en' | 'hi' | 'or';
 
-export const LANGS: readonly Lang[] = ['en', 'hi', 'or'];
+/**
+ * Languages offered to visitors, in the switcher and from the browser's preference. Odia is complete
+ * but waits for a native speaker's check: add 'or' here to release it (ADR-0015).
+ */
+export const LANGS: readonly Lang[] = ['en', 'hi'];
+/** Every language that can be shown. A saved choice may name one that is not offered yet. */
+const ALL: readonly Lang[] = ['en', 'hi', 'or'];
 
 /** Each language named in itself, for the switcher. */
 export const LANG_LABELS: Readonly<Record<Lang, string>> = {
@@ -13,11 +19,11 @@ export const LANG_LABELS: Readonly<Record<Lang, string>> = {
 
 const KEY = 'swara.lang';
 
-/** Remembered choice, else the browser's preference (Hindi for `hi-*`, Odia for `or-*`), else English. */
+/** Remembered choice, else the browser's preference (Hindi for `hi-*`), else English. */
 export function initialLang(): Lang {
   try {
     const saved = globalThis.localStorage?.getItem(KEY);
-    const known = LANGS.find((l) => l === saved);
+    const known = ALL.find((l) => l === saved);
     if (known) return known;
   } catch {
     // Storage blocked — fall through to the browser preference.

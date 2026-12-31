@@ -22,7 +22,7 @@ Four simulated reviewers and Codex agreed a list of ten items in three steps (AD
 
 - **Clipping found by a test:** greetings with bells went 3.6 times over the limiter. Fixed with a mix level per
   instrument; 540 greetings measured, none at full scale.
-- **Changed on purpose in older tests:** the tab order now passes Odia and the occasion tiles before the field.
+- **Changed on purpose in older tests:** the tab order now passes the occasion tiles before the field.
 - **Local test runs:** on the build computer local connections freeze for 10 to 30 seconds when six or more test
   browsers connect at once, with any server. Two workers, the setting in `playwright.config.ts`, do not stall.
 

@@ -17,7 +17,7 @@ delivery. Each sealed LOOP adds an entry.
 - **Note shapes:** an arch over the flower with one shape for each note, which hops when its note sounds.
 - **Your own voice:** in the browser, record up to six seconds and it is laid over the tune in the video.
 - **My people:** names and dates kept on the device, with a reminder on the page when a day is near.
-- **Odia** as a third language. It still needs a check by a native speaker.
+- **Odia** translation, not offered on the page yet: it waits for a check by a native speaker.
 - **Tune shape:** every name's melody gets a label read from its notes (Climber, Hill, Zigzag and five
   more), with a small drawing of its line (LOOP 27, ADR-0014).
 - **Duet fit:** two names show on how many beats their tunes agree. A count, with no score. When fewer than

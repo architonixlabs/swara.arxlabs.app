@@ -1,3 +1,4 @@
+import { switchToOdia } from './helpers.js';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -42,13 +43,22 @@ test.describe('Hindi UI (LOOP 24)', () => {
     await context.close();
   });
 
-  test('an Odia browser gets Odia, and the shaped letters are never spaced apart', async ({
-    browser,
-  }) => {
+  test('Odia is not offered until it has been checked', async ({ browser }) => {
     const context = await browser.newContext({ locale: 'or-IN' });
     const page = await context.newPage();
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('lang', 'or');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.lang-switch button')).toHaveText(['EN', 'हिन्दी']);
+    await context.close();
+  });
+
+  test('Odia works when chosen, and the shaped letters are never spaced apart', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto('/');
+    await switchToOdia(page);
     await page.locator('#text').fill('ପ୍ରିୟା');
     await page.locator('[data-occasion=birthday]').click();
     await expect(page.locator('#gift-message')).toHaveValue(/!$/);

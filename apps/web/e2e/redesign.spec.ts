@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { switchToOdia } from './helpers.js';
 
 /** The checks agreed in docs/design/UX-REDESIGN-PLAN.md. */
 
@@ -8,6 +9,11 @@ const play = (page: Page) => page.getByRole('button', { name: 'Play', exact: tru
 const stop = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true });
 // The longest message a link can carry.
 const GIFT = `/t/Riya/~for=birthday,msg=${encodeURIComponent('With love from all of us at home, '.repeat(9).slice(0, 80))}`;
+
+async function choose(page: Page, lang: string): Promise<void> {
+  if (lang === 'ଓଡ଼ିଆ') return switchToOdia(page);
+  await page.locator(`.lang-switch [lang=${lang === 'हिन्दी' ? 'hi' : 'en'}]`).click();
+}
 
 async function box(page: Page, selector: string): Promise<{ top: number; bottom: number }> {
   return page
@@ -117,7 +123,7 @@ test.describe('first screen', () => {
     ] as const) {
       await page.setViewportSize({ width, height: 640 });
       await page.goto('/');
-      await page.getByRole('button', { name: lang }).click();
+      await choose(page, lang);
       await page.locator('#text').fill('Happy birthday dear Riya, may the year be full of music');
       await page.locator('#partner').fill('Aarav');
       await page.evaluate(() =>
@@ -401,7 +407,8 @@ test('no axe violations while playing, finished, and with everything open', asyn
   await check('everything open');
   await page.getByRole('button', { name: 'हिन्दी' }).click();
   await check('Hindi');
-  await page.getByRole('button', { name: 'ଓଡ଼ିଆ' }).click();
+  await switchToOdia(page);
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
   await check('Odia');
 });
 
@@ -492,11 +499,11 @@ test('typed words can be brought back even after choosing an occasion', async ({
   await expect(input).toHaveValue('Priya');
 });
 
-test('a name fits in the field at 200% zoom, in both languages', async ({ page }) => {
+test('a name fits in the field at 200% zoom, in every language', async ({ page }) => {
   await page.setViewportSize({ width: 195, height: 422 });
   await page.goto('/');
   for (const lang of ['EN', 'हिन्दी', 'ଓଡ଼ିଆ']) {
-    await page.locator('.lang-switch button', { hasText: lang }).click();
+    await choose(page, lang);
     const input = page.locator('#text');
     await input.fill('Priyanka');
     expect(await input.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -527,7 +534,7 @@ test('saving a first tune does not move the page on a phone', async ({ page }) =
     await page.goto('/');
     await page.evaluate(() => localStorage.removeItem('swara.library.v1'));
     await page.reload();
-    await page.locator('.lang-switch button', { hasText: lang }).click();
+    await choose(page, lang);
     await page.locator('#text').fill('Riya');
     const top = (): Promise<number> =>
       page.locator('#text').evaluate((el) => el.getBoundingClientRect().top + scrollY);

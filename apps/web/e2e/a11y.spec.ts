@@ -100,7 +100,6 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
       page.getByRole('link', { name: 'Compare names' }),
       page.getByRole('button', { name: 'English' }),
       page.getByRole('button', { name: 'हिन्दी' }),
-      page.getByRole('button', { name: 'ଓଡ଼ିଆ' }),
     ]) {
       await page.keyboard.press('Tab');
       await expect(target).toBeFocused();

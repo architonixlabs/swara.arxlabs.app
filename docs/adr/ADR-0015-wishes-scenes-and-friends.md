@@ -37,7 +37,8 @@ all of it to be built, for more than "a flower with music", and then for charact
   The Android app would need a microphone permission and a new Play data declaration.
 - **My people** is a list on the device (`swara.people.v1`). There are no notifications: they need a native
   plugin and a permission.
-- **Odia** is a full third language. It ships marked as unchecked until a native speaker has read it.
+- **Odia** is translated in full but not offered (`LANGS` in `i18n/lang.ts`) until a native speaker has read
+  it. The layout and accessibility tests still run in it.
 
 ## Consequences
 
