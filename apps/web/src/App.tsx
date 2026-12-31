@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { flushSync } from 'react-dom';
 import {
   findOccasion,
@@ -6,6 +14,8 @@ import {
   KEY_ROOTS,
   MAX_FROM_LENGTH,
   normalizeFrom,
+  sceneFor,
+  SCENES,
   type NoteStep,
 } from '@swara/core';
 import { useStore, selectSequence, selectPartnerSequence, selectScore } from './state/store.js';
@@ -14,7 +24,10 @@ import { LiveEngine } from './audio/LiveEngine.js';
 import { PianoRoll } from './viz/PianoRoll.js';
 import { Controls } from './components/Controls.js';
 import { HowItWorks } from './components/HowItWorks.js';
+import { Disclosure } from './components/Disclosure.js';
 import { Icon } from './components/Icon.js';
+import { OccasionTiles } from './components/OccasionTiles.js';
+import { People, PeopleSoon } from './components/People.js';
 import { MiniBar } from './components/MiniBar.js';
 import { Presets } from './components/Presets.js';
 import { NoteNames } from './components/NoteNames.js';
@@ -24,9 +37,12 @@ import { SendPanel } from './components/SendPanel.js';
 import { Stage } from './components/Stage.js';
 import { StatusLine } from './components/StatusLine.js';
 import { arrivedFromLink, tuneFromLink, useShareSync } from './hooks/useShareSync.js';
+import { usePeople } from './hooks/usePeople.js';
 import { useSend } from './hooks/useSend.js';
 import { tell } from './components/tell.js';
 import { loadSender } from './state/sender.js';
+import type { Person } from './state/people.js';
+import { chooseLang, chooseOccasion, wishFor, wishSomeoneElse } from './state/wish.js';
 import { getPlatform, haptic } from './platform/index.js';
 import { useT, LANGS, LANG_LABELS } from './i18n/index.js';
 import './styles/app.css';
@@ -114,6 +130,10 @@ export function App(): React.JSX.Element {
   const [replyNeed, setReplyNeed] = useState<'empty' | 'same' | null>(null);
   /** They added their name: the tune is now theirs to send back. */
   const [replied, setReplied] = useState(false);
+  /** Someone who came to change the sound sees the sound settings, even in a wish. */
+  const [soundOpen, setSoundOpen] = useState(false);
+  const book = usePeople();
+  const wishing = state.occasion !== null;
   const sending = useSend();
   const replyRef = useRef<HTMLInputElement>(null);
   const sentWish = useRef('');
@@ -246,7 +266,12 @@ export function App(): React.JSX.Element {
     stopPlayback();
     setComparing(text);
     state.announce(t('status.playing', { name: text }));
-    const score = selectScore({ ...useStore.getState(), text, partnerText: '' });
+    const score = selectScore({
+      ...useStore.getState(),
+      text,
+      partnerText: '',
+      greeting: false,
+    });
     return new Promise<boolean>((resolve) => {
       compareResolveRef.current = resolve;
       const finish = (completed: boolean): void => {
@@ -281,6 +306,7 @@ export function App(): React.JSX.Element {
     try {
       const started = await engine.play(score, {
         loop: current.loop,
+        voice: current.voice,
         onStep: (i) => {
           if (request !== playbackRequestRef.current) return;
           const latest = useStore.getState();
@@ -403,7 +429,7 @@ export function App(): React.JSX.Element {
   }, []);
 
   // Restart cleanly if a setting changes mid-play (incl. adding/editing the duet partner).
-  const tuneKey = `${state.text}|${state.partnerText}|${state.scale}|${state.key}|${state.instrument}|${state.chords}|${state.drums}|${state.harmony}|${state.structure}|${state.loop}`;
+  const tuneKey = `${state.text}|${state.partnerText}|${state.scale}|${state.key}|${state.instrument}|${state.chords}|${state.drums}|${state.harmony}|${state.structure}|${state.loop}|${state.greeting && state.occasion}`;
   const paceKey = `${state.tempo}|${state.swingPercent}`;
   const lastTuneKey = useRef(tuneKey);
   useEffect(() => {
@@ -479,6 +505,20 @@ export function App(): React.JSX.Element {
     replyRef.current?.focus();
     replyRef.current?.select();
   };
+  const wishAnother = (): void => {
+    stopPlayback();
+    wishSomeoneElse();
+    setNeedText(false);
+    window.scrollTo({ top: 0, behavior: motionAllowed() ? 'smooth' : 'auto' });
+    textRef.current?.focus({ preventScroll: true });
+    state.announce(t('send.anotherSaid'));
+  };
+  const wishPerson = (person: Person): void => {
+    stopPlayback();
+    wishFor(person.name, person.kind);
+    setNeedText(false);
+    toTop();
+  };
   const tuneName = state.text.trim();
   const showBox = !duetWithSender || otherName;
   const sendBackLabel = state.sentBy ? t('reply.send', { name: state.sentBy }) : t('reply.sendAny');
@@ -518,7 +558,7 @@ export function App(): React.JSX.Element {
           lang={l}
           aria-label={LANG_LABELS[l]}
           aria-pressed={state.lang === l}
-          onClick={() => state.setLang(l)}
+          onClick={() => chooseLang(l)}
         >
           {l === 'en' ? 'EN' : LANG_LABELS[l]}
         </button>
@@ -571,35 +611,43 @@ export function App(): React.JSX.Element {
   );
 
   if (recipient) {
+    const ground = SCENES[sceneFor(state.occasion, state.scale, state.instrument)].base;
+    const greeting = (
+      <section className="greeting" aria-label={t('landing.region')}>
+        {state.sentBy && !replied && (
+          <p className="greeting-from" data-testid="sent-by">
+            {t('landing.from', { name: state.sentBy })}
+          </p>
+        )}
+        <h2 data-testid={state.occasion ? 'gift-title' : undefined}>
+          {state.occasion ? (
+            <>
+              <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
+              {t(`occasionTitle.${state.occasion}`, { name })}
+            </>
+          ) : (
+            t('landing.shared', { name })
+          )}
+        </h2>
+        {state.message && (
+          <p className="greeting-message" data-testid="gift-message">
+            “{state.message}”
+          </p>
+        )}
+        <div className="greeting-play">{playButton}</div>
+        {errorLine}
+      </section>
+    );
     return (
-      <div className="app is-recipient">
+      <div className="app is-recipient" style={{ '--ground': ground } as CSSProperties}>
         {header}
         <main className="recipient">
-          <section className="greeting" aria-label={t('landing.region')}>
-            {state.sentBy && !replied && (
-              <p className="greeting-from" data-testid="sent-by">
-                {t('landing.from', { name: state.sentBy })}
-              </p>
-            )}
-            <h2 data-testid={state.occasion ? 'gift-title' : undefined}>
-              {state.occasion ? (
-                <>
-                  <span aria-hidden="true">{findOccasion(state.occasion).emoji} </span>
-                  {t(`occasionTitle.${state.occasion}`, { name })}
-                </>
-              ) : (
-                t('landing.shared', { name })
-              )}
-            </h2>
-            {state.message && (
-              <p className="greeting-message" data-testid="gift-message">
-                “{state.message}”
-              </p>
-            )}
-            <div className="greeting-play">{playButton}</div>
-            {errorLine}
-          </section>
-          <Stage sequence={sequence} partner={partnerSeq} position={playbackPosition} brief />
+          <Stage
+            sequence={sequence}
+            partner={partnerSeq}
+            position={playbackPosition}
+            greeting={greeting}
+          />
           {/* The space is kept from the start, so nothing moves when the tune ends. */}
           <section
             className={`your-turn${nextShown ? '' : ' is-waiting'}`}
@@ -761,7 +809,10 @@ export function App(): React.JSX.Element {
             <button
               type="button"
               className="btn"
-              onClick={() => leaveRecipientView(() => soundTitleRef.current)}
+              onClick={() => {
+                setSoundOpen(true);
+                leaveRecipientView(() => soundTitleRef.current);
+              }}
             >
               {t('landing.change')}
             </button>
@@ -773,6 +824,43 @@ export function App(): React.JSX.Element {
   }
 
   const canUndo = state.undo?.kind === 'words';
+  const soundSettings = (
+    <>
+      <Presets />
+      <div className="field">
+        <label htmlFor="partner">{t('duet.label')}</label>
+        <input
+          ref={partnerRef}
+          id="partner"
+          type="text"
+          className="text-input"
+          placeholder={t('duet.placeholder')}
+          value={state.partnerText}
+          maxLength={120}
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => state.setPartnerText(e.target.value)}
+        />
+      </div>
+      <Controls />
+    </>
+  );
+  const playItYourself = hasNotes && (
+    <section className="card" aria-labelledby="self-title">
+      <h2 id="self-title">{t('circuit.title')}</h2>
+      <PianoRoll
+        sequence={sequence}
+        currentStep={state.currentStep}
+        partner={partnerSeq}
+        partnerStep={state.currentPartnerStep}
+        onAudition={(stepIndex, note) => void onAudition(stepIndex, note)}
+        sargam={state.notation === 'sargam'}
+      />
+      {state.notation !== 'off' && (
+        <NoteNames sequence={sequence} currentStep={state.currentStep} notation={state.notation} />
+      )}
+    </section>
+  );
   const showBar = !typing && !playVisible && (comparing !== null || hasNotes);
 
   return (
@@ -781,7 +869,9 @@ export function App(): React.JSX.Element {
       <main>
         <div className="workspace">
           <section className="compose" aria-label={t('compose.region')}>
-            <h2 className="promise">{t('compose.promise')}</h2>
+            <PeopleSoon book={book} onWish={wishPerson} />
+            <h2 className="promise">{t(wishing ? 'compose.wishTitle' : 'compose.promise')}</h2>
+            <OccasionTiles />
             <div className="input-row">
               <label htmlFor="text" className="visually-hidden">
                 {t('compose.input')}
@@ -791,7 +881,7 @@ export function App(): React.JSX.Element {
                 id="text"
                 type="text"
                 className="text-input"
-                placeholder={t('compose.placeholder')}
+                placeholder={t(wishing ? 'compose.wishPlaceholder' : 'compose.placeholder')}
                 value={state.text}
                 maxLength={120}
                 autoComplete="off"
@@ -821,99 +911,107 @@ export function App(): React.JSX.Element {
             ) : (
               errorLine
             )}
-            <div className="helpers">
-              <button
-                ref={surpriseRef}
-                type="button"
-                className="quiet-btn"
-                onClick={() => newWords(state.surprise)}
-              >
-                <Icon name="wand" size={16} />
-                {t('actions.surprise')}
-              </button>
-              <button
-                type="button"
-                className="quiet-btn"
-                onClick={() => newWords(state.randomName)}
-              >
-                <Icon name="dice" size={16} />
-                {t('actions.random')}
-              </button>
-              {canUndo ? (
+            {wishing ? (
+              <div className="wish-tools">
+                <p className="hint">{t('compose.family')}</p>
+                <div className="helpers">
+                  <button
+                    type="button"
+                    className="quiet-btn"
+                    onClick={() => {
+                      flushSync(() => chooseOccasion(null));
+                      textRef.current?.focus();
+                    }}
+                  >
+                    <Icon name="close" size={16} />
+                    {t('compose.plain')}
+                  </button>
+                  {state.undo && (
+                    <button
+                      type="button"
+                      className="quiet-btn is-on"
+                      aria-label={canUndo ? t('actions.undoAria') : undefined}
+                      onClick={() => {
+                        state.undoLast();
+                        textRef.current?.focus();
+                      }}
+                    >
+                      <Icon name="undo" size={16} />
+                      {t(canUndo ? 'actions.undo' : 'gift.undoSound')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="helpers">
+                <button
+                  ref={surpriseRef}
+                  type="button"
+                  className="quiet-btn"
+                  onClick={() => newWords(state.surprise)}
+                >
+                  <Icon name="wand" size={16} />
+                  {t('actions.surprise')}
+                </button>
                 <button
                   type="button"
-                  className="quiet-btn is-on"
-                  aria-label={t('actions.undoAria')}
-                  onClick={() => {
-                    surpriseRef.current?.focus();
-                    state.undoLast();
-                  }}
+                  className="quiet-btn"
+                  onClick={() => newWords(state.randomName)}
                 >
-                  <Icon name="undo" size={16} />
-                  {t('actions.undo')}
+                  <Icon name="dice" size={16} />
+                  {t('actions.random')}
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  className={`quiet-btn${state.typingSound ? ' is-on' : ''}`}
-                  aria-pressed={state.typingSound}
-                  onClick={() => state.setTypingSound(!state.typingSound)}
-                >
-                  <Icon name={state.typingSound ? 'check' : 'keys'} size={16} />
-                  {t('typing.button')}
-                </button>
-              )}
-            </div>
+                {canUndo ? (
+                  <button
+                    type="button"
+                    className="quiet-btn is-on"
+                    aria-label={t('actions.undoAria')}
+                    onClick={() => {
+                      surpriseRef.current?.focus();
+                      state.undoLast();
+                    }}
+                  >
+                    <Icon name="undo" size={16} />
+                    {t('actions.undo')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={`quiet-btn${state.typingSound ? ' is-on' : ''}`}
+                    aria-pressed={state.typingSound}
+                    onClick={() => state.setTypingSound(!state.typingSound)}
+                  >
+                    <Icon name={state.typingSound ? 'check' : 'keys'} size={16} />
+                    {t('typing.button')}
+                  </button>
+                )}
+              </div>
+            )}
           </section>
 
           <div ref={pinRef} className="result">
             <Stage sequence={sequence} partner={partnerSeq} position={playbackPosition} />
-            {(hasNotes || state.occasion !== null) && <SendPanel sequence={sequence} />}
+            {(hasNotes || wishing) && (
+              <SendPanel sequence={sequence} onAnother={wishAnother} onRecord={stopPlayback} />
+            )}
           </div>
 
           <div className="tuning">
-            <section className="card" aria-labelledby="sound-title">
-              <h2 id="sound-title" ref={soundTitleRef} tabIndex={-1}>
-                {t('presets.title')}
-              </h2>
-              <Presets />
-              <div className="field">
-                <label htmlFor="partner">{t('duet.label')}</label>
-                <input
-                  ref={partnerRef}
-                  id="partner"
-                  type="text"
-                  className="text-input"
-                  placeholder={t('duet.placeholder')}
-                  value={state.partnerText}
-                  maxLength={120}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) => state.setPartnerText(e.target.value)}
-                />
-              </div>
-              <Controls />
-            </section>
-
-            {hasNotes && (
-              <section className="card" aria-labelledby="self-title">
-                <h2 id="self-title">{t('circuit.title')}</h2>
-                <PianoRoll
-                  sequence={sequence}
-                  currentStep={state.currentStep}
-                  partner={partnerSeq}
-                  partnerStep={state.currentPartnerStep}
-                  onAudition={(stepIndex, note) => void onAudition(stepIndex, note)}
-                  sargam={state.notation === 'sargam'}
-                />
-                {state.notation !== 'off' && (
-                  <NoteNames
-                    sequence={sequence}
-                    currentStep={state.currentStep}
-                    notation={state.notation}
-                  />
-                )}
-              </section>
+            {wishing && !soundOpen ? (
+              <Disclosure title={t('presets.title')}>
+                {soundSettings}
+                {playItYourself}
+              </Disclosure>
+            ) : (
+              <>
+                <section className="card" aria-labelledby="sound-title">
+                  <h2 id="sound-title" ref={soundTitleRef} tabIndex={-1}>
+                    {t('presets.title')}
+                  </h2>
+                  {soundSettings}
+                </section>
+                {playItYourself}
+              </>
             )}
           </div>
         </div>
@@ -931,6 +1029,7 @@ export function App(): React.JSX.Element {
               textRef.current?.focus();
             }}
           />
+          <People book={book} onWish={wishPerson} />
           <MyTunes onOpen={toTop} onEmpty={() => playRef.current?.focus()} />
           <HowItWorks />
         </div>
@@ -944,8 +1043,8 @@ export function App(): React.JSX.Element {
         {counts && (
           <p>
             {t('foot.stats', {
-              plays: counts.plays.toLocaleString(state.lang === 'hi' ? 'hi-IN' : undefined),
-              visits: counts.visits.toLocaleString(state.lang === 'hi' ? 'hi-IN' : undefined),
+              plays: counts.plays.toLocaleString(state.lang === 'en' ? undefined : 'hi-IN'),
+              visits: counts.visits.toLocaleString(state.lang === 'en' ? undefined : 'hi-IN'),
             })}
           </p>
         )}

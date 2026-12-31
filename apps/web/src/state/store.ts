@@ -8,9 +8,11 @@ import { CURATED, findActivePreset, findPreset, soundOf, type Sound } from './pr
 import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
 import { initialLang, rememberLang, type Lang } from '../i18n/lang.js';
 import { loadSender, rememberSender } from './sender.js';
+import type { VoiceClip } from '../audio/voice.js';
 import {
   buildSequence,
   buildArrangement,
+  buildGreeting,
   isRaga,
   findOccasion,
   type OccasionId,
@@ -78,8 +80,12 @@ export interface SwaraState {
   notation: Notation;
   /** Device-local: sound each new note while typing. */
   typingSound: boolean;
-  /** Gift: the occasion this tune celebrates (shared; presentation only). */
+  /** The occasion this tune celebrates (shared): it chooses the scene, the title and the wish. */
   occasion: OccasionId | null;
+  /** With an occasion, play the full greeting. False on links made before greetings existed. */
+  greeting: boolean;
+  /** A spoken wish for the video. Kept in memory only: never stored and never in a link. */
+  voice: VoiceClip | null;
   /** Gift: a short dedication (shared). */
   message: string;
   /** The name carried in the link: the sender's own, or, on a link just opened, who sent it. */
@@ -124,6 +130,8 @@ export interface SwaraState {
   setTypingSound: (on: boolean) => void;
   /** Choose an occasion (applying its vibe), or clear it with null. */
   setOccasion: (occasion: OccasionId | null) => void;
+  setGreeting: (on: boolean) => void;
+  setVoice: (voice: VoiceClip | null) => void;
   setMessage: (message: string) => void;
   /** Set the sender's own name, and remember it on this device. */
   setFrom: (from: string) => void;
@@ -195,6 +203,8 @@ export const useStore = create<SwaraState>((set, get) => ({
   notation: 'off',
   typingSound: false,
   occasion: null,
+  greeting: false,
+  voice: null,
   message: '',
   from: loadSender(),
   sentBy: '',
@@ -238,8 +248,11 @@ export const useStore = create<SwaraState>((set, get) => ({
   setTypingSound: (typingSound) => set({ typingSound }),
   setOccasion: (occasion) => {
     const before = get();
-    set({ occasion });
-    if (!occasion) return;
+    set({ occasion, greeting: occasion !== null });
+    if (!occasion) {
+      set({ voice: null });
+      return;
+    }
     before.applyPreset(findOccasion(occasion).vibe);
     // The occasion picks a vibe: offer the way back if that replaced a sound tuned by hand.
     // Typed words that Surprise me or Random name replaced keep their own way back.
@@ -249,6 +262,8 @@ export const useStore = create<SwaraState>((set, get) => ({
     } else if (before.undo) set({ undo: before.undo });
     else if (!findActivePreset(before)) set({ undo: { kind: 'sound', restore: custom } });
   },
+  setGreeting: (greeting) => set({ greeting }),
+  setVoice: (voice) => set({ voice }),
   setMessage: (message) => set({ message }),
   setFrom: (from) => {
     // Typing keeps its spaces; the link and the saved copy get the tidy form.
@@ -334,6 +349,7 @@ export function selectShareState(state: SwaraState): ShareState {
     swingPercent: state.swingPercent,
     structure: state.structure,
     ...(state.occasion ? { occasion: state.occasion } : {}),
+    ...(state.occasion && state.greeting ? { greeting: true as const } : {}),
     ...(state.message.trim() ? { message: state.message.trim() } : {}),
     ...(normalizeFrom(state.from) ? { from: normalizeFrom(state.from) } : {}),
   };
@@ -376,6 +392,8 @@ export function applyShareState(s: ShareState): void {
     swingPercent: s.swingPercent,
     structure: s.structure,
     occasion: s.occasion ?? null,
+    greeting: s.greeting ?? false,
+    voice: null,
     message: s.message ?? '',
     // A link without a name keeps the sender's own remembered name for what they send next.
     from: s.from ?? useStore.getState().from,
@@ -387,17 +405,18 @@ export function applyShareState(s: ShareState): void {
 
 /** Derive the deterministic Score from the full state (with the duet partner when present). */
 export function selectScore(state: SwaraState): Score {
-  return buildArrangement(
-    selectSequence(state),
-    {
-      tempo: state.tempo,
-      swing: (state.swingPercent / 36) * MAX_SWING,
-      instrument: state.instrument,
-      chords: state.chords,
-      drums: state.drums,
-      harmony: state.harmony,
-      structure: state.structure,
-    },
-    selectPartnerSequence(state),
-  );
+  const lead = selectSequence(state);
+  const partner = selectPartnerSequence(state);
+  const settings = {
+    tempo: state.tempo,
+    swing: (state.swingPercent / 36) * MAX_SWING,
+    instrument: state.instrument,
+    chords: state.chords,
+    drums: state.drums,
+    harmony: state.harmony,
+    structure: state.structure,
+  };
+  return state.occasion && state.greeting
+    ? buildGreeting(lead, settings, state.occasion, partner)
+    : buildArrangement(lead, settings, partner);
 }

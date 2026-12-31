@@ -278,13 +278,13 @@ test.describe('zoom and screen readers (LOOP 27)', () => {
       await page.setViewportSize({ width, height: 640 });
       await page.goto('/');
       await page.getByLabel(NAME).fill('Priya');
-      await page.getByText('Special day? Add a wish').click();
       await page.getByRole('button', { name: 'Wedding', exact: true }).click();
+      await page.getByLabel('Your wish').fill('Congratulations');
       await expect(page.getByRole('button', { name: /^Use “Wishing you both/ })).toBeVisible();
       expect(await sideways(page), `${width}`).toBeLessThanOrEqual(0);
       const overrun = await page.evaluate(() => {
         const wish = document.querySelector('.use-wish')!.getBoundingClientRect();
-        const panel = document.querySelector('.gift')!.getBoundingClientRect();
+        const panel = document.querySelector('.send')!.getBoundingClientRect();
         return wish.right - panel.right;
       });
       expect(overrun, `${width}`).toBeLessThanOrEqual(0);
@@ -322,13 +322,13 @@ test.describe('occasions and sending the video (LOOP 27)', () => {
     await page.clock.setFixedTime(new Date('2027-06-15T10:00:00'));
     await page.goto('/');
     await page.getByLabel(NAME).fill('Priya');
-    await page.getByText('Special day? Add a wish').click();
     const chips = page.getByRole('group', { name: 'Occasion' }).getByRole('button');
     await expect(chips).toHaveCount(7); // six occasions and "More occasions"
     await expect(chips.first()).toHaveText(/Birthday/);
     await page.getByRole('button', { name: 'More occasions' }).click();
     await expect(chips).toHaveCount(23);
     await page.getByRole('button', { name: 'Good night', exact: true }).click();
+    await page.getByText('Change the sound').click();
     await expect(page.getByRole('button', { name: 'Night raga' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -340,21 +340,23 @@ test.describe('occasions and sending the video (LOOP 27)', () => {
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     // The chosen one stays in view.
     await expect(chips).toHaveCount(8);
+    // Its wish is ready. One that was changed can be brought back.
+    await expect(page.getByLabel('Your wish')).toHaveValue('Good night, sleep well.');
+    await page.getByLabel('Your wish').fill('Sweet dreams');
     await page.getByRole('button', { name: 'Use “Good night, sleep well.”' }).click();
     await expect(page.getByLabel('Your wish')).toHaveValue('Good night, sleep well.');
     await expect(page.getByLabel('Your wish')).toBeFocused();
-    await expect(page).toHaveURL(/for=goodnight,msg=Good%20night%2C%20sleep%20well\./);
+    await expect(page).toHaveURL(/for=goodnight,arr=1,msg=Good%20night%2C%20sleep%20well\./);
   });
 
   test('New Year leads the occasions in its season', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-28T10:00:00'));
     await page.goto('/');
     await page.getByLabel(NAME).fill('Priya');
-    await page.getByText('Special day? Add a wish').click();
     const chips = page.getByRole('group', { name: 'Occasion' }).getByRole('button');
-    await expect(chips.first()).toHaveText(/New Year/);
+    await expect(chips.first()).toHaveText('Send a New Year wish');
     await chips.first().click();
-    await expect(page.getByRole('heading', { name: 'A New Year song for Priya' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Who is it for?' })).toBeVisible();
     const recipient = await page.context().newPage();
     await recipient.goto(page.url());
     await expect(recipient.getByTestId('gift-title')).toHaveText('🎆 A New Year song for Priya');
@@ -418,7 +420,6 @@ test.describe('sign-off fixes (LOOP 27)', () => {
     await page.clock.setFixedTime(new Date('2027-06-15T10:00:00'));
     await page.goto('/');
     await page.getByLabel(NAME).fill('Asha');
-    await page.getByText('Special day? Add a wish').click();
     await page.getByRole('button', { name: 'More occasions' }).click();
     const chip = page.getByRole('button', { name: 'Good night', exact: true });
     await chip.focus();
@@ -442,15 +443,12 @@ test.describe('sign-off fixes (LOOP 27)', () => {
     await page.clock.setFixedTime(new Date('2027-06-15T10:00:00'));
     await page.goto('/');
     await page.getByLabel(NAME).fill('Priya');
-    await page.getByText('Special day? Add a wish').click();
     await page.getByRole('button', { name: 'More occasions' }).click();
     const wish = page.getByLabel('Your wish');
     await page.getByRole('button', { name: 'Good night', exact: true }).click();
-    await page.getByRole('button', { name: 'Use “Good night, sleep well.”' }).click();
+    await expect(wish).toHaveValue('Good night, sleep well.');
     await page.getByRole('button', { name: 'Best friend', exact: true }).click();
     await expect(wish).toHaveValue('For my best friend.');
-    // The note under the preview says where the wish will be seen.
-    await expect(page.getByTestId('preview-inside')).toBeVisible();
     await wish.fill('See you on Sunday');
     await page.getByRole('button', { name: 'Good night', exact: true }).click();
     await expect(wish).toHaveValue('See you on Sunday');

@@ -37,7 +37,7 @@ async function flowerSeen(page: Page): Promise<number> {
       { message: 'the flower is drawn, not blank' },
     )
     .toBeGreaterThan(8);
-  const { top, bottom } = await box(page, '.portrait-canvas');
+  const { top, bottom } = await box(page, '.flower-spot');
   const height = page.viewportSize()!.height;
   return Math.max(0, Math.min(height, bottom) - Math.max(0, top)) / (bottom - top);
 }
@@ -75,7 +75,7 @@ test.describe('first screen', () => {
       await page.getByLabel(NAME).fill('Ada');
       const where = async (): Promise<unknown> => [
         await box(page, '.input-row'),
-        await box(page, '.portrait-canvas'),
+        await box(page, '.flower-spot'),
         await page.evaluate(() => scrollY),
       ];
       const typed = await where();
@@ -94,12 +94,12 @@ test.describe('first screen', () => {
       await page.evaluate(() => document.fonts.ready.then(() => true));
       expect((await box(page, '.btn.play')).bottom).toBeLessThanOrEqual(height);
       expect(await flowerSeen(page)).toBeGreaterThanOrEqual(share);
-      const flower = await box(page, '.portrait-canvas');
+      const flower = await box(page, '.flower-spot');
       await play(page).click();
       await expect(stop(page)).toBeVisible();
-      expect(await box(page, '.portrait-canvas')).toEqual(flower);
+      expect(await box(page, '.flower-spot')).toEqual(flower);
       await stop(page).click();
-      expect(await box(page, '.portrait-canvas')).toEqual(flower);
+      expect(await box(page, '.flower-spot')).toEqual(flower);
       if (share > 0) {
         expect((await box(page, '.your-turn .send-btn')).bottom).toBeLessThanOrEqual(height);
       }
@@ -110,8 +110,10 @@ test.describe('first screen', () => {
     for (const [width, lang] of [
       [320, 'English'],
       [320, 'हिन्दी'],
+      [320, 'ଓଡ଼ିଆ'],
       [195, 'English'],
       [195, 'हिन्दी'],
+      [195, 'ଓଡ଼ିଆ'],
     ] as const) {
       await page.setViewportSize({ width, height: 640 });
       await page.goto('/');
@@ -274,18 +276,16 @@ test.describe('sending', () => {
   }) => {
     await page.goto('/');
     await page.getByLabel(NAME).fill('Riya');
-    await page.getByText('Special day? Add a wish').click();
     await page.getByRole('button', { name: 'Birthday', exact: true }).click();
-    await page.locator('.gift summary').click();
     await play(page).focus();
-    // Seven stops: three helpers, the wish, the sender name, the message line, then Send.
-    for (let i = 0; i < 7; i++) await page.keyboard.press('Tab');
+    // Four stops: "Just a tune", the wish, the sender's name, then Send.
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
     const send = page.getByRole('link', { name: 'Send on WhatsApp' });
     await expect(send).toBeFocused();
     const href = new URL((await send.getAttribute('href'))!);
     expect(href.origin).toMatch(/whatsapp\.com$|wa\.me$/);
     expect(href.searchParams.get('text')).toMatch(
-      /^A birthday song for Riya\. Riya’s tune is a \w+\. What is yours\?\s+http.*\/t\/Riya\/~.*for=birthday/,
+      /^Happy birthday, Riya! I made this tune from your name\.\s+http.*\/t\/Riya\/~.*for=birthday,arr=1/,
     );
   });
 
@@ -328,9 +328,10 @@ test.describe('sending', () => {
 
     await page.getByText('Fine-tune', { exact: true }).click();
     await page.getByLabel('Mood').selectOption('blues');
-    await page.getByText('Special day? Add a wish').click();
     await page.getByRole('button', { name: 'More occasions' }).click();
     await page.getByRole('button', { name: 'Diwali', exact: true }).click();
+    await page.getByText('Change the sound').click();
+    await page.getByText('Fine-tune', { exact: true }).click();
     await expect(page.getByLabel('Mood')).not.toHaveValue('blues');
     await page.getByRole('button', { name: 'Undo, bring back my sound' }).click();
     await expect(page.getByLabel('Mood')).toHaveValue('blues');
@@ -400,6 +401,8 @@ test('no axe violations while playing, finished, and with everything open', asyn
   await check('everything open');
   await page.getByRole('button', { name: 'हिन्दी' }).click();
   await check('Hindi');
+  await page.getByRole('button', { name: 'ଓଡ଼ିଆ' }).click();
+  await check('Odia');
 });
 
 test.describe('when things go wrong', () => {
@@ -483,7 +486,6 @@ test('typed words can be brought back even after choosing an occasion', async ({
   await input.fill('Priya');
   await page.getByRole('button', { name: 'Random name' }).click();
   await expect(page.getByRole('status')).toContainText(await input.inputValue());
-  await page.locator('.gift summary').click();
   await page.getByRole('button', { name: 'More occasions' }).click();
   await page.getByRole('button', { name: 'Diwali', exact: true }).click();
   await page.getByRole('button', { name: /^Undo/ }).click();
@@ -493,7 +495,7 @@ test('typed words can be brought back even after choosing an occasion', async ({
 test('a name fits in the field at 200% zoom, in both languages', async ({ page }) => {
   await page.setViewportSize({ width: 195, height: 422 });
   await page.goto('/');
-  for (const lang of ['EN', 'हिन्दी']) {
+  for (const lang of ['EN', 'हिन्दी', 'ଓଡ଼ିଆ']) {
     await page.locator('.lang-switch button', { hasText: lang }).click();
     const input = page.locator('#text');
     await input.fill('Priyanka');
@@ -521,7 +523,7 @@ test('the small Play bar never hides the control that gets focus', async ({ page
 
 test('saving a first tune does not move the page on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  for (const lang of ['EN', 'हिन्दी']) {
+  for (const lang of ['EN', 'हिन्दी', 'ଓଡ଼ିଆ']) {
     await page.goto('/');
     await page.evaluate(() => localStorage.removeItem('swara.library.v1'));
     await page.reload();

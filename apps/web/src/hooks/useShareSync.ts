@@ -17,6 +17,7 @@ import {
   type ShareState,
 } from '@swara/core';
 import { useStore, selectShareTarget, applyShareState } from '../state/store.js';
+import { chooseOccasion } from '../state/wish.js';
 import { useT } from '../i18n/index.js';
 
 const tuneInUrl = (): ShareState | null =>
@@ -64,7 +65,7 @@ export function useShareSync(own: boolean): void {
     // App shortcuts.
     if (params.get('surprise') === '1') store.surprise();
     const gift = params.get('gift');
-    if (isOccasionId(gift)) store.setOccasion(gift);
+    if (isOccasionId(gift)) chooseOccasion(gift);
   }, []);
 
   // Keep the address bar in sync with the canonical share URL.

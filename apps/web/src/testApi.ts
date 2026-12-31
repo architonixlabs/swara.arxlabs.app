@@ -13,7 +13,13 @@ import {
   encodeMidi,
   buildPortrait,
 } from '@swara/core';
-import { selectScore, selectSequence, selectPartnerSequence, useStore } from './state/store.js';
+import {
+  applyShareState,
+  selectScore,
+  selectSequence,
+  selectPartnerSequence,
+  useStore,
+} from './state/store.js';
 import { exportWav, exportMp3, exportRingtone, singlePassDuration } from './audio/offlineRender.js';
 import { renderShareCard } from './viz/shareCard.js';
 import { videoFormat } from './video/recordVideo.js';
@@ -23,6 +29,7 @@ import { flowerPalette, renderPortraitGif, renderPortraitPng } from './viz/portr
 export const __swara = {
   currentScore: (): Score => selectScore(useStore.getState()),
   partnerStep: (): number | null => useStore.getState().currentPartnerStep,
+  open: applyShareState,
   exportWav,
   exportMp3,
   exportRingtone,

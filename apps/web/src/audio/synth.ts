@@ -101,7 +101,11 @@ function makeNoiseBuffer(ctx: BaseAudioContext, seconds: number): AudioBuffer {
 }
 
 /** Build the master chain: bus → compressor → output → destination, with a reverb return. */
-export function buildMasterChain(ctx: BaseAudioContext, destination: AudioNode): MasterChain {
+export function buildMasterChain(
+  ctx: BaseAudioContext,
+  destination: AudioNode,
+  level = 1,
+): MasterChain {
   const output = ctx.createGain();
   output.gain.value = 1; // final output gain (ringtone fade target)
 
@@ -111,7 +115,7 @@ export function buildMasterChain(ctx: BaseAudioContext, destination: AudioNode):
   limiter.oversample = 'none'; // memoryless → byte-deterministic offline render
 
   const bus = ctx.createGain();
-  bus.gain.value = MASTER_GAIN;
+  bus.gain.value = MASTER_GAIN * level;
 
   const reverbInput = ctx.createConvolver();
   reverbInput.buffer = makeImpulse(ctx, IMPULSE_SECONDS);

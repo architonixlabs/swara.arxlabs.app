@@ -66,6 +66,9 @@ export function metaHtml({ display, appUrl, imgUrl, baseUrl, gift, from }: MetaI
   const U = esc(appUrl);
   const I = esc(imgUrl);
   const N = esc(display || 'Swara');
+  const A = esc(
+    `${gift?.message ? `“${gift.message}” ` : ''}The flower grown from ${display || 'Swara'}${from ? `, from ${from}` : ''}.`,
+  );
 
   const jsonld = escScriptJson(
     JSON.stringify({
@@ -96,7 +99,7 @@ export function metaHtml({ display, appUrl, imgUrl, baseUrl, gift, from }: MetaI
 <meta property="og:image" content="${I}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${N} drawn as a melody on Swara">
+<meta property="og:image:alt" content="${A}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${T}">
 <meta name="twitter:description" content="${D}">

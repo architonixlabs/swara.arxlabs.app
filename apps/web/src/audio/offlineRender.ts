@@ -36,7 +36,7 @@ async function render(
 ): Promise<AudioBuffer> {
   const length = Math.max(1, Math.ceil(durationSec * RENDER_SAMPLE_RATE));
   const ctx = new OfflineAudioContext(2, length, RENDER_SAMPLE_RATE);
-  const chain = buildMasterChain(ctx, ctx.destination);
+  const chain = buildMasterChain(ctx, ctx.destination, score.level);
   const pending = starts
     .flatMap((start) => score.events.map((ev) => ({ ev, at: start + ev.time })))
     .sort((a, b) => a.at - b.at);

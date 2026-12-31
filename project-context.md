@@ -110,9 +110,9 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
   tabla. Never change a §4 scale/chord/drum constant to suit a raga (ADR-0006). New synth voices
   need headroom: the raga e2e asserts **zero samples ≥ 0.99 full scale**.
 - **UI copy goes through `i18n/`** (`useT`). English values in `en.ts` are the exact accessible
-  names the e2e/axe suites assert; `hi.ts` must cover every key (the type enforces it). Don't put
-  letter-spacing on text that may be Devanagari.
-- **Device-local storage** (`swara.library.v1`, `swara.lang`) is always wrapped in try/catch and
+  names the e2e/axe suites assert; `hi.ts` and `or.ts` must cover every key (the type enforces it). Don't put
+  letter-spacing on text that may be Devanagari or Odia.
+- **Device-local storage** (`swara.library.v1`, `swara.lang`, `swara.from`, `swara.people.v1`) is always wrapped in try/catch and
   re-validated on read; nothing else is persisted. Gift data lives only in share links.
 - **Sound portrait** geometry (`core/portrait.ts`) is golden, like the tune: changing it changes
   everyone's flower. Paint it only through `viz/portrait.ts` so screen, PNG, GIF and video match (ADR-0012).
@@ -128,8 +128,20 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
   sent the link this visit opened. My tunes and the keepsake use `selectTunePath` (no sender).
 - **Occasions with moving dates are never date-guessed.** `occasionsFor(month, day)` takes the date from the
   caller; `core` never reads the clock.
-- Every occasion needs `occasion.*`, `occasionTitle.*` and `wish.*` in both languages, and a `vibe` that is
+- Every occasion needs `occasion.*`, `occasionTitle.*` and `wish.*` in all three languages, a scene and a melody, and a `vibe` that is
   a preset name.
+
+### Wishes, scenes and friends (LOOP 28, ADR-0015)
+
+- **A link without `arr=1` must keep its plain tune.** Only `buildGreeting` makes greetings; the name's notes
+  inside one never change.
+- **Everything that adds sound to a greeting needs headroom.** Set `LEVEL` in `core/greeting.ts` from a
+  measurement; the e2e asserts that no greeting reaches full scale. Never change the level of plain tunes.
+- **Draw through `Painter`** (`core/scene.ts`, `friends.ts`, `card.ts`), never the DOM canvas type, so the page,
+  the video, the picture and the link preview stay the same. No image files.
+- **Friends are animals**, never people or deities. They move only when `beat` is given.
+- **Nothing moves for ever:** one entrance, then only while the tune plays, and never with reduced motion.
+- **A recorded voice** lives in memory and in the video only: never in storage, a link or a request.
 
 ### Critical don't-miss rules
 
@@ -153,4 +165,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2026-12-26 (LOOP 27)._
+_Last updated: 2027-01-01 (LOOP 28)._

@@ -12,6 +12,16 @@ export function Controls(): React.JSX.Element {
   const t = useT();
   const raga = isRaga(s.scale);
   const toggles = [
+    ...(s.occasion
+      ? [
+          {
+            id: 'greeting',
+            checked: s.greeting,
+            set: s.setGreeting,
+            hint: t('controls.greetingTitle'),
+          } as const,
+        ]
+      : []),
     {
       id: 'chords',
       checked: s.chords,

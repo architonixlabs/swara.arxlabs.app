@@ -12,6 +12,11 @@ export * from './theory.js';
 export * from './indic.js';
 export * from './sequence.js';
 export * from './arrangement.js';
+export * from './greeting.js';
+export * from './paint.js';
+export * from './scene.js';
+export * from './friends.js';
+export * from './card.js';
 export * from './encode-wav.js';
 export * from './encode-mp3.js';
 export * from './share.js';
@@ -35,3 +40,5 @@ export interface CoreInfo {
 export function coreInfo(): CoreInfo {
   return { name: CORE_NAME, version: CORE_VERSION };
 }
+export * from './dates.js';
+export * from './voice.js';

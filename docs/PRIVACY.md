@@ -20,6 +20,10 @@ address, tune, or timestamp, and are retained until the deployment owner resets 
 - **My tunes** (`swara.library.v1`), your **language choice** (`swara.lang`) and, if you type one,
   the **sender name** you add to links (`swara.from`) are kept in the browser's local storage on
   your device only. They are never sent anywhere; clearing site data removes them.
+- **My people** (`swara.people.v1`): the names, dates and occasions you add are kept in the same local
+  storage. They are never sent anywhere. A reminder shows only on the page, when Swara is opened.
+- **A recorded voice** (website only) stays in the page's memory until it is removed or the page is closed.
+  It is never uploaded, stored or put in a link. It leaves the device only inside a video you share.
 - **Your sender name is optional.** When you add it, it is written into the links you send (so the
   person who opens one sees who sent it and can answer), and nowhere else. My tunes keeps the tune
   without it.

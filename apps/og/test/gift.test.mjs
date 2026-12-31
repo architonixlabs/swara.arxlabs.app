@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSequence } from '@swara/core';
+import { decodeTunePath } from '@swara/core';
 import { metaHtml } from '../dist/html.js';
-import { renderCardPng } from '../dist/render.js';
+import { cardFor, renderCardPng } from '../dist/render.js';
 
 const base = {
   display: 'Priya',
@@ -32,10 +32,37 @@ test('a link that carries its sender says so in the preview, escaped', () => {
   assert.doesNotMatch(html, /<b>/);
 });
 
-test('a gift card renders a valid PNG', () => {
-  const png = renderCardPng(buildSequence('Priya', 'pentatonic-major', 62), undefined, {
-    title: 'A birthday song for Priya',
-    message: 'With love, Ram',
-  });
-  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const wish = decodeTunePath('/t/Priya/~for=newyear,arr=1,msg=Happy%20New%20Year!,from=Ram');
+
+test('the preview shows the wish, the name, the sender and the occasion’s scene', () => {
+  const card = cardFor(wish);
+  assert.equal(card.title, 'Happy New Year!');
+  assert.equal(card.name, 'Priya');
+  assert.equal(card.from, '– Ram');
+  assert.equal(card.scene, 'fireworks');
+  assert.equal(card.portrait.rings.length, 5);
+});
+
+test('a gift without a wish shows its title, and a plain tune says what this is', () => {
+  assert.equal(cardFor(decodeTunePath('/t/Priya/~for=diwali')).title, 'A Diwali song for Priya');
+  const plain = cardFor(decodeTunePath('/t/Priya/Ram'));
+  assert.equal(plain.title, 'Hear your name as music');
+  assert.equal(plain.name, 'Priya × Ram');
+  assert.equal(plain.from, undefined);
+});
+
+test('previews render as valid pictures of the size the page promises', () => {
+  const long = decodeTunePath(
+    `/t/${encodeURIComponent('Venkatanarasimha Rajuvaripeta and family '.repeat(3).slice(0, 119))}`,
+  );
+  for (const tune of [wish, long]) {
+    const png = renderCardPng(cardFor(tune));
+    assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  }
+});
+
+test('the picture is described with its wish and sender, escaped', () => {
+  const html = metaHtml({ ...base, from: 'Ram', gift: { title: 'x', message: 'Hi <3' } });
+  assert.match(html, /og:image:alt" content="“Hi &lt;3” The flower grown from Priya, from Ram\."/);
 });

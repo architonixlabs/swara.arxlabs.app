@@ -5,17 +5,17 @@ test.describe('gifts, MIDI, alert tone & play-as-you-type (LOOP 19)', () => {
   test('an occasion and message travel in the link and greet the recipient', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Name or sentence').fill('Priya');
-    await page.getByText('Special day? Add a wish').click();
     await page.getByRole('button', { name: 'Birthday' }).click();
 
-    // The occasion applies its vibe.
+    // The occasion applies its vibe, which is one press away in "Change the sound".
+    await page.getByText('Change the sound').click();
     await expect(page.getByRole('button', { name: 'Festival' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await page.getByLabel('Your wish').fill('With love, Ram');
 
-    await expect(page).toHaveURL(/\/t\/Priya\/~.*for=birthday,msg=With%20love%2C%20Ram/);
+    await expect(page).toHaveURL(/\/t\/Priya\/~.*for=birthday,arr=1,msg=With%20love%2C%20Ram/);
     const link = page.url();
 
     // The recipient opens the link: a gift landing, not the generic one.

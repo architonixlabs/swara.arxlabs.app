@@ -42,6 +42,23 @@ test.describe('Hindi UI (LOOP 24)', () => {
     await context.close();
   });
 
+  test('an Odia browser gets Odia, and the shaped letters are never spaced apart', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ locale: 'or-IN' });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'or');
+    await page.locator('#text').fill('ପ୍ରିୟା');
+    await page.locator('[data-occasion=birthday]').click();
+    await expect(page.locator('#gift-message')).toHaveValue(/!$/);
+    await expect(page.getByTestId('message-preview')).toContainText('ପ୍ରିୟା!');
+    // A ready wish follows the language.
+    await page.getByRole('button', { name: 'English' }).click();
+    await expect(page.locator('#gift-message')).toHaveValue('Happy birthday!');
+    await context.close();
+  });
+
   test('every Hindi screen element is translated (no English leaks in the main view)', async ({
     browser,
   }) => {
@@ -52,7 +69,6 @@ test.describe('Hindi UI (LOOP 24)', () => {
     await page.getByRole('button', { name: 'बजाएँ', exact: true }).click();
     await page.getByRole('button', { name: 'रोकें', exact: true }).click();
     await page.getByText('बारीकियाँ', { exact: true }).click();
-    await page.getByText('ख़ास दिन? संदेश जोड़ें').click();
     await page.getByRole('link', { name: 'नामों की तुलना' }).click();
     await page.getByText('सहेजने के और तरीक़े').click();
 

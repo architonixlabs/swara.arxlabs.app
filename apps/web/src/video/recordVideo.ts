@@ -1,6 +1,6 @@
 /**
- * Video export — a portrait (9:16) clip of the melodic circuit, or of the sound portrait's flower,
- * moving in time with the tune, for WhatsApp Status / Reels / Shorts. Recorded locally with `MediaRecorder`; nothing is uploaded.
+ * Video export — a portrait (9:16) clip of the melodic circuit, or of the greeting
+ * (scene, flower and words), moving in time with the tune, for WhatsApp Status / Reels / Shorts. Recorded locally with `MediaRecorder`; nothing is uploaded.
  *
  * The soundtrack is the SAME deterministic offline render as the WAV export (ADR-0002), played
  * silently into a `MediaStreamAudioDestinationNode` — so the video sounds exactly like the file.
@@ -8,9 +8,21 @@
  * and are not deterministic (ADR-0008).
  */
 
-import type { NoteStep, Portrait, Score, Sequence, ToneEvent } from '@swara/core';
+import {
+  mixVoice,
+  paintGreetingCard,
+  sceneEnergy,
+  STILL_CLOCK,
+  voiceStart,
+  type GreetingCard,
+  type NoteStep,
+  type Score,
+  type Sequence,
+  type ToneEvent,
+} from '@swara/core';
+import type { VoiceClip } from '../audio/voice.js';
 import { renderScoreBuffer } from '../audio/offlineRender.js';
-import { loadFlowerFont, paintFlower, type FlowerPalette } from '../viz/portrait.js';
+import { loadFlowerFont } from '../viz/portrait.js';
 
 export const VIDEO_WIDTH = 720;
 export const VIDEO_HEIGHT = 1280;
@@ -215,39 +227,6 @@ function drawFrame({ ctx, score, lead, partner, text, cues }: Frame, t: number):
   ctx.textAlign = 'left';
 }
 
-/** One frame of the flower video: the same words and wordmark, on the flower's own ground. */
-function drawFlowerFrame(
-  ctx: CanvasRenderingContext2D,
-  portrait: Portrait,
-  palette: FlowerPalette,
-  text: VideoText,
-  t: number,
-): void {
-  const W = VIDEO_WIDTH;
-  ctx.fillStyle = palette.ground;
-  ctx.fillRect(0, 0, W, VIDEO_HEIGHT);
-  paintFlower(ctx, portrait, palette, W / 2, 720, 330, { t });
-
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = palette.spark;
-  ctx.font = '700 72px Fredoka, system-ui, sans-serif';
-  ctx.fillText('SWARA', W / 2, 84);
-  const name = clip(text.name, 40);
-  fitFont(ctx, name, '800', 64, 30, W - 96);
-  ctx.fillText(name, W / 2, 242);
-  ctx.fillStyle = '#f4f7fb';
-  fitFont(ctx, text.headline, '700', 32, 20, W - 96);
-  ctx.fillText(text.headline, W / 2, 178);
-  if (text.message) {
-    const msg = `“${clip(text.message, 60)}”`;
-    fitFont(ctx, msg, 'italic 600', 30, 20, W - 96);
-    ctx.fillText(msg, W / 2, 1104);
-  }
-  ctx.font = '400 24px "JetBrains Mono", monospace';
-  ctx.fillText('make yours · swara.arxlabs.app', W / 2, VIDEO_HEIGHT - 80);
-}
-
 type Recording = Promise<{ bytes: Uint8Array; format: VideoFormat }>;
 
 /** Record the tune as a video of the melodic circuit. */
@@ -270,20 +249,50 @@ export function recordTuneVideo(
   );
 }
 
-/** Record the tune as a video of its flower opening note by note. */
-export async function recordFlowerVideo(
+/** Record the greeting as a video: its scene, its flower opening note by note, and its words. */
+export async function recordGreetingVideo(
   score: Score,
-  portrait: Portrait,
-  palette: FlowerPalette,
-  text: VideoText,
+  card: GreetingCard,
+  voice: VoiceClip | null,
   onProgress?: (fraction: number) => void,
 ): Recording {
   await loadFlowerFont();
+  const beats = score.events.filter((e) => e.type === 'drum' && e.accent).map((e) => e.time);
   return recordVideo(
     score,
-    (ctx, t) => drawFlowerFrame(ctx, portrait, palette, text, t),
+    (ctx, t) =>
+      paintGreetingCard(
+        ctx,
+        VIDEO_WIDTH,
+        VIDEO_HEIGHT,
+        card,
+        {
+          clock: STILL_CLOCK + t,
+          energy: sceneEnergy(beats, score.sections, t),
+          beat: t / (2 * score.unit),
+        },
+        { t },
+      ),
     onProgress,
+    voice,
   );
+}
+
+/** Lay a spoken wish over the soundtrack. */
+function withVoice(music: AudioBuffer, score: Score, voice: VoiceClip | null): AudioBuffer {
+  if (!voice) return music;
+  const rate = music.sampleRate;
+  const channels = Array.from({ length: music.numberOfChannels }, (_, i) =>
+    music.getChannelData(i),
+  );
+  const mixed = mixVoice(channels, voice.samples, voiceStart(score), rate);
+  const out = new AudioBuffer({
+    length: mixed[0]!.length,
+    numberOfChannels: mixed.length,
+    sampleRate: rate,
+  });
+  mixed.forEach((samples, i) => out.getChannelData(i).set(samples));
+  return out;
 }
 
 /**
@@ -294,11 +303,12 @@ async function recordVideo(
   score: Score,
   paint: (ctx: CanvasRenderingContext2D, t: number) => void,
   onProgress?: (fraction: number) => void,
+  voice: VoiceClip | null = null,
 ): Recording {
   const format = videoFormat();
   if (!format) throw new Error('Video recording is not supported in this browser');
 
-  const buffer = await renderScoreBuffer(score);
+  const buffer = withVoice(await renderScoreBuffer(score), score, voice);
   const canvas = document.createElement('canvas');
   canvas.width = VIDEO_WIDTH;
   canvas.height = VIDEO_HEIGHT;

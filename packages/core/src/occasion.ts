@@ -1,7 +1,7 @@
 /**
  * Occasions — turn a tune into a gift. An occasion is pure presentation (a title, an emoji, a
- * suggested vibe); it never changes the notes, so it cannot affect determinism. Shared by the web
- * app (gift landing) and the OG service (card title + meta) so both say the same thing.
+ * suggested vibe) and the melody of a full greeting (`greeting.ts`). It never changes the name's own
+ * notes. Shared by the web app and the OG service (card title + meta) so both say the same thing.
  */
 
 export type OccasionId =
@@ -255,6 +255,12 @@ function inSeason(month: number, day: number, season: (typeof SEASONS)[number]):
   const from = fromMonth * 100 + fromDay;
   const to = toMonth * 100 + toDay;
   return from <= to ? now >= from && now <= to : now >= from || now <= to;
+}
+
+/** The fixed-date occasion that leads on a calendar date, or null on an ordinary day. */
+export function occasionInSeason(month: number, day: number): Occasion | null {
+  const season = SEASONS.find((s) => inSeason(month, day, s));
+  return season ? findOccasion(season[0]) : null;
 }
 
 /**

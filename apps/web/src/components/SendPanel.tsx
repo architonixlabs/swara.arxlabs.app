@@ -1,17 +1,17 @@
 /**
- * Send it — everything that takes the tune somewhere else, in one place: a wish for a special day,
+ * Send it — everything that takes the tune somewhere else, in one place: the words of a wish,
  * one big Send, the four things people save most, and the rest under "More ways to save".
  */
 
-import { useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef, useState } from 'react';
 import {
   buildPortrait,
   encodeMidi,
   MAX_FROM_LENGTH,
   MAX_GIFT_MESSAGE_LENGTH,
-  OCCASIONS_SHOWN,
-  occasionsFor,
+  sceneFor,
+  type GreetingCard,
+  type OccasionId,
   type Score,
   type Sequence,
 } from '@swara/core';
@@ -38,14 +38,21 @@ import {
   setAsRingtone,
   shareOrigin,
 } from '../platform/index.js';
-import { recordFlowerVideo, recordTuneVideo, videoFormat } from '../video/recordVideo.js';
+import { canRecordVoice } from '../audio/voice.js';
+import { recordGreetingVideo, recordTuneVideo, videoFormat } from '../video/recordVideo.js';
 import { renderKeepsake } from '../viz/keepsake.js';
-import { flowerPalette, renderPortraitGif, renderPortraitPng } from '../viz/portrait.js';
+import {
+  flowerPalette,
+  renderGreetingPng,
+  renderPortraitGif,
+  renderPortraitPng,
+} from '../viz/portrait.js';
 import { renderShareCard } from '../viz/shareCard.js';
 import { Disclosure } from './Disclosure.js';
 import { Icon, type IconName } from './Icon.js';
 import { RingtoneGuide } from './RingtoneGuide.js';
 import { outcomeMessage } from './saveOutcome.js';
+import { VoiceRow } from './VoiceRow.js';
 
 const RINGTONE_LENGTHS: readonly RingtoneLength[] = [5, 15, 25, 30];
 
@@ -66,95 +73,33 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 const displayName = (s: SwaraState): string =>
   s.partnerText.trim() ? `${s.text.trim()} × ${s.partnerText.trim()}` : s.text.trim();
 
-function GiftRow({ name, startOpen }: { name: string; startOpen: boolean }): React.JSX.Element {
-  const occasion = useStore((s) => s.occasion);
+/** The words of a wish: what it says and who it is from. */
+function WishFields({ occasion }: { occasion: OccasionId }): React.JSX.Element {
   const message = useStore((s) => s.message);
-  const setOccasion = useStore((s) => s.setOccasion);
   const setMessage = useStore((s) => s.setMessage);
-  const canUndo = useStore((s) => s.undo?.kind === 'sound');
-  const undoLast = useStore((s) => s.undoLast);
   const t = useT();
-  const title = occasion && name ? t(`occasionTitle.${occasion}`, { name }) : t('gift.summary');
-  const [all, setAll] = useState(false);
-  // Today's order: an occasion in season leads. The one chosen always stays in view.
-  const ordered = useMemo(() => {
-    const today = new Date();
-    return occasionsFor(today.getMonth() + 1, today.getDate());
-  }, []);
-  // Six first, and the chosen one with them. The rest follow "More occasions", so they come next
-  // for a keyboard as well as for the eye.
-  const first = ordered.filter((o, i) => i < OCCASIONS_SHOWN || o.id === occasion);
-  const rest = ordered.filter((o) => !first.includes(o));
   const wishRef = useRef<HTMLInputElement>(null);
-  const chipsRef = useRef<HTMLDivElement>(null);
-  const chip = (o: (typeof ordered)[number]): React.JSX.Element => {
-    const selected = o.id === occasion;
-    return (
-      <button
-        key={o.id}
-        type="button"
-        className="chip"
-        data-occasion={o.id}
-        aria-pressed={selected}
-        onClick={() => {
-          // A ready wish left untouched belongs to its occasion: it changes or goes with it.
-          if (occasion && message.trim() === t(`wish.${occasion}`)) {
-            setMessage(selected ? '' : t(`wish.${o.id}`));
-          }
-          // The chosen chip moves up beside the first six, as a new element. Focus goes with it.
-          flushSync(() => setOccasion(selected ? null : o.id));
-          const chips = chipsRef.current;
-          // Un-chosen while the list is closed, its chip is gone: "More occasions" takes the focus.
-          (
-            chips?.querySelector<HTMLElement>(`[data-occasion="${o.id}"]`) ??
-            chips?.querySelector<HTMLElement>('.is-more')
-          )?.focus();
-        }}
-      >
-        {t(`occasion.${o.id}`)}
-        {selected && <Icon name="check" size={16} />}
-      </button>
-    );
-  };
-  const wish = occasion ? t(`wish.${occasion}`) : '';
-
+  const wish = t(`wish.${occasion}`);
   return (
-    <Disclosure className="gift" level={3} icon="gift" title={title} defaultOpen={startOpen}>
-      <div className="chips" role="group" aria-label={t('gift.occasion')} ref={chipsRef}>
-        {first.map(chip)}
-        <button
-          type="button"
-          className="chip is-more"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
-        >
-          {t('gift.more')}
-          <Icon name="chevron" size={16} />
-        </button>
-        {all && rest.map(chip)}
+    <>
+      <div className="wish-fields">
+        <div className="field">
+          <label htmlFor="gift-message">{t('gift.message')}</label>
+          <input
+            ref={wishRef}
+            id="gift-message"
+            type="text"
+            className="text-input"
+            placeholder={t('gift.placeholder')}
+            value={message}
+            maxLength={MAX_GIFT_MESSAGE_LENGTH}
+            autoComplete="off"
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </div>
+        <FromField />
       </div>
-      {canUndo && (
-        <button type="button" className="quiet-btn" onClick={undoLast}>
-          <Icon name="undo" size={16} />
-          {t('gift.undoSound')}
-        </button>
-      )}
-      <div className="field">
-        <label htmlFor="gift-message">{t('gift.message')}</label>
-        <input
-          ref={wishRef}
-          id="gift-message"
-          type="text"
-          className="text-input"
-          placeholder={t('gift.placeholder')}
-          value={message}
-          maxLength={MAX_GIFT_MESSAGE_LENGTH}
-          autoComplete="off"
-          aria-describedby="gift-hint"
-          onChange={(e) => setMessage(e.target.value)}
-        />
-      </div>
-      {wish && message.trim() !== wish && (
+      {message.trim() !== wish && (
         <button
           type="button"
           className="chip use-wish"
@@ -168,22 +113,48 @@ function GiftRow({ name, startOpen }: { name: string; startOpen: boolean }): Rea
           {t('gift.useWish', { wish })}
         </button>
       )}
-      <p id="gift-hint" className="hint">
-        {t('gift.hint')}
-      </p>
-    </Disclosure>
+    </>
   );
 }
 
-export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Element {
+function FromField(): React.JSX.Element {
+  const from = useStore((s) => s.from);
+  const setFrom = useStore((s) => s.setFrom);
+  const t = useT();
+  return (
+    <div className="field from-field">
+      <label htmlFor="from-name">{t('from.label')}</label>
+      <input
+        id="from-name"
+        type="text"
+        className="text-input"
+        placeholder={t('from.placeholder')}
+        value={from}
+        maxLength={MAX_FROM_LENGTH}
+        autoComplete="given-name"
+        onChange={(e) => setFrom(e.target.value)}
+      />
+    </div>
+  );
+}
+
+interface SendPanelProps {
+  sequence: Sequence;
+  /** Clear the name and wish the next person the same. */
+  onAnother: () => void;
+  /** The microphone is about to open: stop the music. */
+  onRecord: () => void;
+}
+
+export function SendPanel({ sequence, onAnother, onRecord }: SendPanelProps): React.JSX.Element {
   const state = useStore();
   const { showToast, ringtoneLength } = state;
   const [job, setJob] = useState<Job | null>(null);
   const [progress, setProgress] = useState(0);
   const t = useT();
   const hasNotes = sequence.steps.some((s) => s.kind === 'note');
-  // The "birthday" app shortcut arrives with an occasion and no words yet: show the wish at once.
-  const [startOpen] = useState(() => state.occasion !== null && !hasNotes);
+  const { occasion } = state;
+  const wishing = occasion !== null;
 
   const name = displayName(state);
   const { link, headline, reading, line, mode, whatsApp, send, copyLink } = useSend();
@@ -242,29 +213,52 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
     message: state.message.trim() || undefined,
   });
 
+  const card = (): GreetingCard => {
+    const [portrait, palette] = flower();
+    const s = now();
+    const from = s.from.trim();
+    return {
+      scene: sceneFor(s.occasion, s.scale, s.instrument),
+      portrait,
+      palette,
+      title: s.message.trim() || (s.occasion ? headline : t('media.tagline')),
+      name,
+      from: from ? t('landing.from', { name: from }) : undefined,
+      footer: 'swara.arxlabs.app',
+    };
+  };
+  // Sent as a file, a video or picture still carries the way back: the message holds the link.
+  const fileText = (): string => (sendsFiles ? t('send.videoText', { line, link }) : name);
+
   const saveVideo = (): Promise<void> =>
     run('video', async () => {
-      const [portrait, palette] = flower();
-      const { bytes, format } = await recordFlowerVideo(
-        selectScore(now()),
-        portrait,
-        palette,
-        videoWords(),
+      const s = now();
+      const { bytes, format } = await recordGreetingVideo(
+        selectScore(s),
+        card(),
+        s.voice,
         setProgress,
       );
-      // Sent as a file, the video still carries the way back: the message holds the link.
       const { where } = await saveAudio(
         bytes,
         `${stem}-flower.${format.ext}`,
         format.ext,
-        sendsFiles ? t('send.videoText', { line, link }) : name,
+        fileText(),
       );
       return outcomeMessage(t, where, t('export.label.video'));
     });
 
+  const saveWishPicture = (): Promise<void> =>
+    run('png', async () => {
+      const bytes = await renderGreetingPng(card());
+      const { where } = await saveAudio(bytes, `${stem}-wish.png`, 'png', fileText());
+      return outcomeMessage(t, where, t('portrait.label.png'));
+    });
+
   const saveNoteVideo = (): Promise<void> =>
     run('noteVideo', async () => {
-      const s = now();
+      // This one follows the name's own notes, so it plays the tune without the greeting around it.
+      const s = { ...now(), greeting: false };
       const { bytes, format } = await recordTuneVideo(
         selectScore(s),
         selectSequence(s),
@@ -377,37 +371,53 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
   const drawing = t('export.drawing');
   const rendering = t('export.rendering');
 
+  const ringtoneButton = jobButton(
+    'ringtone',
+    t('export.ringtoneShort'),
+    () => ringtone(false),
+    rendering,
+    'bell',
+    t('export.saveRingtone'),
+  );
+  const ringtoneOptions = (
+    <div className="ringtone-group">
+      <label htmlFor="ringlen">{t('export.ringtoneLength')}</label>
+      <select
+        id="ringlen"
+        value={ringtoneLength}
+        onChange={(e) => state.setRingtoneLength(Number(e.target.value) as RingtoneLength)}
+      >
+        {RINGTONE_LENGTHS.map((l) => (
+          <option key={l} value={l}>
+            {l === 5 ? t('export.alert') : t('export.seconds', { n: l })}
+          </option>
+        ))}
+      </select>
+      <RingtoneGuide />
+      {canSetRingtone() &&
+        jobButton('ringtone', t('export.setRingtone'), () => ringtone(true), rendering, 'bell')}
+    </div>
+  );
+
   return (
     <section className="card send" aria-labelledby="send-title">
       <h2 id="send-title" className="visually-hidden">
         {t('send.title')}
       </h2>
-      <GiftRow name={name} startOpen={startOpen} />
+      {occasion && <WishFields occasion={occasion} />}
       {hasNotes && (
         <>
-          <div className="field from-field">
-            <label htmlFor="from-name">{t('from.label')}</label>
-            <input
-              id="from-name"
-              type="text"
-              className="text-input"
-              placeholder={t('from.placeholder')}
-              value={state.from}
-              maxLength={MAX_FROM_LENGTH}
-              autoComplete="given-name"
-              onChange={(e) => state.setFrom(e.target.value)}
-            />
-          </div>
+          {!wishing && <FromField />}
           <div className="message-preview">
             <p id="message-preview" data-testid="message-preview">
               <span className="hint">{t('send.preview')}</span> “{line}”
             </p>
-            {(state.message.trim() || state.from.trim()) && (
+            {!wishing && state.from.trim() && (
               <p className="hint" data-testid="preview-inside">
                 {t('send.previewInside')}
               </p>
             )}
-            {reading && (
+            {reading && !wishing && (
               <div className="toggle">
                 <label>
                   <input
@@ -456,6 +466,17 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
           {sendsFiles &&
             canRecord &&
             jobButton('video', t('send.video'), saveVideo, recording, 'film', undefined, true)}
+          {wishing && (
+            <>
+              {sendsFiles &&
+                jobButton('png', t('send.picture'), saveWishPicture, drawing, 'picture')}
+              <button type="button" className="btn another" onClick={onAnother}>
+                <Icon name="plus" />
+                {t('send.another')}
+              </button>
+              {canRecord && canRecordVoice() && <VoiceRow onStart={onRecord} />}
+            </>
+          )}
           <div className="send-grid">
             <button type="button" className="btn" onClick={() => void copyLink()}>
               <Icon name="link" />
@@ -475,39 +496,20 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
             {canRecord &&
               !sendsFiles &&
               jobButton('video', t('export.flowerVideo'), saveVideo, recording, 'film')}
-            {jobButton(
-              'ringtone',
-              t('export.ringtoneShort'),
-              () => ringtone(false),
-              rendering,
-              'bell',
-              t('export.saveRingtone'),
-            )}
+            {!sendsFiles &&
+              wishing &&
+              jobButton('png', t('portrait.png'), saveWishPicture, drawing, 'picture')}
+            {!wishing && ringtoneButton}
           </div>
-          <div className="ringtone-group">
-            <label htmlFor="ringlen">{t('export.ringtoneLength')}</label>
-            <select
-              id="ringlen"
-              value={ringtoneLength}
-              onChange={(e) => state.setRingtoneLength(Number(e.target.value) as RingtoneLength)}
-            >
-              {RINGTONE_LENGTHS.map((l) => (
-                <option key={l} value={l}>
-                  {l === 5 ? t('export.alert') : t('export.seconds', { n: l })}
-                </option>
-              ))}
-            </select>
-            <RingtoneGuide />
-            {canSetRingtone() &&
-              jobButton(
-                'ringtone',
-                t('export.setRingtone'),
-                () => ringtone(true),
-                rendering,
-                'bell',
-              )}
-          </div>
+          {!wishing && ringtoneOptions}
           <Disclosure className="more" level={3} title={t('send.more')}>
+            {wishing && (
+              <div className="more-group">
+                <h4>{t('export.ringtoneShort')}</h4>
+                <div className="button-row">{ringtoneButton}</div>
+                {ringtoneOptions}
+              </div>
+            )}
             <div className="more-group">
               <h4>{t('more.pictures')}</h4>
               <p className="hint">{t('more.picturesBody')}</p>
@@ -518,7 +520,7 @@ export function SendPanel({ sequence }: { sequence: Sequence }): React.JSX.Eleme
                   () => savePicture('gif'),
                   t('portrait.making', { pct }),
                 )}
-                {jobButton('png', t('portrait.png'), () => savePicture('png'), drawing)}
+                {!wishing && jobButton('png', t('portrait.png'), () => savePicture('png'), drawing)}
                 {canRecord && jobButton('noteVideo', t('export.video'), saveNoteVideo, recording)}
                 {jobButton('card', t('share.card'), saveCard, t('share.rendering'))}
               </div>

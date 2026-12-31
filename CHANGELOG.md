@@ -7,6 +7,17 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Added
 
+- **Wishes:** choose an occasion on the first screen, type a name, and send. The message says the wish, both
+  names and the link, and "Wish someone else" keeps everything but the name (LOOP 28, ADR-0015).
+- **Greetings:** a wish is now a 12 to 20 second piece: an opening, the name, a melody for the occasion, the
+  name again and a landing. Links made before this keep their tune.
+- **Scenes:** fifteen drawn worlds around the flower, such as fireworks, lamps, kites, snow and a river. The
+  same scene is in the video, the saved picture and the link preview.
+- **Friends:** two small animals in every scene dance to the beat, sing, and jump when the name returns.
+- **Note shapes:** an arch over the flower with one shape for each note, which hops when its note sounds.
+- **Your own voice:** in the browser, record up to six seconds and it is laid over the tune in the video.
+- **My people:** names and dates kept on the device, with a reminder on the page when a day is near.
+- **Odia** as a third language. It still needs a check by a native speaker.
 - **Tune shape:** every name's melody gets a label read from its notes (Climber, Hill, Zigzag and five
   more), with a small drawing of its line (LOOP 27, ADR-0014).
 - **Duet fit:** two names show on how many beats their tunes agree. A count, with no score. When fewer than
@@ -21,6 +32,8 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Changed
 
+- Sending the video is the main action where the phone can share files.
+- Greetings are mixed with headroom, so that stacked bells and drums are no longer cut off flat.
 - The occasion picker shows six, with the one in season first.
 - Eid uses the Evening flute sound. "Indian ragas" is now "Raga scales".
 - A duet keepsake shows both names.

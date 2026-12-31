@@ -33,6 +33,8 @@ export interface PortraitRing {
   readonly duration: number;
   /** The letter (or source syllable) shown at the centre while it sounds. */
   readonly glyph: string;
+  /** Greetings only: when the same note sounds again. */
+  readonly again?: readonly number[];
 }
 
 export interface Portrait {
@@ -57,15 +59,25 @@ const normal = (text: string): string => text.normalize('NFC').trim().toLowerCas
 interface Sung {
   readonly note: NoteStep;
   readonly event: ToneEvent;
+  readonly again: number[];
 }
 
 /** Notes in the order they are sung. In a duet both voices share one flower. */
 function sungNotes(score: Score, lead: Sequence, partner?: Sequence): Sung[] {
   const sung: Sung[] = [];
+  const first = new Map<NoteStep, Sung>();
   for (const event of score.events) {
     if (event.type !== 'melody' || event.stepIndex === undefined) continue;
     const step = (event.voice === 2 ? partner : lead)?.steps[event.stepIndex];
-    if (step?.kind === 'note') sung.push({ note: step, event });
+    if (step?.kind !== 'note') continue;
+    // A greeting says the name more than once; the flower has one ring for each of its notes.
+    const known = first.get(step);
+    if (known) known.again.push(event.time);
+    else {
+      const entry = { note: step, event, again: [] };
+      first.set(step, entry);
+      sung.push(entry);
+    }
   }
   return sung; // score events are already sorted by time
 }
@@ -83,7 +95,7 @@ export function buildPortrait(score: Score, lead: Sequence, partner?: Sequence):
   const units = sung.reduce((sum, s) => sum + s.note.units, 0);
 
   let reached = 0;
-  const rings = sung.map(({ note, event }, k): PortraitRing => {
+  const rings = sung.map(({ note, event, again }, k): PortraitRing => {
     reached += note.units;
     const letter = note.char.normalize('NFD').toLowerCase().codePointAt(0)!;
     const height = (note.midi - low) / span;
@@ -105,6 +117,7 @@ export function buildPortrait(score: Score, lead: Sequence, partner?: Sequence):
       time: event.time,
       duration: event.duration,
       glyph: note.source ?? note.char,
+      ...(again.length > 0 ? { again } : {}),
     };
   });
 

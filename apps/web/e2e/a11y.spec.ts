@@ -100,11 +100,21 @@ test.describe('accessibility (WCAG 2.1 AA) & perf', () => {
       page.getByRole('link', { name: 'Compare names' }),
       page.getByRole('button', { name: 'English' }),
       page.getByRole('button', { name: 'हिन्दी' }),
-      input,
+      page.getByRole('button', { name: 'ଓଡ଼ିଆ' }),
     ]) {
       await page.keyboard.press('Tab');
       await expect(target).toBeFocused();
     }
+    // Six occasions and "More occasions" stand before the field, on the page and for the keyboard.
+    for (const tile of await page
+      .getByRole('group', { name: 'Occasion' })
+      .getByRole('button')
+      .all()) {
+      await page.keyboard.press('Tab');
+      await expect(tile).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    await expect(input).toBeFocused();
     await input.fill('Ada');
     expect(await input.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
 

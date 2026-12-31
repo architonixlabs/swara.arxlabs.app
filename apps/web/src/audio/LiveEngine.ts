@@ -3,7 +3,15 @@
  * gesture, plays/stops/loops a `Score`, and drives the ribbon highlight via the audio clock.
  */
 
-import { midiToFreq, type Instrument, type Score } from '@swara/core';
+import {
+  DUCK_FADE,
+  DUCK_LEVEL,
+  midiToFreq,
+  voiceStart,
+  type Instrument,
+  type Score,
+} from '@swara/core';
+import type { VoiceClip } from './voice.js';
 import { buildMasterChain, scheduleScore, type MasterChain } from './synth.js';
 
 export type StepHighlight = (stepIndex: number | null) => void;
@@ -14,6 +22,8 @@ export interface PlayOptions {
   readonly onPartnerStep?: StepHighlight;
   readonly onEnded?: () => void;
   readonly loop?: boolean;
+  /** A spoken wish to hear over the tune, with the music turned down beneath it. */
+  readonly voice?: VoiceClip | null;
   /** Lead time before the first note, seconds. */
   readonly lead?: number;
 }
@@ -21,9 +31,16 @@ export interface PlayOptions {
 /** A phone can leave `resume()` pending for ever, for example during a call. */
 const UNLOCK_TIMEOUT_MS = 4000;
 
+/** Seconds one pass lasts: a voice after the tune is heard to its end. */
+function passLength(score: Score, voice: VoiceClip | null | undefined): number {
+  if (!voice) return score.durationSec;
+  return Math.max(score.durationSec, voiceStart(score) + voice.samples.length / voice.rate);
+}
+
 export class LiveEngine {
   private ctx: AudioContext | null = null;
   private session: MasterChain | null = null;
+  private voiceOut: GainNode | null = null;
   private timers: ReturnType<typeof setTimeout>[] = [];
   private loopTimer: ReturnType<typeof setTimeout> | null = null;
   private _playing = false;
@@ -77,9 +94,10 @@ export class LiveEngine {
     const lead = opts.lead ?? 0.12;
     const startAt = ctx.currentTime + lead;
     this.passStart = startAt;
-    this.session = buildMasterChain(ctx, ctx.destination);
+    this.session = buildMasterChain(ctx, ctx.destination, score.level);
 
     this.schedulePass(score, startAt);
+    this.scheduleVoice(score, startAt, opts.voice);
     this.armHighlights(score, lead, opts);
 
     if (opts.loop && score.durationSec > 0) {
@@ -93,7 +111,7 @@ export class LiveEngine {
           opts.onPartnerStep?.(null);
           opts.onEnded?.();
         },
-        (lead + score.durationSec + 0.3) * 1000,
+        (lead + passLength(score, opts.voice) + 0.3) * 1000,
       );
     }
     return true;
@@ -148,8 +166,43 @@ export class LiveEngine {
     scheduleScore(this.ctx, score, this.ctx.destination, startAt, this.session);
   }
 
+  private scheduleVoice(score: Score, startAt: number, voice: VoiceClip | null | undefined): void {
+    if (!voice || !this.ctx || !this.session) return;
+    const { ctx, session } = this;
+    if (!this.voiceOut) {
+      this.voiceOut = ctx.createGain();
+      this.voiceOut.connect(ctx.destination);
+    }
+    const buffer = ctx.createBuffer(1, voice.samples.length, voice.rate);
+    buffer.getChannelData(0).set(voice.samples);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.voiceOut);
+    const from = startAt + voiceStart(score);
+    const to = from + buffer.duration;
+    source.start(from);
+    const music = session.output.gain;
+    music.setValueAtTime(1, Math.max(ctx.currentTime, from - DUCK_FADE));
+    music.linearRampToValueAtTime(DUCK_LEVEL, from);
+    music.setValueAtTime(DUCK_LEVEL, to);
+    music.linearRampToValueAtTime(1, to + DUCK_FADE);
+  }
+
   private armHighlights(score: Score, lead: number, opts: PlayOptions): void {
     if (!opts.onStep && !opts.onPartnerStep) return;
+    // While the occasion's own melody plays, no letter is sounding.
+    for (const { kind, time } of score.sections ?? []) {
+      if (kind !== 'wish' && kind !== 'landing') continue;
+      this.timers.push(
+        setTimeout(
+          () => {
+            opts.onStep?.(null);
+            opts.onPartnerStep?.(null);
+          },
+          (lead + time) * 1000,
+        ),
+      );
+    }
     for (const ev of score.events) {
       if (ev.type !== 'melody' || ev.stepIndex === undefined) continue;
       const idx = ev.stepIndex;
@@ -160,12 +213,13 @@ export class LiveEngine {
   }
 
   private armLoop(score: Score, lead: number, opts: PlayOptions): void {
-    const period = score.durationSec;
+    const period = passLength(score, opts.voice);
     const tick = () => {
       if (!this._playing || !this.ctx || !this.session) return;
       const nextStart = this.ctx.currentTime + 0.05;
       this.passStart = nextStart;
       scheduleScore(this.ctx, score, this.ctx.destination, nextStart, this.session);
+      this.scheduleVoice(score, nextStart, opts.voice);
       // Re-arm highlights for the new pass.
       this.clearStepTimers();
       this.armHighlights(score, 0.05, opts);
@@ -193,6 +247,8 @@ export class LiveEngine {
       clearTimeout(this.loopTimer);
       this.loopTimer = null;
     }
+    this.voiceOut?.disconnect();
+    this.voiceOut = null;
     if (this.session && this.ctx) {
       // Silence and detach; scheduled oscillators run out into a disconnected node.
       try {

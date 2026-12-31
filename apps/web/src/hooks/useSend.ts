@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { copyText } from '../io/clipboard.js';
-import { useT } from '../i18n/index.js';
+import { useT, type Translate } from '../i18n/index.js';
 import { sendLink, sendMode, shareOrigin, whatsAppUrl } from '../platform/index.js';
 import {
   selectPartnerSequence,
@@ -11,6 +11,28 @@ import {
   useStore,
 } from '../state/store.js';
 import { tell } from '../components/tell.js';
+
+/** One exclamation, such as "Happy New Year!": the name can go inside it. */
+const EXCLAMATION = /^[^.!?।]+!$/u;
+
+/** What a person would write themselves: the wish by name, what this is, and who it is from. */
+function wishLine(
+  t: Translate,
+  { wish, name, duet, from }: { wish: string; name: string; duet: boolean; from: string },
+): string {
+  const greeting = wish.includes(name)
+    ? /[.!?।]$/u.test(wish)
+      ? wish
+      : `${wish}.`
+    : EXCLAMATION.test(wish)
+      ? t('send.wishName', { wish: wish.slice(0, -1), name })
+      : t('send.wishFor', {
+          name,
+          wish: /[.!?।\p{Extended_Pictographic}]$/u.test(wish) ? wish : `${wish}.`,
+        });
+  const line = `${greeting} ${t(duet ? 'send.wishTunes' : 'send.wishTune')}`;
+  return from.trim() ? t('send.signed', { line, from: from.trim() }) : line;
+}
 
 export interface Send {
   /** The tune's name: one name, or "A × B" for a duet. */
@@ -36,6 +58,8 @@ export function useSend(): Send {
   const scale = useStore((s) => s.scale);
   const key = useStore((s) => s.key);
   const occasion = useStore((s) => s.occasion);
+  const message = useStore((s) => s.message);
+  const from = useStore((s) => s.from);
   const tellReading = useStore((s) => s.tellReading);
   const target = useStore(selectShareTarget);
   const showToast = useStore((s) => s.showToast);
@@ -55,9 +79,11 @@ export function useSend(): Send {
   const headline = occasion
     ? t(`occasionTitle.${occasion}`, { name })
     : t('landing.shared', { name });
-  const said = tellReading ? reading : null;
-  // A gift keeps its title; otherwise the reading is the more interesting thing to say.
-  const line = said ? (occasion ? t('send.join', { a: headline, b: said }) : said) : headline;
+  const line = occasion
+    ? wishLine(t, { wish: message.trim() || headline, name, duet: partnerText.trim() !== '', from })
+    : tellReading && reading
+      ? reading
+      : headline;
   const mode = sendMode();
 
   const copyLink = async (): Promise<void> => {

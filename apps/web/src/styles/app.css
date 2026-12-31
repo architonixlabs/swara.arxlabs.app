@@ -264,17 +264,44 @@ main {
 }
 
 /* ---------- Stage: the flower and its letters ---------- */
+/* The scene fills the top of the stage; the words sit below it on the scene's own ground. */
 .stage {
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--radius-card);
+  background: var(--ground);
+}
+.portrait-box {
+  position: relative;
 }
 .portrait-canvas {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-width: 400px;
-  margin: 0 auto;
-  aspect-ratio: 1;
+  height: 100%;
+  /* The scene melts into its own ground, under the words. */
+  mask-image: linear-gradient(#000 95%, transparent);
+}
+/* Where the flower grows. The scene is drawn around it. */
+.flower-spot {
+  height: clamp(190px, 78vw, 340px);
+}
+.is-wish .flower-spot {
+  height: clamp(170px, 58vw, 320px);
+}
+.stage-wish {
+  position: relative;
+  padding: 14px 16px 6px;
+  background: linear-gradient(color-mix(in srgb, var(--ground) 82%, transparent) 60%, transparent);
+  font: 600 1.375rem/1.25 var(--font-heading);
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.stage-from {
+  color: #ffd98a;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .stage-words {
   display: flex;
@@ -698,31 +725,53 @@ button.chip:hover,
 
 /* ---------- Opened from a shared link ---------- */
 .app.is-recipient {
+  isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.app.is-recipient::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--ground);
 }
 .recipient {
   flex: 1;
   gap: var(--gap);
 }
 .greeting {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 12px var(--gutter) 20px;
+  background: linear-gradient(color-mix(in srgb, var(--ground) 84%, transparent) 70%, transparent);
+  text-align: center;
 }
 .greeting h2 {
   font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2rem);
   overflow-wrap: anywhere;
 }
+.is-wish .greeting h2 {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.is-wish .greeting h2:last-of-type:has(+ .greeting-play) {
+  font-size: 1.5rem;
+}
+/* The wish is what they came for: it is the largest thing said. */
 .greeting-message {
-  color: var(--fg-muted);
+  font: 600 clamp(1.5rem, 1.1rem + 2vw, 2.5rem) / 1.2 var(--font-heading);
+  padding-bottom: 4px;
   overflow-wrap: anywhere;
 }
 /* One height for Play, Stop and the smaller Replay, so the flower never moves. */
 .greeting-play {
   display: flex;
   align-items: center;
+  justify-content: center;
   height: 52px;
 }
 .greeting-play .btn.play:not(.is-replay) {
@@ -743,18 +792,19 @@ button.chip:hover,
   display: flex;
   flex: 1 1 260px;
   flex-direction: column;
-  min-height: 220px;
+  margin-inline: calc(-1 * var(--gutter));
+  border: 0;
+  border-radius: 0;
 }
 .recipient .portrait-box {
-  display: grid;
+  display: flex;
   flex: 1 1 0;
-  place-items: center;
-  min-height: 160px;
-  container-type: size;
+  flex-direction: column;
 }
-.recipient .portrait-canvas {
-  width: min(100cqw, 100cqh);
-  max-width: 560px;
+.recipient .flower-spot {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 160px;
 }
 .your-turn {
   display: grid;
@@ -918,10 +968,17 @@ button.chip:hover,
   }
 }
 
-/* One header row on phones, so saving a first tune never pushes the page down. */
+/* One header row on phones, so saving a first tune never pushes the page down. Compare names is
+   further down the same page. */
 @media (max-width: 679.98px) {
-  .page-nav.has-tunes a:first-child {
+  .page-nav a:first-child {
     display: none;
+  }
+  .lang-switch button {
+    padding: 0 6px;
+  }
+  .wordmark {
+    font-size: 1.5rem;
   }
 }
 
@@ -1025,8 +1082,9 @@ button.chip:hover,
 }
 
 /* ---------- Hindi ---------- */
-/* Letter-spacing pulls apart the shaped clusters of Devanagari, so it is always off in Hindi. */
-html:lang(hi) body * {
+/* Letter-spacing pulls apart the shaped clusters of Devanagari, so it is always off in Hindi and Odia. */
+html:lang(hi) body *,
+html:lang(or) body * {
   letter-spacing: normal !important;
 }
 
@@ -1182,4 +1240,177 @@ html:lang(hi) body * {
 .reply-send .quiet-btn {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* ---------- Occasions, wishes, voice and My people (LOOP 28) ---------- */
+/* One row that scrolls sideways on a phone; "More occasions" opens it into a full set. */
+.tiles {
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 4px var(--gutter);
+  overflow-x: auto;
+  scroll-padding-inline: var(--gutter);
+  scrollbar-width: none;
+}
+.tiles.is-open {
+  flex-wrap: wrap;
+}
+.tile {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  width: 124px;
+  height: 80px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: #fff;
+  text-align: start;
+}
+.tile.is-season {
+  width: 184px;
+}
+.tile:hover {
+  border-color: var(--accent);
+}
+.tile[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.scene-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tile-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 8px;
+  background: rgb(9 8 24 / 0.78);
+  font: 500 0.875rem/1.15 var(--font-heading);
+  overflow-wrap: anywhere;
+}
+.tile.is-more {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+}
+.tile.is-more .tile-label {
+  background: none;
+  text-align: center;
+  justify-content: center;
+}
+.tile.is-more .icon {
+  transition: transform var(--dur) var(--ease);
+}
+.tile.is-more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+.wish-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.voice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.btn.is-recording {
+  border-color: var(--accent-active);
+}
+.soon {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.soon-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.soon-row p {
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+.soon-row .btn {
+  overflow-wrap: anywhere;
+}
+.people ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.people li .my-tune-copy {
+  flex: 1 1 120px;
+}
+.people li .btn:not(.icon-btn) {
+  flex: 0 1 auto;
+  overflow-wrap: anywhere;
+}
+.person-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 12px;
+  max-width: 520px;
+}
+.person-form .is-wide {
+  grid-column: 1 / -1;
+}
+.wish-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+.wish-tools .hint {
+  flex: 1 1 190px;
+}
+@media (min-width: 960px) {
+  .recipient .stage {
+    margin-inline: 0;
+    border-radius: var(--radius-card);
+  }
+  .tiles {
+    flex-wrap: wrap;
+    margin: 0 -4px;
+    padding: 4px;
+  }
+}
+@media (max-width: 279.98px) {
+  .wish-fields,
+  .person-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (forced-colors: active) {
+  .tile[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
 }

@@ -150,6 +150,13 @@ export interface DrumEvent extends BaseEvent {
 
 export type ScoreEvent = ToneEvent | DrumEvent;
 
+/** A part of a greeting (see `greeting.ts`), so that pictures can follow the music. */
+export interface ScoreSection {
+  readonly kind: 'opening' | 'name' | 'wish' | 'celebration' | 'landing';
+  /** Seconds from the start of the pass. */
+  readonly time: number;
+}
+
 export interface Score {
   readonly events: readonly ScoreEvent[];
   /** Length of one pass in seconds (whole measures). */
@@ -159,6 +166,10 @@ export interface Score {
   /** Number of whole 8-unit measures in the pass. */
   readonly measures: number;
   readonly settings: ArrangementSettings;
+  /** Greetings only: where each part begins. */
+  readonly sections?: readonly ScoreSection[];
+  /** Mix level into the limiter, 1 when absent. Greetings stack more parts and need headroom. */
+  readonly level?: number;
 }
 
 /** Seconds per eighth-note unit, per §4. */

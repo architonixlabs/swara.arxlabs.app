@@ -12,13 +12,12 @@ import { GlobalFonts } from '@napi-rs/canvas';
 import {
   decodeShareHash,
   decodeTunePath,
-  buildSequence,
+  DEFAULT_SHARE,
   encodeTunePath,
   occasionTitle,
   type ShareState,
-  type Sequence,
 } from '@swara/core';
-import { renderCardPng, type CardGift } from './render.js';
+import { cardFor, displayName, renderCardPng } from './render.js';
 import { metaHtml } from './html.js';
 import { bump, getCounts, stopCounterPersistence } from './counter.js';
 import { resolveCounterRequest } from './counter-http.js';
@@ -59,30 +58,20 @@ function registerFonts(): void {
   }
 }
 
-// Default hero tune for the no-`?s=` card (base URL): the app's shipped demo sentence, so the
-// default share card is a full, pretty melody rather than a sparse one.
-const DEFAULT_DEMO_TEXT = 'Moonlight spills across the quiet sea';
-const DEFAULT_DEMO = (): Sequence => buildSequence(DEFAULT_DEMO_TEXT, 'pentatonic-major', 62);
+/** The preview of the front page: the app's own sample, the flower for "Swara". */
+const DEFAULT_CARD: ShareState = { ...DEFAULT_SHARE, text: 'Swara', partnerText: '' };
 
-/** Gift dressing for a decoded tune, when it carries an occasion. */
-function giftFor(state: ShareState, display: string): { gift?: CardGift } {
+/** The words of a gift link, for the page a crawler reads. */
+function giftFor(state: ShareState): Pick<ResolvedCard, 'gift'> {
   if (!state.occasion) return {};
-  return { gift: { title: occasionTitle(state.occasion, display), message: state.message } };
-}
-
-function sequencesFor(state: ShareState): { lead: Sequence; partner?: Sequence } {
-  const lead = buildSequence(state.text, state.scale, state.root);
-  if (state.partnerText.trim()) {
-    return { lead, partner: buildSequence(state.partnerText, state.scale, state.root) };
-  }
-  return { lead };
+  const title = occasionTitle(state.occasion, displayName(state));
+  return { gift: { title, message: state.message } };
 }
 
 interface ResolvedCard {
-  lead: Sequence;
-  partner?: Sequence;
+  tune: ShareState;
   display: string;
-  gift?: CardGift;
+  gift?: { title: string; message?: string | undefined };
   from?: string;
   appUrl: string;
   imgUrl: string;
@@ -97,13 +86,10 @@ function resolveCard(rawUrl: string): ResolvedCard {
   const state = decodeShareHash(rawUrl);
   if (state) {
     const sParam = new URL(rawUrl, BASE_URL).searchParams.get('s') ?? '';
-    const { lead, partner } = sequencesFor(state);
-    const display = state.partnerText ? `${state.text} × ${state.partnerText}` : state.text;
     return {
-      lead,
-      ...(partner ? { partner } : {}),
-      display,
-      ...giftFor(state, display),
+      tune: state,
+      display: displayName(state),
+      ...giftFor(state),
       ...(state.from ? { from: state.from } : {}),
       appUrl: `${BASE_URL}/?s=${sParam}`,
       imgUrl: `${BASE_URL}/og?s=${sParam}`,
@@ -112,14 +98,11 @@ function resolveCard(rawUrl: string): ResolvedCard {
 
   const tune = decodeTunePath(rawUrl);
   if (tune) {
-    const { lead, partner } = sequencesFor(tune);
-    const display = tune.partnerText ? `${tune.text} × ${tune.partnerText}` : tune.text;
     const path = encodeTunePath(tune); // /t/<text>[/<partner>][/~<deltas>]
     return {
-      lead,
-      ...(partner ? { partner } : {}),
-      display,
-      ...giftFor(tune, display),
+      tune,
+      display: displayName(tune),
+      ...giftFor(tune),
       ...(tune.from ? { from: tune.from } : {}),
       appUrl: `${BASE_URL}${path}`,
       imgUrl: `${BASE_URL}/og${path}`,
@@ -127,7 +110,7 @@ function resolveCard(rawUrl: string): ResolvedCard {
   }
 
   return {
-    lead: DEFAULT_DEMO(),
+    tune: DEFAULT_CARD,
     display: '',
     appUrl: `${BASE_URL}/`,
     imgUrl: `${BASE_URL}/og.png?v=2`,
@@ -177,7 +160,7 @@ const server = createServer((req, res) => {
   // Dynamic card image: /og (default), /og.png, or the text variant /og/t/<text>[/<partner>].
   if (url.pathname === '/og' || url.pathname === '/og.png' || url.pathname.startsWith('/og/')) {
     try {
-      const png = renderCardPng(card.lead, card.partner, card.gift);
+      const png = renderCardPng(cardFor(card.tune));
       res.writeHead(200, {
         'Content-Type': 'image/png',
         'Cache-Control': 'public, max-age=86400',

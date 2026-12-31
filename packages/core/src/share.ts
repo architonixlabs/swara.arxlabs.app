@@ -33,6 +33,8 @@ export interface ShareState {
   message?: string;
   /** Who sent it: a first name the recipient can answer (≤ 24 characters). Never changes the notes. */
   from?: string;
+  /** Play the occasion's full greeting around the name. Absent in older links, which keep their tune. */
+  greeting?: true;
 }
 
 /** Wire shape, per §4: short keys to keep links compact. `x` is optional for back-compat. */
@@ -55,6 +57,8 @@ interface Wire {
   g?: string | undefined;
   /** Sender's name. */
   f?: string | undefined;
+  /** Arrangement: 1 is the full greeting. */
+  a?: number | undefined;
 }
 
 /** Public tune-setting bounds, matching the web controls/store contract. */
@@ -213,6 +217,7 @@ export function encodeShareHash(state: ShareState): string {
     o: state.occasion,
     g: state.message || undefined,
     f: state.from || undefined,
+    a: state.greeting ? 1 : undefined,
   };
   const json = JSON.stringify(wire);
   return `?s=${bytesToBase64Url(utf8Encode(json))}`;
@@ -272,6 +277,7 @@ export function decodeShareHash(hashOrUrl: string): ShareState | null {
       structure: wire.x ?? true,
       ...giftOf(wire.o, wire.g),
       ...fromOf(wire.f),
+      ...(wire.a === 1 ? { greeting: true as const } : {}),
     };
   } catch {
     return null;
@@ -324,6 +330,7 @@ export function encodeTunePath(s: ShareState): string {
   if (s.structure !== DEFAULT_SHARE.structure) d.push(`struct=${b01(s.structure)}`);
   if (s.loop !== DEFAULT_SHARE.loop) d.push(`loop=${b01(s.loop)}`);
   if (s.occasion) d.push(`for=${s.occasion}`);
+  if (s.greeting) d.push('arr=1');
   if (s.message) d.push(`msg=${encodeURIComponent(dropHalfCharacters(s.message))}`);
   if (s.from) d.push(`from=${encodeURIComponent(dropHalfCharacters(s.from))}`);
   if (d.length > 0) path += `/~${d.join(',')}`;
@@ -352,7 +359,8 @@ function applyDelta(out: ShareState, token: string): void {
     else if (k === 'for' || k === 'msg') {
       const gift = k === 'for' ? giftOf(v, undefined) : giftOf(undefined, v);
       Object.assign(out, gift);
-    } else if (k === 'from') Object.assign(out, fromOf(v));
+    } else if (k === 'arr' && v === '1') out.greeting = true;
+    else if (k === 'from') Object.assign(out, fromOf(v));
   }
 }
 

@@ -43,6 +43,18 @@ const PATHS = {
       <path d="M10 21h4" />
     </>
   ),
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </>
+  ),
+  picture: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="m4 17 5-5 4 4 3-3 4 4M15 9h.01" />
+    </>
+  ),
   film: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="3" />
