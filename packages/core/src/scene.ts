@@ -82,7 +82,7 @@ export function sceneFor(
   return BY_SCALE[scale];
 }
 
-interface SceneLook {
+export interface SceneLook {
   /** Top, middle and horizon of the sky. */
   readonly sky: readonly [string, string, string];
   /** The land, and the colour that carries on under the words: always dark enough for white text. */

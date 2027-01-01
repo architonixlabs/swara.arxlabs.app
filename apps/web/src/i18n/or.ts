@@ -63,6 +63,9 @@ export const OR: Readonly<Record<MessageKey, string>> = {
   'controls.chordsRaga': 'ରାଗରେ ଏହା ତାନପୁରାର ସୁର।',
   'controls.drumsRaga': 'ରାଗରେ ଏହା ତବଲା।',
   'controls.structureTitle': 'ଧୀରେ ଆରମ୍ଭ ହୁଏ, ଜୋର୍ ହୁଏ, ଶେଷରେ ମୂଳ ସ୍ୱରକୁ ଫେରେ।',
+  'controls.depth': '3D ଫୁଲ',
+  'controls.depthTitle':
+    'ଫୁଲ ଚାରିପଟେ ଆଲୋକ, କୁହୁଡ଼ି ଓ ପ୍ରତିଫଳନ। ବ୍ୟାଟେରୀ ବଞ୍ଚାଇବାକୁ ଏହାକୁ ବନ୍ଦ କରନ୍ତୁ।',
   'controls.hapticsTitle': 'ପ୍ରତି ସ୍ୱରରେ ହାଲୁକା କମ୍ପନ, ଯେଉଁ ଫୋନରେ ଏହି ସୁବିଧା ଅଛି।',
   'scale.pentatonic-major': 'ଖୋଲା ଓ ଉଜ୍ଜ୍ୱଳ (ପେଣ୍ଟାଟୋନିକ ମେଜର)',
   'scale.pentatonic-minor': 'ସାଦା ଓ ଉଦାସ (ପେଣ୍ଟାଟୋନିକ ମାଇନର)',

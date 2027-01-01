@@ -10,11 +10,16 @@ import {
   GifEncoder,
   paintFlower,
   paintGreetingCard,
+  SCENES,
   type FlowerPalette,
   type FlowerPose,
+  type GardenPainter,
   type GreetingCard,
   type Portrait,
+  type SceneId,
+  type SceneMoment,
 } from '@swara/core';
+import type { DepthStage } from './depth/DepthStage.js';
 import { canvasToPng } from './canvasPng.js';
 
 export { flowerPalette, paintFlower, type FlowerPalette } from '@swara/core';
@@ -26,6 +31,12 @@ export async function loadFlowerFont(): Promise<void> {
   await Promise.all(fonts.map((font) => document.fonts.load(font).catch(() => [])));
 }
 
+/** The renderer for a flower in depth, and the scene whose sky lights it. */
+export interface Lit {
+  readonly depth: DepthStage | null;
+  readonly scene: SceneId;
+}
+
 /** A square picture: background, flower and, for saved files, the words beneath it. */
 export function drawPortrait(
   c: CanvasRenderingContext2D,
@@ -34,18 +45,18 @@ export function drawPortrait(
   palette: FlowerPalette,
   pose: FlowerPose = {},
   caption = '',
+  lit?: Lit,
 ): void {
   c.fillStyle = palette.ground;
   c.fillRect(0, 0, size, size);
-  paintFlower(
-    c,
-    portrait,
-    palette,
-    size / 2,
-    caption ? size * 0.445 : size / 2,
-    size * (caption ? 0.42 : 0.485),
-    pose,
-  );
+  const x = size / 2;
+  const y = caption ? size * 0.445 : size / 2;
+  const radius = size * (caption ? 0.42 : 0.485);
+  const { scene, depth } = lit ?? {};
+  const deep =
+    scene !== undefined &&
+    depth?.paint(c, { scene, portrait, palette, w: size, h: size, x, y, radius, garden: false });
+  if (!deep) paintFlower(c, portrait, palette, x, y, radius, pose);
   if (!caption) return;
   const text = caption.length > 48 ? `${caption.slice(0, 47).trimEnd()}…` : caption;
   c.fillStyle = palette.spark;
@@ -86,18 +97,39 @@ export async function renderPortraitPng(
   portrait: Portrait,
   palette: FlowerPalette,
   caption: string,
+  lit?: Lit,
 ): Promise<Uint8Array> {
   await loadFlowerFont();
   const c = squareContext(PORTRAIT_PNG_SIZE);
-  drawPortrait(c, PORTRAIT_PNG_SIZE, portrait, palette, {}, caption);
+  drawPortrait(c, PORTRAIT_PNG_SIZE, portrait, palette, {}, caption, lit);
   return canvasToPng(c.canvas);
 }
 
+/** Lets a greeting card draw its flower in depth, when there is a renderer for it. */
+export function gardenFor(
+  c: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  { scene, portrait, palette: colors }: GreetingCard,
+  depth: DepthStage | null,
+  moment: SceneMoment = {},
+  t = Infinity,
+): GardenPainter | undefined {
+  if (!depth) return undefined;
+  const palette = { ...colors, ground: SCENES[scene].base };
+  return (x, y, radius) =>
+    depth.paint(c, { scene, portrait, palette, w, h, x, y, radius, moment, t });
+}
+
 /** The wish as one square picture: its scene, its flower and its words. */
-export async function renderGreetingPng(card: GreetingCard): Promise<Uint8Array> {
+export async function renderGreetingPng(
+  card: GreetingCard,
+  depth: DepthStage | null = null,
+): Promise<Uint8Array> {
   await loadFlowerFont();
   const c = squareContext(PORTRAIT_PNG_SIZE);
-  paintGreetingCard(c, PORTRAIT_PNG_SIZE, PORTRAIT_PNG_SIZE, card);
+  const size = PORTRAIT_PNG_SIZE;
+  paintGreetingCard(c, size, size, card, {}, {}, gardenFor(c, size, size, card, depth));
   return canvasToPng(c.canvas);
 }
 

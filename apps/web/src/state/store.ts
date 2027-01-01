@@ -8,6 +8,7 @@ import { CURATED, findActivePreset, findPreset, soundOf, type Sound } from './pr
 import { addToLibrary, loadLibrary, removeFromLibrary, type SavedTune } from './library.js';
 import { initialLang, rememberLang, type Lang } from '../i18n/lang.js';
 import { loadSender, rememberSender } from './sender.js';
+import { initialDepth, rememberDepth } from '../viz/depth/index.js';
 import type { VoiceClip } from '../audio/voice.js';
 import {
   buildSequence,
@@ -76,6 +77,8 @@ export interface SwaraState {
   loop: boolean;
   /** Device-local: pulse a light haptic on each note (not part of the shared tune). */
   haptics: boolean;
+  /** Device-local: draw the flower in depth, with light, fog and reflections (ADR-0016). */
+  depth: boolean;
   /** Device-local: note-name display. Choosing a raga switches it on as sargam when off. */
   notation: Notation;
   /** Device-local: sound each new note while typing. */
@@ -126,6 +129,7 @@ export interface SwaraState {
   setStructure: (on: boolean) => void;
   setLoop: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
+  setDepth: (on: boolean) => void;
   setNotation: (notation: Notation) => void;
   setTypingSound: (on: boolean) => void;
   /** Choose an occasion (applying its vibe), or clear it with null. */
@@ -200,6 +204,7 @@ export const useStore = create<SwaraState>((set, get) => ({
   ...DEFAULT_SETTINGS,
   // Sensory output should be explicitly chosen, never sprung on a first-time listener.
   haptics: false,
+  depth: initialDepth(),
   notation: 'off',
   typingSound: false,
   occasion: null,
@@ -244,6 +249,10 @@ export const useStore = create<SwaraState>((set, get) => ({
   setStructure: (structure) => set((s) => ({ structure, undo: withoutSoundUndo(s) })),
   setLoop: (loop) => set({ loop }),
   setHaptics: (haptics) => set({ haptics }),
+  setDepth: (depth) => {
+    rememberDepth(depth);
+    set({ depth });
+  },
   setNotation: (notation) => set({ notation }),
   setTypingSound: (typingSound) => set({ typingSound }),
   setOccasion: (occasion) => {

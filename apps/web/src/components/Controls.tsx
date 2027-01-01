@@ -3,6 +3,7 @@
 import { SCALE_NAMES, KEY_NAMES, INSTRUMENTS, isRaga } from '@swara/core';
 import { useStore, type Notation } from '../state/store.js';
 import { useT } from '../i18n/index.js';
+import { depthPossible } from '../viz/depth/index.js';
 import { Disclosure } from './Disclosure.js';
 
 const NOTATIONS: readonly Notation[] = ['off', 'western', 'sargam'];
@@ -149,6 +150,23 @@ export function Controls(): React.JSX.Element {
             </div>
           ))}
         </fieldset>
+
+        {depthPossible() && (
+          <div className="toggle">
+            <label>
+              <input
+                type="checkbox"
+                checked={s.depth}
+                aria-describedby="hint-depth"
+                onChange={(e) => s.setDepth(e.target.checked)}
+              />
+              {t('controls.depth')}
+            </label>
+            <span id="hint-depth" className="hint">
+              {t('controls.depthTitle')}
+            </span>
+          </div>
+        )}
       </section>
     </Disclosure>
   );

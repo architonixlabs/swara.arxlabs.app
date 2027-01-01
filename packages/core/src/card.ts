@@ -85,6 +85,12 @@ function shade(c: Painter, w: number, h: number, from: number, to: number, color
   c.fillRect(0, Math.min(from, to) * h, w, Math.abs(to - from) * h);
 }
 
+/**
+ * Draws the flower, its note shapes and the friends over the scene already on the canvas. Returns
+ * false when it cannot, and then the card draws them flat.
+ */
+export type GardenPainter = (x: number, y: number, radius: number) => boolean;
+
 export function paintGreetingCard(
   c: Painter,
   w: number,
@@ -92,6 +98,7 @@ export function paintGreetingCard(
   card: GreetingCard,
   moment: SceneMoment = {},
   pose: FlowerPose = {},
+  garden?: GardenPainter,
 ): void {
   const { base } = SCENES[card.scene];
   const palette: FlowerPalette = { ...card.palette, ground: base };
@@ -99,6 +106,7 @@ export function paintGreetingCard(
 
   const flower = (x: number, y: number, r: number): void => {
     paintHalo(c, card.scene, x, y, r);
+    if (garden?.(x, y, r)) return;
     paintNoteShapes(c, card.portrait, palette, x, y, r, pose.t);
     paintFlower(c, card.portrait, palette, x, y, r, pose);
     paintFriends(c, card.scene, w, x, y, r, moment);

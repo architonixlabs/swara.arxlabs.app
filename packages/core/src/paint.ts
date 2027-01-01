@@ -241,6 +241,36 @@ function paintRing(
   c.restore();
 }
 
+/** How the flower stands at one moment. Shared by the flat painter and the web app's 3D one. */
+export interface FlowerMoment {
+  /** 0 to 1: how recently a drum was struck. */
+  readonly beat: number;
+  /** The letter in the heart: the one being sung, or the first at rest. */
+  readonly glyph: string;
+  /** One for each ring, in the portrait's order. */
+  readonly rings: ReadonlyArray<{ readonly grow: number; readonly ringing: boolean }>;
+}
+
+export function flowerMoment(portrait: Portrait, t = Infinity, fade = 1): FlowerMoment {
+  let beat = 0;
+  if (Number.isFinite(t)) {
+    for (const b of portrait.beats) {
+      if (t >= b && t - b < 0.3) beat = Math.max(beat, 1 - (t - b) / 0.3);
+    }
+  }
+  let singing: PortraitRing | undefined;
+  const rings: { grow: number; ringing: boolean }[] = [];
+  for (const ring of portrait.rings) {
+    const long = Math.max(0.22, ring.duration);
+    const ringing =
+      (t >= ring.time && t < ring.time + long) ||
+      (ring.again?.some((time) => t >= time && t < time + long) ?? false);
+    if (ringing) singing = ring; // the latest ring wins, as it is the newest note
+    rings.push({ grow: spring((t - ring.time) / 0.5) * fade, ringing });
+  }
+  return { beat, glyph: (singing ?? portrait.rings[0])?.glyph.toUpperCase() ?? '', rings };
+}
+
 /** Paint the flower alone, centred on (x, y). The caller fills the background with `ground`. */
 export function paintFlower(
   c: Painter,
@@ -251,17 +281,14 @@ export function paintFlower(
   radius: number,
   { t = Infinity, spin = 0, fade = 1 }: FlowerPose = {},
 ): void {
-  const { rings, beats, fold } = portrait;
+  const { rings, fold } = portrait;
+  const { beat, glyph, rings: poses } = flowerMoment(portrait, t, fade);
   c.save();
   c.translate(x, y);
   c.scale(radius, radius);
   c.lineJoin = 'round';
 
   // Drum strokes ripple through an outer ring of dots.
-  let beat = 0;
-  if (Number.isFinite(t)) {
-    for (const b of beats) if (t >= b && t - b < 0.3) beat = Math.max(beat, 1 - (t - b) / 0.3);
-  }
   c.fillStyle = palette.spark;
   for (let i = 0; i < fold * 4; i++) {
     const angle = (i / (fold * 4)) * TAU;
@@ -270,15 +297,9 @@ export function paintFlower(
   }
 
   // Outer rings first, so earlier notes sit on top.
-  let singing: PortraitRing | undefined;
   for (let k = rings.length - 1; k >= 0; k--) {
     const ring = rings[k]!;
-    const long = Math.max(0.22, ring.duration);
-    const ringing =
-      (t >= ring.time && t < ring.time + long) ||
-      (ring.again?.some((time) => t >= time && t < time + long) ?? false);
-    if (ringing && !singing) singing = ring;
-    const grow = spring((t - ring.time) / 0.5) * fade;
+    const { grow, ringing } = poses[k]!;
     if (grow <= 0.01) continue;
     paintRing(c, ring, palette, grow, ring.turn + spin * (k % 2 ? -1 : 1), ringing);
   }
@@ -293,6 +314,6 @@ export function paintFlower(
   c.textBaseline = 'middle';
   c.scale(0.01, 0.01);
   c.font = `600 12px ${FLOWER_FONT}`;
-  c.fillText((singing ?? rings[0])?.glyph.toUpperCase() ?? '', 0, 0.9, 19);
+  c.fillText(glyph, 0, 0.9, 19);
   c.restore();
 }

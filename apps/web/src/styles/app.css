@@ -282,6 +282,10 @@ main {
   /* The scene melts into its own ground, under the words. */
   mask-image: linear-gradient(#000 95%, transparent);
 }
+/* Room for the floor that mirrors the flower (ADR-0016). */
+.portrait-box.has-floor {
+  padding-bottom: 34px;
+}
 /* Where the flower grows. The scene is drawn around it. */
 .flower-spot {
   height: clamp(190px, 78vw, 340px);

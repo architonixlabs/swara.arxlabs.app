@@ -63,6 +63,8 @@ export const HI: Readonly<Record<MessageKey, string>> = {
   'controls.chordsRaga': 'राग में यह तानपुरे का षड्ज है।',
   'controls.drumsRaga': 'राग में यह तबला है।',
   'controls.structureTitle': 'धीमी आवाज़ में शुरू, फिर ऊँची, और अंत मूल सुर पर।',
+  'controls.depth': '3D फूल',
+  'controls.depthTitle': 'फूल के चारों ओर रोशनी, धुंध और परछाईं। बैटरी बचाने के लिए इसे बंद करें।',
   'controls.hapticsTitle': 'हर सुर पर हल्का कंपन, जिन फ़ोन में यह सुविधा हो।',
   'scale.pentatonic-major': 'खुला और उजला (पेंटाटोनिक मेजर)',
   'scale.pentatonic-minor': 'सादा और उदास (पेंटाटोनिक माइनर)',

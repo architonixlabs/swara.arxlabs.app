@@ -112,7 +112,7 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - **UI copy goes through `i18n/`** (`useT`). English values in `en.ts` are the exact accessible
   names the e2e/axe suites assert; `hi.ts` and `or.ts` must cover every key (the type enforces it). Don't put
   letter-spacing on text that may be Devanagari or Odia.
-- **Device-local storage** (`swara.library.v1`, `swara.lang`, `swara.from`, `swara.people.v1`) is always wrapped in try/catch and
+- **Device-local storage** (`swara.library.v1`, `swara.lang`, `swara.from`, `swara.people.v1`, `swara.depth`) is always wrapped in try/catch and
   re-validated on read; nothing else is persisted. Gift data lives only in share links.
 - **Sound portrait** geometry (`core/portrait.ts`) is golden, like the tune: changing it changes
   everyone's flower. Paint it only through `viz/portrait.ts` so screen, PNG, GIF and video match (ADR-0012).
@@ -143,6 +143,16 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - **Nothing moves for ever:** one entrance, then only while the tune plays, and never with reduced motion.
 - **A recorded voice** lives in memory and in the video only: never in storage, a link or a request.
 
+### The flower in depth (LOOP 29, ADR-0016)
+
+- **Two painters, one flower.** `core/paint.ts` is the reference; `web/src/viz/depth/` draws the same rings in
+  WebGL 2. Both take their pose from `flowerMoment`. Change a petal outline in both, or they drift apart.
+- **WebGL is never required.** `DepthStage.paint` returns false when it cannot draw, and the caller paints flat. It
+  draws onto the stage's own 2D canvas, so there is still one canvas, one label and one picture to test.
+- **No clock and no random number in the renderer:** the same frame gives the same picture on one device.
+- **No image files and no 3D library.** The sky panorama and the petal maps are computed.
+- Test browsers have no graphics chip, so the suite sees the flat flower unless a test sets `swara.depth` to `on`.
+
 ### Critical don't-miss rules
 
 - ❌ Don't add a **runtime CDN dependency** for core function — vendor it (lamejs is bundled; PWA precaches the engine).
@@ -165,4 +175,4 @@ _Critical, unobvious rules for implementing code in Swara — a text→music app
 - Keep this lean and agent-focused; update it when the stack or a convention changes.
 - Review periodically and delete rules that have become obvious or obsolete.
 
-_Last updated: 2027-01-01 (LOOP 28)._
+_Last updated: 2027-01-01 (LOOP 29)._

@@ -64,6 +64,9 @@ export const EN = {
   'controls.chordsRaga': 'In a raga, this is the tanpura drone.',
   'controls.drumsRaga': 'In a raga, this is the tabla.',
   'controls.structureTitle': 'Starts softly, grows louder and ends on the home note.',
+  'controls.depth': '3D flower',
+  'controls.depthTitle':
+    'Light, fog and reflections around the flower. Turn it off to save battery.',
   'controls.hapticsTitle': 'A light buzz on each note, on phones that can.',
   'scale.pentatonic-major': 'Open & bright (Pentatonic Major)',
   'scale.pentatonic-minor': 'Spare & wistful (Pentatonic Minor)',

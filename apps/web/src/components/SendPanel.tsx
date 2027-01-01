@@ -39,6 +39,8 @@ import {
   shareOrigin,
 } from '../platform/index.js';
 import { canRecordVoice } from '../audio/voice.js';
+import type { DepthStage } from '../viz/depth/DepthStage.js';
+import { loadDepth } from '../viz/depth/index.js';
 import { recordGreetingVideo, recordTuneVideo, videoFormat } from '../video/recordVideo.js';
 import { renderKeepsake } from '../viz/keepsake.js';
 import {
@@ -230,6 +232,10 @@ export function SendPanel({ sequence, onAnother, onRecord }: SendPanelProps): Re
   // Sent as a file, a video or picture still carries the way back: the message holds the link.
   const fileText = (): string => (sendsFiles ? t('send.videoText', { line, link }) : name);
 
+  // What is saved looks like what is on the page, in depth or flat.
+  const depthNow = (): Promise<DepthStage | null> =>
+    now().depth ? loadDepth() : Promise.resolve(null);
+
   const saveVideo = (): Promise<void> =>
     run('video', async () => {
       const s = now();
@@ -238,6 +244,7 @@ export function SendPanel({ sequence, onAnother, onRecord }: SendPanelProps): Re
         card(),
         s.voice,
         setProgress,
+        await depthNow(),
       );
       const { where } = await saveAudio(
         bytes,
@@ -250,7 +257,7 @@ export function SendPanel({ sequence, onAnother, onRecord }: SendPanelProps): Re
 
   const saveWishPicture = (): Promise<void> =>
     run('png', async () => {
-      const bytes = await renderGreetingPng(card());
+      const bytes = await renderGreetingPng(card(), await depthNow());
       const { where } = await saveAudio(bytes, `${stem}-wish.png`, 'png', fileText());
       return outcomeMessage(t, where, t('portrait.label.png'));
     });
@@ -275,7 +282,10 @@ export function SendPanel({ sequence, onAnother, onRecord }: SendPanelProps): Re
       const bytes =
         kind === 'gif'
           ? await renderPortraitGif(portrait, palette, name, setProgress)
-          : await renderPortraitPng(portrait, palette, name);
+          : await renderPortraitPng(portrait, palette, name, {
+              depth: await depthNow(),
+              scene: sceneFor(now().occasion, now().scale, now().instrument),
+            });
       return save(bytes, `${stem}-flower.${kind}`, kind, t(`portrait.label.${kind}`));
     });
 

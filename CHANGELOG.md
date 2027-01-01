@@ -7,6 +7,9 @@ delivery. Each sealed LOOP adds an entry.
 
 ### Added
 
+- **3D flower:** petals with veins and lacquer, lit by the sky of their scene, in low fog over a floor that
+  mirrors the flower and the friends. Notes throw sparks. The video and the saved pictures show it too. It is on
+  where the device can draw it well, and can be switched under Fine-tune (LOOP 29, ADR-0016).
 - **Wishes:** choose an occasion on the first screen, type a name, and send. The message says the wish, both
   names and the link, and "Wish someone else" keeps everything but the name (LOOP 28, ADR-0015).
 - **Greetings:** a wish is now a 12 to 20 second piece: an opening, the name, a melody for the occasion, the

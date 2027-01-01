@@ -22,7 +22,8 @@ import {
 } from '@swara/core';
 import type { VoiceClip } from '../audio/voice.js';
 import { renderScoreBuffer } from '../audio/offlineRender.js';
-import { loadFlowerFont } from '../viz/portrait.js';
+import type { DepthStage } from '../viz/depth/DepthStage.js';
+import { gardenFor, loadFlowerFont } from '../viz/portrait.js';
 
 export const VIDEO_WIDTH = 720;
 export const VIDEO_HEIGHT = 1280;
@@ -255,24 +256,21 @@ export async function recordGreetingVideo(
   card: GreetingCard,
   voice: VoiceClip | null,
   onProgress?: (fraction: number) => void,
+  depth: DepthStage | null = null,
 ): Recording {
   await loadFlowerFont();
   const beats = score.events.filter((e) => e.type === 'drum' && e.accent).map((e) => e.time);
   return recordVideo(
     score,
-    (ctx, t) =>
-      paintGreetingCard(
-        ctx,
-        VIDEO_WIDTH,
-        VIDEO_HEIGHT,
-        card,
-        {
-          clock: STILL_CLOCK + t,
-          energy: sceneEnergy(beats, score.sections, t),
-          beat: t / (2 * score.unit),
-        },
-        { t },
-      ),
+    (ctx, t) => {
+      const moment = {
+        clock: STILL_CLOCK + t,
+        energy: sceneEnergy(beats, score.sections, t),
+        beat: t / (2 * score.unit),
+      };
+      const garden = gardenFor(ctx, VIDEO_WIDTH, VIDEO_HEIGHT, card, depth, moment, t);
+      paintGreetingCard(ctx, VIDEO_WIDTH, VIDEO_HEIGHT, card, moment, { t }, garden);
+    },
     onProgress,
     voice,
   );

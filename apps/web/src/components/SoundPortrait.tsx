@@ -6,7 +6,7 @@
  * still: nothing on the page moves for ever by itself (ADR-0015).
  */
 
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   buildPortrait,
   paintFlower,
@@ -21,6 +21,8 @@ import {
   type Sequence,
 } from '@swara/core';
 import { selectScore, selectSequence, useStore } from '../state/store.js';
+import type { DepthStage } from '../viz/depth/DepthStage.js';
+import { loadDepth } from '../viz/depth/index.js';
 import { flowerPalette, loadFlowerFont } from '../viz/portrait.js';
 import { useT } from '../i18n/index.js';
 
@@ -38,6 +40,9 @@ const FRAME_MS = 32;
 const MAX_CANVAS_PX = 900_000;
 /** How long a new scene moves by itself, in seconds. */
 const ENTRANCE_SEC = 2.6;
+/** Slower than this between frames, on average, and the 3D flower gives up sharpness, then depth. */
+const SLOW_MS = 42;
+const SAMPLE_FRAMES = 40;
 
 export function SoundPortrait({
   sequence,
@@ -85,7 +90,23 @@ export function SoundPortrait({
     () => ({ ...flowerPalette(state.scale, state.instrument), ground: SCENES[scene].base }),
     [state.scale, state.instrument, scene],
   );
-  const { playing } = state;
+  const { playing, depth: wantsDepth } = state;
+  // The flat flower shows at once; the one in depth takes over when its renderer has arrived.
+  const [loaded, setLoaded] = useState<DepthStage | null>(null);
+  const [tooSlow, setTooSlow] = useState(false);
+  /** Of moving frames only: a flower at rest, and everything saved, is always sharp. */
+  const sharpness = useRef(1);
+  useEffect(() => {
+    if (!wantsDepth) return;
+    let live = true;
+    void loadDepth().then((stage) => {
+      if (live) setLoaded(stage);
+    });
+    return () => {
+      live = false;
+    };
+  }, [wantsDepth]);
+  const depth = wantsDepth && !tooSlow ? loaded : null;
   /** When the scene on screen first appeared, so that it makes its entrance once. */
   const entrance = useRef<{ scene: string; from: number | null }>({ scene: '', from: null });
 
@@ -126,11 +147,33 @@ export function SoundPortrait({
       const y = spot.offsetTop + spot.offsetHeight / 2;
       const r = Math.min(spot.offsetWidth, spot.offsetHeight) * 0.43;
       paintHalo(c, scene, x, y, r);
-      paintNoteShapes(c, portrait, palette, x, y, r, at ?? Infinity);
+      const t = at ?? Infinity;
+      const clear = at === null ? 1 : sharpness.current;
+      const at3d = { scene, portrait, palette, w, h, x, y, radius: r, moment, t, sharpness: clear };
+      if (depth?.paint(c, at3d)) return;
+      paintNoteShapes(c, portrait, palette, x, y, r, t);
       paintFlower(c, portrait, palette, x, y, r, at === null ? {} : { t: at });
       paintFriends(c, scene, w, x, y, r, moment);
     };
+    let before = 0;
+    let frames = 0;
+    let spent = 0;
+    /** Notice a device that cannot keep up. Long gaps are a hidden tab, not slow drawing. */
+    const keepUp = (now: number): void => {
+      const gap = now - before;
+      before = now;
+      if (!depth || gap > 400) return;
+      spent += gap;
+      if (++frames < SAMPLE_FRAMES) return;
+      if (spent / frames > SLOW_MS) {
+        if (sharpness.current > 0.7) sharpness.current = 0.65;
+        else setTooSlow(true);
+      }
+      frames = 0;
+      spent = 0;
+    };
     const tick = (now: number): void => {
+      if (animate) keepUp(now);
       if (now - last >= FRAME_MS) {
         last = now;
         draw(now);
@@ -163,6 +206,7 @@ export function SoundPortrait({
       run();
     });
     seen.observe(canvas);
+    const unwatch = depth?.watch(() => draw());
     let live = true;
     void loadFlowerFont().then(() => {
       if (live) draw();
@@ -173,15 +217,20 @@ export function SoundPortrait({
       cancelAnimationFrame(frame);
       resize.disconnect();
       seen.disconnect();
+      unwatch?.();
     };
-  }, [portrait, score, palette, scene, playing, position]);
+  }, [portrait, score, palette, scene, playing, position, depth]);
 
   const name = state.partnerText.trim()
     ? `${state.text.trim()} × ${state.partnerText.trim()}`
     : state.text.trim();
 
   return (
-    <div className="portrait-box" data-scene={scene}>
+    <div
+      className={`portrait-box${wantsDepth ? ' has-floor' : ''}`}
+      data-scene={scene}
+      data-depth={depth ? 'on' : 'off'}
+    >
       <canvas
         ref={canvasRef}
         className="portrait-canvas"
